@@ -45,17 +45,19 @@ All screenshots use fictional demo data from `pnpm run seed:demo`.
 
 ## Features
 
-- **Invoices and estimates:** taxes, discounts, deposits, partial payments, attachments, and a client portal where clients view, accept, comment and pay
+- **Invoices and estimates:** taxes, discounts, deposits, payment schedules, partial payments, credit notes, attachments, and a client portal where clients view, accept, comment and pay
 - **Agreements** your clients e-sign, with templates, several signers, a countersignature and a signed PDF with an audit trail ([docs](docs/agreements.md))
 - **Recurring invoices** issued and emailed on schedule, with automatic card charging ([docs](docs/recurring-invoices.md))
 - **Reminders and late fees**, payment receipts and owner notifications
-- **Payments** recorded by hand or through Stripe or PayPal, with refunds, AutoPay (cards and bank accounts) and Charge card
-- **Expenses:** receipt scanning, emailed-in receipts, AI categorization and recurring expenses ([receipts](docs/receipts.md), [AI](docs/ai-categorization.md), [recurring](docs/recurring-expenses.md))
+- **Payments** recorded by hand or through Stripe or PayPal, with refunds, AutoPay (cards and bank accounts), Charge card and checkout links
+- **Expenses:** receipt scanning, emailed-in receipts, AI categorization, recurring expenses, mileage, bills and vendors ([receipts](docs/receipts.md), [AI](docs/ai-categorization.md), [recurring](docs/recurring-expenses.md))
 - **Time tracking, projects and retainers**
 - **Reports, accounting and bank reconciliation**, with bank feeds through Plaid or SimpleFIN
 - **Documents in 15 languages**, per client (all of FreshBooks' languages)
-- **Team accounts** with roles and two-factor sign-in
+- **Team accounts** with roles, two-factor sign-in and optional [single sign-on (OIDC)](docs/oidc.md)
 - **[Several businesses](docs/multiple-businesses.md)** under one login, with a role in each (FreshBooks: the business menu)
+- **Light and dark mode**, installable as an app on phones and computers with push notifications ([docs](docs/configuration.md#install-as-an-app-and-push-notifications))
+- **[Off-site backups](docs/offsite-backups.md)**: automatic, encrypted copies in Google Drive, R2, Backblaze B2 or AWS S3
 - **[Connect your AI assistant](docs/mcp.md)** (Claude, ChatGPT, Codex, Cursor and more) over MCP to ask about your books, run reports and draft invoices
 - **[Webhooks](docs/webhooks.md)** for Zapier, Make, n8n and your own apps
 - **[Import from FreshBooks](docs/importing-from-freshbooks.md)**, including [your clients' saved cards from FreshBooks Payments](docs/moving-saved-cards-from-freshbooks.md), and [how BosBooks compares feature by feature](docs/freshbooks-parity.md)
@@ -124,12 +126,13 @@ pnpm run seed:demo  # optional: fill an empty install with fictional demo data
 
 ## Updating
 
-Owners see a banner when a new release is out, and your copy gets a weekly **Update Freshbos** pull request: merge it to deploy. See [docs/updating.md](docs/updating.md).
+Owners and admins see a banner when a new release is out (and get an email for security releases when email is set up), and your copy gets a weekly **Update Freshbos** pull request: merge it to deploy. See [docs/updating.md](docs/updating.md).
 
 ## Docs
 
 - [Deploying to Cloudflare](docs/deploy-cloudflare.md): free accounts, custom domains, backups
 - [Configuration](docs/configuration.md): environment variables, email, Stripe, PayPal
+- [Single sign-on (OIDC)](docs/oidc.md): Pocket ID, Authentik, Keycloak, Okta, Google Workspace or any OIDC provider
 - [Error tracking with Sentry](docs/configuration.md#error-tracking-sentry): optional, off unless you set your own `SENTRY_DSN`
 - [Off-site backups](docs/offsite-backups.md): automatic, encrypted copies in Google Drive, R2 (another account), Backblaze B2 or AWS S3
 - [Running a public demo](docs/demo.md): a separate Worker where every visitor gets a throwaway business
