@@ -295,4 +295,16 @@ test("saving a client's notes keeps an address changed elsewhere", async ({ page
   const saved = await read(page, "clients", client.sourceId);
   expect(saved.rawJson.note ?? saved.note).toBe("Prefers email");
   expect(saved.rawJson.p_street).toBe("2 New Street");
+
+  // The first save's notes are no longer a pending edit on this tab.
+  await change(page, "clients", client.sourceId, { note: "Prefers phone" });
+  await page.getByLabel("Street Address").first().fill("3 New Street");
+  const updated = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith(`/clients/${client.sourceId}`),
+  );
+  await page.getByRole("button", { name: "Save Settings" }).click();
+  expect((await updated).ok()).toBe(true);
+  const again = await read(page, "clients", client.sourceId);
+  expect(again.rawJson.p_street).toBe("3 New Street");
+  expect(again.rawJson.note ?? again.note).toBe("Prefers phone");
 });

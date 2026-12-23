@@ -4,6 +4,7 @@ import { LinkedAgreements } from "../components/linked-agreements";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useOpenNewParam } from "../lib/new-document-search";
+import { changedFields } from "../lib/changed-fields";
 import {
   Archive,
   ChevronLeft,
@@ -1516,19 +1517,9 @@ export function ClientDetailPage() {
   const [mergeIntoId, setMergeIntoId] = useState<string | null>(null);
 
   // Relationship form state
-  const [relNote, setRelNote] = useState<string | null>(null);
-  const [relVatName, setRelVatName] = useState<string | null>(null);
-  const [relVatNumber, setRelVatNumber] = useState<string | null>(null);
-  const [relStreet, setRelStreet] = useState<string | null>(null);
-  const [relCity, setRelCity] = useState<string | null>(null);
-  const [relProvince, setRelProvince] = useState<string | null>(null);
-  const [relPostal, setRelPostal] = useState<string | null>(null);
-  const [relCountry, setRelCountry] = useState<string | null>(null);
-  const [relShipStreet, setRelShipStreet] = useState<string | null>(null);
-  const [relShipCity, setRelShipCity] = useState<string | null>(null);
-  const [relShipProvince, setRelShipProvince] = useState<string | null>(null);
-  const [relShipPostal, setRelShipPostal] = useState<string | null>(null);
-  const [relShipCountry, setRelShipCountry] = useState<string | null>(null);
+  const [relationship, setRelationship] = useState<Partial<Record<string, string>>>({});
+  const editRelationship = (key: string) => (value: string) =>
+    setRelationship((current) => ({ ...current, [key]: value }));
   const today = useToday();
   const currentUser = useCurrentUser();
   const userNames = useUserNameMap();
@@ -1772,19 +1763,19 @@ export function ClientDetailPage() {
     .filter(Boolean)
     .join(", ");
 
-  const effectiveNote = relNote ?? clientNote(client);
-  const effectiveVatName = relVatName ?? String(raw.vat_name ?? "VAT / GST");
-  const effectiveVatNumber = relVatNumber ?? String(raw.vat_number ?? "");
-  const effectiveStreet = relStreet ?? String(raw.p_street ?? "");
-  const effectiveCity = relCity ?? String(raw.p_city ?? "");
-  const effectiveProvince = relProvince ?? String(raw.p_province ?? "");
-  const effectivePostal = relPostal ?? String(raw.p_code ?? "");
-  const effectiveCountry = relCountry ?? String(raw.p_country ?? "");
-  const effectiveShipStreet = relShipStreet ?? String(raw.s_street ?? "");
-  const effectiveShipCity = relShipCity ?? String(raw.s_city ?? "");
-  const effectiveShipProvince = relShipProvince ?? String(raw.s_province ?? "");
-  const effectiveShipPostal = relShipPostal ?? String(raw.s_code ?? "");
-  const effectiveShipCountry = relShipCountry ?? String(raw.s_country ?? "");
+  const effectiveNote = relationship.note ?? clientNote(client);
+  const effectiveVatName = relationship.vat_name ?? String(raw.vat_name ?? "VAT / GST");
+  const effectiveVatNumber = relationship.vat_number ?? String(raw.vat_number ?? "");
+  const effectiveStreet = relationship.p_street ?? String(raw.p_street ?? "");
+  const effectiveCity = relationship.p_city ?? String(raw.p_city ?? "");
+  const effectiveProvince = relationship.p_province ?? String(raw.p_province ?? "");
+  const effectivePostal = relationship.p_code ?? String(raw.p_code ?? "");
+  const effectiveCountry = relationship.p_country ?? String(raw.p_country ?? "");
+  const effectiveShipStreet = relationship.s_street ?? String(raw.s_street ?? "");
+  const effectiveShipCity = relationship.s_city ?? String(raw.s_city ?? "");
+  const effectiveShipProvince = relationship.s_province ?? String(raw.s_province ?? "");
+  const effectiveShipPostal = relationship.s_code ?? String(raw.s_code ?? "");
+  const effectiveShipCountry = relationship.s_country ?? String(raw.s_country ?? "");
 
   // FreshBooks vis_state: 0 active, 1 deleted, 2 archived. Archived and deleted clients offer Restore (#691).
   const clientVisibility = mergedIntoId ? 0 : Number(client.visibilityState ?? 0);
@@ -2118,26 +2109,17 @@ export function ClientDetailPage() {
               type="button"
               className="btn primary"
               onClick={async () => {
-                await updateClient.mutateAsync({
+                const saved = await updateClient.mutateAsync({
                   sourceId: clientId,
                   body: {
-                    // Only the boxes typed in: the rest can have changed since the page loaded.
-                    note: relNote ?? undefined,
+                    ...relationship,
                     // The name shown by default is saved with a new number.
-                    vat_name: relVatName ?? (relVatNumber ? effectiveVatName : undefined),
-                    vat_number: relVatNumber ?? undefined,
-                    p_street: relStreet ?? undefined,
-                    p_city: relCity ?? undefined,
-                    p_province: relProvince ?? undefined,
-                    p_code: relPostal ?? undefined,
-                    p_country: relCountry ?? undefined,
-                    s_street: relShipStreet ?? undefined,
-                    s_city: relShipCity ?? undefined,
-                    s_province: relShipProvince ?? undefined,
-                    s_code: relShipPostal ?? undefined,
-                    s_country: relShipCountry ?? undefined,
+                    ...(relationship.vat_number ? { vat_name: effectiveVatName } : {}),
                   },
                 });
+                qc.setQueryData(["resource", "clients", clientId], saved);
+                // Keep anything typed while saving, but never resend the previous save.
+                setRelationship((current) => changedFields(relationship, current));
                 toast("Saved relationship details", "success");
               }}
             >
@@ -2153,17 +2135,21 @@ export function ClientDetailPage() {
                 className="input"
                 placeholder="Add private notes about this client relationship..."
                 value={effectiveNote}
-                onChange={(e) => setRelNote(e.target.value)}
+                onChange={(e) => editRelationship("note")(e.target.value)}
               />
             </div>
 
-            <TextField label="Tax / VAT Name" value={effectiveVatName} onChange={setRelVatName} />
+            <TextField
+              label="Tax / VAT Name"
+              value={effectiveVatName}
+              onChange={editRelationship("vat_name")}
+            />
 
             <TextField
               label="Tax / VAT ID Number"
               placeholder="e.g. tax registration number"
               value={effectiveVatNumber}
-              onChange={setRelVatNumber}
+              onChange={editRelationship("vat_number")}
             />
 
             {/* Billing Address */}
@@ -2176,20 +2162,28 @@ export function ClientDetailPage() {
                   label="Street Address"
                   full
                   value={effectiveStreet}
-                  onChange={setRelStreet}
+                  onChange={editRelationship("p_street")}
                 />
-                <TextField label="City" value={effectiveCity} onChange={setRelCity} />
+                <TextField
+                  label="City"
+                  value={effectiveCity}
+                  onChange={editRelationship("p_city")}
+                />
                 <TextField
                   label="Province / State"
                   value={effectiveProvince}
-                  onChange={setRelProvince}
+                  onChange={editRelationship("p_province")}
                 />
                 <TextField
                   label="Postal / ZIP Code"
                   value={effectivePostal}
-                  onChange={setRelPostal}
+                  onChange={editRelationship("p_code")}
                 />
-                <TextField label="Country" value={effectiveCountry} onChange={setRelCountry} />
+                <TextField
+                  label="Country"
+                  value={effectiveCountry}
+                  onChange={editRelationship("p_country")}
+                />
               </div>
             </div>
 
@@ -2203,23 +2197,27 @@ export function ClientDetailPage() {
                   label="Street Address"
                   full
                   value={effectiveShipStreet}
-                  onChange={setRelShipStreet}
+                  onChange={editRelationship("s_street")}
                 />
-                <TextField label="City" value={effectiveShipCity} onChange={setRelShipCity} />
+                <TextField
+                  label="City"
+                  value={effectiveShipCity}
+                  onChange={editRelationship("s_city")}
+                />
                 <TextField
                   label="Province / State"
                   value={effectiveShipProvince}
-                  onChange={setRelShipProvince}
+                  onChange={editRelationship("s_province")}
                 />
                 <TextField
                   label="Postal / ZIP Code"
                   value={effectiveShipPostal}
-                  onChange={setRelShipPostal}
+                  onChange={editRelationship("s_code")}
                 />
                 <TextField
                   label="Country"
                   value={effectiveShipCountry}
-                  onChange={setRelShipCountry}
+                  onChange={editRelationship("s_country")}
                 />
               </div>
             </div>
