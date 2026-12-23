@@ -144,10 +144,8 @@ export function guessInvoiceColumns(rows: CsvRow[]): InvoiceCsvMapping {
   // One row per invoice with only its total: the total is the amount. Not when a number repeats:
   // each line would then be charged the whole invoice.
   const numbers = rows.map((r) => r[mapping.number] ?? "").filter(Boolean);
-  if (!mapping.amount && !mapping.rate && new Set(numbers).size === numbers.length) {
+  if (!mapping.amount && !mapping.rate && new Set(numbers).size === numbers.length)
     mapping.amount = mapping.total;
-    mapping.total = "";
-  }
   return mapping;
 }
 

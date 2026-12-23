@@ -103,7 +103,7 @@ describe("columns", () => {
     const columns = (csv: string) => guessInvoiceColumns(parseCsvRecords(csv).rows);
     expect(columns("Invoice No,Client,Total\n1,Acme,10\n2,Acme,20\n")).toMatchObject({
       amount: "Total",
-      total: "",
+      total: "Total",
     });
     expect(columns("Invoice No,Client,Total\n1,Acme,30\n1,Acme,30\n")).toMatchObject({
       amount: "",
@@ -199,6 +199,9 @@ describe("money", () => {
   const one = (csv: string, opts?: Partial<InvoiceImportOptions>) => plan(csv, opts)[0];
 
   it("compares the file's total with the shared math", () => {
+    expect(one("Invoice No,Date,Client,Total,Tax Rate\n1,2025-01-01,Acme,110,10").differs).toBe(
+      "The file's total is 110, BosBooks works out 121.00",
+    );
     expect(one(`${HEAD}\n1,2025-01-01,Acme,x,3,33.33,99.99,HST,13,112.99\n`).differs).toBe(
       undefined,
     );
