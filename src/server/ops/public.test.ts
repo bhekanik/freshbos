@@ -318,6 +318,51 @@ describe("public invoice portal", () => {
 });
 
 describe("public estimate portal", () => {
+  it("requires the version shown to the signer, including edits that keep the total", async () => {
+    const t = await setup();
+    t.db
+      .insert(estimates)
+      .values({
+        sourceId: "offer",
+        status: "sent",
+        amount: "137.00",
+        currencyCode: "USD",
+        rawJson: {},
+      })
+      .run();
+    const token = getOrCreatePublicToken(t.sqlite, "estimate", "offer");
+    t.signOut();
+    const url = `/api/public/estimates/${token}`;
+    const view = async () =>
+      data(await t.run("public.estimate", { token }, "GET", url)).data.contentHash;
+    const accept = (contentHash?: string) =>
+      t.run(
+        "public.estimateAccept",
+        { token, signerName: "Pat Client", comment: "Thanks", contentHash },
+        "POST",
+        url + "/accept",
+      );
+    const old = await view();
+    t.db.update(estimates).set({ amount: "269.00" }).where(eq(estimates.sourceId, "offer")).run();
+    expect(await accept(old)).toMatchObject({ status: 409, details: { code: "estimate_changed" } });
+    expect(await accept()).toMatchObject({ status: 409 });
+    const priced = await view();
+    t.db
+      .update(estimates)
+      .set({ terms: "Due in ten days" })
+      .where(eq(estimates.sourceId, "offer"))
+      .run();
+    expect(await accept(priced)).toMatchObject({ status: 409 });
+    const current = await view();
+    await t.run("public.estimateViewed", { token }, "POST", url + "/viewed");
+    expect(await accept(current)).toMatchObject({ status: 200 });
+    expect(
+      t.db.select().from(estimates).where(eq(estimates.sourceId, "offer")).get()!.rawJson,
+    ).toMatchObject({
+      signature: { amount: "269.00", currencyCode: "USD", contentHash: current, comment: "Thanks" },
+    });
+  });
+
   it("only accepts sent estimates, with a typed signer name", async () => {
     const t = await setup();
     t.db
@@ -340,7 +385,15 @@ describe("public estimate portal", () => {
       );
     expect(await accept(draftToken, { signerName: "A" })).toMatchObject({ status: 409 });
     expect(await accept(sentToken, {})).toMatchObject({ status: 400 });
-    expect(await accept(sentToken, { signerName: "Pat Client" })).toMatchObject({
+    const { contentHash } = data(
+      await t.run(
+        "public.estimate",
+        { token: sentToken },
+        "GET",
+        `/api/public/estimates/${sentToken}`,
+      ),
+    ).data;
+    expect(await accept(sentToken, { signerName: "Pat Client", contentHash })).toMatchObject({
       status: 200,
       data: { ok: true, data: { accepted: true } },
     });
@@ -1805,9 +1858,9 @@ describe("Stripe Checkout for an invoice", () => {
         "POST",
         `/api/public/estimates/${token}/checkout`,
       );
-    const deposit = async () =>
-      data(await t.run("public.estimate", { token }, "GET", `/api/public/estimates/${token}`)).data
-        .deposit;
+    const view = async () =>
+      data(await t.run("public.estimate", { token }, "GET", `/api/public/estimates/${token}`)).data;
+    const deposit = async () => (await view()).deposit;
 
     expect(await deposit()).toMatchObject({
       amount: "30.00",
@@ -1820,7 +1873,7 @@ describe("Stripe Checkout for an invoice", () => {
     expect(
       await t.run(
         "public.estimateAccept",
-        { token, signerName: "Pat Client" },
+        { token, signerName: "Pat Client", contentHash: (await view()).contentHash },
         "POST",
         `/api/public/estimates/${token}/accept`,
       ),

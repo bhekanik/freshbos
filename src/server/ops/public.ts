@@ -8,6 +8,7 @@
 import { businessLinkParam, nonPrimaryBusinessId } from "../business-context";
 import { oneAtATime } from "../payments/charge-lock";
 import { recordEstimateAcceptance } from "../repositories/estimate-acceptance";
+import { sha256Hex } from "../security/passwords";
 import { settleTypedCharge } from "../payments/virtual-terminal";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -1083,70 +1084,79 @@ export const getEstimate = defineOp({
   input: TokenInput,
   run: (ctx, { token }) => {
     publicRateLimit(ctx, "doc");
-    const { db } = ctx;
     const est = findEstimateByToken(ctx, token);
     if (!est) throw new OpError(404, "Estimate not found");
-    const lines = db
-      .select()
-      .from(estimateLines)
-      .where(eq(estimateLines.estimateSourceId, est.sourceId))
-      .orderBy(asc(estimateLines.position), asc(estimateLines.id))
-      .all();
-    const raw = isRecord(est.rawJson) ? est.rawJson : {};
-    const signature = isRecord(raw.signature) ? raw.signature : null;
-    const deposit = estimateDeposit(ctx, est, isLimitedEstimateToken(ctx.sqlite, token));
-    return {
-      ok: true as const,
-      data: {
-        token,
-        estimate: {
-          token,
-          estimateNumber: est.estimateNumber ?? "",
-          status: est.uiStatus ?? est.displayStatus ?? est.status ?? "",
-          accepted: Boolean(est.accepted),
-          acceptable: isEstimateAcceptable(est, ctx),
-          // Valid Until (#509), and whether it has passed (the client can't accept it then).
-          validUntil: estimateValidUntil(est),
-          expired: !est.accepted && !est.invoiced && isEstimateExpired(ctx, est),
-          createDate: est.createDate ?? "",
-          currencyCode: est.currencyCode ?? getBusinessProfile(db).currency,
-          description: est.description ?? "",
-          notes: est.notes ?? "",
-          terms: est.terms ?? "",
-          poNumber: est.poNumber ?? "",
-          discountValue: est.discountValue ?? "0",
-          discountTotal: est.discountTotal ?? "0",
-          ...publicDeposit(est.rawJson, { currencyCode: est.currencyCode }),
-          amount: est.amount ?? "0",
-          isProposal: Boolean(est.isProposal),
-          // Sanitised again on the way out; images are served by the estimateImage op below.
-          proposalSections: normalizeProposalSections(storedProposalSections(est)),
-          acceptedBy: signature
-            ? { name: String(signature.name ?? ""), acceptedAt: String(signature.acceptedAt ?? "") }
-            : null,
-          style: {
-            ...resolveDocumentStyle(raw, documentBrandFrom(settingsOf(ctx))),
-            styleOverride: true,
-          },
-          ...billTo(est, documentClient(db, est)),
-        },
-        lines: lines.map(lineDto),
-        totals: totalsFor(lines, est.discountTotal, est.amount, est.currencyCode),
-        business: publicBusiness(ctx),
-        // The deposit the client pays once they accept (FreshBooks: "Deposit Due"), and the invoice it went to.
-        deposit,
-        pdfUrl: `/api/public/estimates/${encodeURIComponent(token)}/pdf`,
-        documentLocale: clientDocumentLocale(db, est.clientSourceId),
-        attachments: publicAttachments(
-          ctx,
-          "estimate",
-          est.sourceId,
-          publicDocumentUrl("estimate", token),
-        ),
-      },
-    };
+    return { ok: true as const, data: estimateDocument(ctx, est, token) };
   },
 });
+
+function estimateDocument(ctx: OpContext, est: EstimateRow, token: string) {
+  const { db } = ctx;
+  const lines = db
+    .select()
+    .from(estimateLines)
+    .where(eq(estimateLines.estimateSourceId, est.sourceId))
+    .orderBy(asc(estimateLines.position), asc(estimateLines.id))
+    .all();
+  const raw = isRecord(est.rawJson) ? est.rawJson : {};
+  const signature = isRecord(raw.signature) ? raw.signature : null;
+  const deposit = estimateDeposit(ctx, est, isLimitedEstimateToken(ctx.sqlite, token));
+  const document = {
+    token,
+    estimate: {
+      token,
+      estimateNumber: est.estimateNumber ?? "",
+      status: est.uiStatus ?? est.displayStatus ?? est.status ?? "",
+      accepted: Boolean(est.accepted),
+      acceptable: isEstimateAcceptable(est, ctx),
+      // Valid Until (#509), and whether it has passed (the client can't accept it then).
+      validUntil: estimateValidUntil(est),
+      expired: !est.accepted && !est.invoiced && isEstimateExpired(ctx, est),
+      createDate: est.createDate ?? "",
+      currencyCode: est.currencyCode ?? getBusinessProfile(db).currency,
+      description: est.description ?? "",
+      notes: est.notes ?? "",
+      terms: est.terms ?? "",
+      poNumber: est.poNumber ?? "",
+      discountValue: est.discountValue ?? "0",
+      discountTotal: est.discountTotal ?? "0",
+      ...publicDeposit(est.rawJson, { currencyCode: est.currencyCode }),
+      amount: est.amount ?? "0",
+      isProposal: Boolean(est.isProposal),
+      // Sanitised again on the way out; images are served by the estimateImage op below.
+      proposalSections: normalizeProposalSections(storedProposalSections(est)),
+      acceptedBy: signature
+        ? { name: String(signature.name ?? ""), acceptedAt: String(signature.acceptedAt ?? "") }
+        : null,
+      style: {
+        ...resolveDocumentStyle(raw, documentBrandFrom(settingsOf(ctx))),
+        styleOverride: true,
+      },
+      ...billTo(est, documentClient(db, est)),
+    },
+    lines: lines.map(lineDto),
+    totals: totalsFor(lines, est.discountTotal, est.amount, est.currencyCode),
+    business: publicBusiness(ctx),
+    // The deposit the client pays once they accept (FreshBooks: "Deposit Due"), and the invoice it went to.
+    deposit,
+    pdfUrl: `/api/public/estimates/${encodeURIComponent(token)}/pdf`,
+    documentLocale: clientDocumentLocale(db, est.clientSourceId),
+    attachments: publicAttachments(
+      ctx,
+      "estimate",
+      est.sourceId,
+      publicDocumentUrl("estimate", token),
+    ),
+  };
+  // Opening the page marks it viewed. Only the offer, not that status, needs fresh consent.
+  const contentHash = sha256Hex(
+    JSON.stringify({
+      ...document,
+      estimate: { ...document.estimate, status: undefined },
+    }),
+  );
+  return { ...document, contentHash };
+}
 
 type EstimateRow = typeof estimates.$inferSelect;
 
@@ -1456,6 +1466,7 @@ export const estimateViewed = defineOp({
 });
 
 export const EstimateAcceptInput = TokenInput.extend({
+  contentHash: z.string().optional(),
   signerName: z.unknown().optional(),
   /** Older clients sent `signatureName`. */
   signatureName: z.unknown().optional(),
@@ -1484,7 +1495,14 @@ export const estimateAccept = defineOp({
     if (!signerName) throw new OpError(400, "Type your full name to accept");
     const comment = typeof input.comment === "string" ? input.comment.slice(0, 2000) : null;
 
+    const current = estimateDocument(ctx, est, input.token);
+    if (current.contentHash !== input.contentHash)
+      throw new OpError(409, "This document changed. Please review it again before signing.", {
+        code: "estimate_changed",
+      });
     const acceptedAt = recordEstimateAcceptance(ctx.db, est, {
+      contentHash: current.contentHash,
+      currencyCode: current.estimate.currencyCode,
       name: signerName,
       comment,
       ip: ctx.request.clientIp,

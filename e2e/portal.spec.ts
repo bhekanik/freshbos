@@ -176,6 +176,18 @@ test("client accepts an estimate with an e-signature, then sees it in the client
       name: "I agree to sign this document electronically and accept its terms.",
     })
     .check();
+  const comment = clientPage.getByPlaceholder("Write a comment…");
+  await comment.fill("Please send a copy.");
+  await api(page, "PUT", `/api/resources/estimates/${estimate.sourceId}`, {
+    lines: [{ name: "Brand workshop", qty: 1, unitCost: 1800 }],
+  });
+  await accept.click();
+  await expect(clientPage.getByRole("alert")).toContainText("This document changed");
+  await expect(clientPage.getByRole("main")).toContainText("$1,800.00");
+  await expect(clientPage.getByLabel("Your full name")).toHaveValue("Jane Client");
+  await expect(comment).toHaveValue("Please send a copy.");
+  await expect(accept).toBeDisabled();
+  await clientPage.getByRole("checkbox").check();
   await accept.click();
   await expect(clientPage.getByRole("main")).toContainText(/accepted/i);
   await expect(clientPage.getByRole("main")).toContainText("Jane Client");

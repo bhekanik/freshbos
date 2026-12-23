@@ -1080,6 +1080,7 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
 // ============================ Estimate / proposal portal ============================
 
 type PublicEstimatePayload = {
+  contentHash: string;
   estimate?: Raw;
   lines?: unknown[];
   client?: unknown;
@@ -1112,7 +1113,7 @@ export function PublicEstimatePortalPage() {
   });
   const formRef = useRef<HTMLDivElement | null>(null);
   const [signerName, setSignerName] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [consentFor, setConsentFor] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const payment = usePaymentAction();
@@ -1121,6 +1122,7 @@ export function PublicEstimatePortalPage() {
 
   const payload = q.data?.data;
   const est = (payload?.estimate ?? {}) as Raw;
+  const consent = Boolean(consentFor && consentFor === payload?.contentHash);
   const sections = useMemo(() => proposalSections(est), [est]);
 
   if (!token) return <PortalMessage title="Estimate not found" />;
@@ -1188,15 +1190,18 @@ export function PublicEstimatePortalPage() {
     setError("");
     try {
       const res = await publicPost(`/api/public/estimates/${encodeURIComponent(token)}/accept`, {
+        contentHash: payload.contentHash,
         signerName: name,
         // Older servers read signatureName.
         signatureName: name,
       });
       if (!res.ok) {
         // Refused (expired, or no longer open since the page loaded): reload so the page says why.
-        if (res.status === 409)
+        if (res.status === 409) {
+          setConsentFor("");
           await qc.invalidateQueries({ queryKey: ["public-estimate", token] });
-        setError(t("acceptError"));
+        }
+        setError(t(res.data.code === "estimate_changed" ? "documentChanged" : "acceptError"));
         return;
       }
       await qc.invalidateQueries({ queryKey: ["public-estimate", token] });
@@ -1398,7 +1403,7 @@ export function PublicEstimatePortalPage() {
             <input
               type="checkbox"
               checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
+              onChange={(e) => setConsentFor(e.target.checked ? payload.contentHash : "")}
               style={{ marginTop: 3 }}
             />
             <span>{t("signConsent")}</span>

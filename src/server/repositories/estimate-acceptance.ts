@@ -6,8 +6,18 @@ import { isRecord } from "../app-helpers";
 /** Marks an estimate accepted by its client, with their typed signature. Returns when. */
 export function recordEstimateAcceptance(
   db: DatabaseClient,
-  est: Pick<typeof estimates.$inferSelect, "sourceId" | "auditLogsJson" | "rawJson">,
-  signer: { name: string; comment: string | null; ip: string | null; userAgent: string },
+  est: Pick<
+    typeof estimates.$inferSelect,
+    "sourceId" | "auditLogsJson" | "rawJson" | "amount" | "currencyCode"
+  >,
+  signer: {
+    name: string;
+    comment: string | null;
+    ip: string | null;
+    userAgent: string;
+    contentHash?: string;
+    currencyCode?: string;
+  },
 ): string {
   const acceptedAt = new Date().toISOString();
   const existingLogs = Array.isArray(est.auditLogsJson) ? est.auditLogsJson : [];
@@ -38,6 +48,9 @@ export function recordEstimateAcceptance(
         display_status: "accepted",
         v3_status: "accepted",
         signature: {
+          amount: est.amount ?? "0",
+          currencyCode: signer.currencyCode ?? est.currencyCode,
+          contentHash: signer.contentHash,
           name: signer.name,
           comment: signer.comment,
           acceptedAt,

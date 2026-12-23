@@ -321,6 +321,8 @@ describe("estimates", () => {
       .run();
     const token = getOrCreatePublicToken(s.t.sqlite, "estimate", est.sourceId);
     const res = await s.t.request("POST", `/api/public/estimates/${token}/accept`, {
+      contentHash: (await s.t.request("GET", `/api/public/estimates/${token}`)).json.data
+        .contentHash,
       signerName: "Pat Client",
     });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
@@ -348,7 +350,12 @@ describe("estimates", () => {
       .where(eq(schema.estimates.sourceId, est.sourceId))
       .run();
     const token = getOrCreatePublicToken(s.t.sqlite, "estimate", est.sourceId);
-    await s.t.request("POST", `/api/public/estimates/${token}/accept`, { signerName: "Pat" });
+    const res = await s.t.request("POST", `/api/public/estimates/${token}/accept`, {
+      signerName: "Pat",
+      contentHash: (await s.t.request("GET", `/api/public/estimates/${token}`)).json.data
+        .contentHash,
+    });
+    expect(res.status).toBe(200);
     await s.deliver();
     expect(s.sends).toHaveLength(0);
   });
