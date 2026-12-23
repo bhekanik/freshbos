@@ -144,7 +144,12 @@ test("dates that could be read two ways are asked about, and Stop keeps what was
 }) => {
   const client = await createClient(page);
   const prefix = uniq("S").replaceAll(" ", "-");
-  const numbers = Array.from({ length: 30 }, (_, i) => `${prefix}-${i}`);
+  // Ending in letters, not counting up: a new invoice in a parallel spec takes the number after the
+  // last one made, which would be one that this file still needs.
+  const numbers = Array.from(
+    { length: 30 },
+    (_, i) => `${prefix}-${"abcdef"[i % 6]}${"vwxyz"[i % 5]}`,
+  );
   const csv = `Invoice Number,Date,Client,Amount\n${numbers
     .map((n) => `${n},03/04/2025,${client.organization},10`)
     .join("\n")}`;
