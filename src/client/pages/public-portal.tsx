@@ -491,7 +491,6 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
   const total = num(inv.amount);
   const outstanding = inv.outstanding != null ? num(inv.outstanding) : total;
   const paid = Math.max(0, num(inv.paidAmount ?? inv.paid ?? total - outstanding));
-  const processing = outstanding > 0 && Boolean(inv.paymentPending);
   const status = invoiceStatus(inv, today);
   const number = str(inv.invoiceNumber) || "";
   const returnedFromCheckout =
@@ -790,7 +789,7 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
             Preview of what your client sees, without the payment and comment controls.
           </div>
         ) : null}
-        {returnedFromCheckout && !processing && status !== "Paid" ? (
+        {returnedFromCheckout && status !== "Paid" ? (
           <DocumentStatusBanner
             status={checkoutReceived ? "paid" : "sent"}
             message={checkoutReceived || t("paymentProcessing")}
@@ -806,46 +805,40 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
         {cancelledPayment && !partialReceived ? (
           <DocumentStatusBanner status="sent" message={t("paymentCancelled")} />
         ) : null}
-        {processing ? (
-          autoBillCard ? null : (
-            <DocumentStatusBanner status="sent" message={t("badgeProcessing")} />
-          )
-        ) : (
-          <DocumentStatusBanner
-            status={
-              status === "Paid"
-                ? "paid"
-                : status === "Overdue"
-                  ? "overdue"
-                  : status === "Partially paid"
-                    ? "partial"
-                    : "sent"
-            }
-            message={
-              status === "Paid"
-                ? t("invoicePaidInFull")
-                : status === "Overdue"
-                  ? t("invoiceOverdue", {
-                      date: fmtDate(str(inv.dueDate)),
-                      amount: fmtMoney(outstanding, currency),
+        <DocumentStatusBanner
+          status={
+            status === "Paid"
+              ? "paid"
+              : status === "Overdue"
+                ? "overdue"
+                : status === "Partially paid"
+                  ? "partial"
+                  : "sent"
+          }
+          message={
+            status === "Paid"
+              ? t("invoicePaidInFull")
+              : status === "Overdue"
+                ? t("invoiceOverdue", {
+                    date: fmtDate(str(inv.dueDate)),
+                    amount: fmtMoney(outstanding, currency),
+                  })
+                : installment && num(installment.due) > 0
+                  ? // A payment schedule: what's due next is the next open installment, by its date
+                    // (the invoice's due date is the first installment's).
+                    t("amountDueBy", {
+                      amount: fmtMoney(num(installment.due), currency),
+                      date: fmtDate(installment.dueDate),
                     })
-                  : installment && num(installment.due) > 0
-                    ? // A payment schedule: what's due next is the next open installment, by its date
-                      // (the invoice's due date is the first installment's).
-                      t("amountDueBy", {
-                        amount: fmtMoney(num(installment.due), currency),
-                        date: fmtDate(installment.dueDate),
+                  : inv.dueDate
+                    ? t("amountDueBy", {
+                        amount: fmtMoney(outstanding, currency),
+                        date: fmtDate(str(inv.dueDate)),
                       })
-                    : inv.dueDate
-                      ? t("amountDueBy", {
-                          amount: fmtMoney(outstanding, currency),
-                          date: fmtDate(str(inv.dueDate)),
-                        })
-                      : t("amountDueNow", { amount: fmtMoney(outstanding, currency) })
-            }
-          />
-        )}
-        {deposit && !processing && status !== "Paid" ? (
+                    : t("amountDueNow", { amount: fmtMoney(outstanding, currency) })
+          }
+        />
+        {deposit && status !== "Paid" ? (
           <DocumentStatusBanner
             status={deposit.status === "paid" ? "paid" : "sent"}
             message={
@@ -886,7 +879,7 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
             </button>
           </div>
         ) : null}
-        {installment && !processing && installmentDue > 0 && status !== "Paid" ? (
+        {installment && installmentDue > 0 && status !== "Paid" ? (
           <DocumentStatusBanner
             status={installment.dueDate < today ? "overdue" : "sent"}
             message={t("installmentDueBanner", {
@@ -1058,7 +1051,7 @@ function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string
             )}
           />
         ) : null}
-        {outstanding > 0 && !clientPaysOnline && !processing && !autoBillCard ? (
+        {outstanding > 0 && !clientPaysOnline && !autoBillCard ? (
           <div className="card pad" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
             <strong>{t("howToPay")}</strong>
             <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>

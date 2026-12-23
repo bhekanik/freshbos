@@ -54,20 +54,6 @@ const list = async (app: NonNullable<typeof t>, qs: string) =>
   (await app.request("GET", `/api/invoices/list?${qs}`)).json.data;
 
 describe("Invoices list on the server", () => {
-  it("counts a clearing payment as outstanding but not overdue", async () => {
-    const { app, made } = await books();
-    const before = await list(app, "bucket=overdue");
-    app.sqlite
-      .prepare(
-        "UPDATE invoices SET raw_json=json_set(raw_json,'$.autobill.status','pending') WHERE source_id=?",
-      )
-      .run(made[1].sourceId);
-    const after = await list(app, "bucket=overdue");
-    expect(after.total).toBe(before.total - 1);
-    expect(after.totals.overdue).toBe(before.totals.overdue - 101);
-    expect(after.totals.outstanding).toBe(before.totals.outstanding);
-  });
-
   it("pages, sorts, filters and totals like the page did", async () => {
     const { app, acme, made } = await books();
     const first = await list(app, "limit=5&offset=0");

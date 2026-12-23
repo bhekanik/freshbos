@@ -14,6 +14,7 @@ import {
 } from "../../db/schema";
 import { createServices } from "../app-context";
 import type { RuntimeEnv } from "../app-context";
+import { paymentInProgress } from "../payments/saved-cards";
 import { createTypedResource, executeResourceAction } from "../repositories/resources";
 import { writeSettingsSection } from "../settings-store";
 import { createTeamMemberRecord } from "../services/auth-service";
@@ -1246,25 +1247,42 @@ describe("Stripe Checkout for an invoice", () => {
   it("holds the invoice only while a bank debit clears, and lets it be paid again once it fails", async () => {
     const t = await setup({ stripeSecretKey: "sk_test_x" });
     const token = payable(t, "p2c", "80.00");
-    const clearing = async () =>
-      data(await t.run("public.invoice", { token }, "GET", `/api/public/invoices/${token}`)).data
-        .invoice.paymentPending;
+    const clearing = () =>
+      paymentInProgress(t.db.select().from(invoices).where(eq(invoices.sourceId, "p2c")).get()!);
     t.signOut();
     const stripe = fakeStripe();
     const pay = () =>
       t.run("public.invoiceCheckout", { token }, "POST", `/api/public/invoices/${token}/pay`);
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_1");
-    expect(await clearing()).toBe(false);
+    expect(clearing()).toBe(false);
     stripe.pay("cs_1", "processing");
     expect(await pay()).toMatchObject({
       ok: false,
       status: 409,
       details: { code: "payment_in_progress" },
     });
-    expect(await clearing()).toBe(true);
+    expect(clearing()).toBe(true);
     stripe.pay("cs_1", "failed");
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_2");
-    expect(await clearing()).toBe(false);
+    expect(clearing()).toBe(false);
+  });
+
+  it("stops holding reminders when Stripe says the bank debit failed, even if told twice that it began", async () => {
+    const t = await setup({ stripeSecretKey: "sk_test_x", stripeWebhookSecret: "whsec_test" });
+    const token = payable(t, "p2f", "80.00");
+    const clearing = () =>
+      paymentInProgress(t.db.select().from(invoices).where(eq(invoices.sourceId, "p2f")).get()!);
+    t.signOut();
+    fakeStripe();
+    data(
+      await t.run("public.invoiceCheckout", { token }, "POST", `/api/public/invoices/${token}/pay`),
+    );
+    await webhookPaid(t, "cs_1", "p2f", 8000, "unpaid");
+    expect(clearing()).toBe(true);
+    await webhookPaid(t, "cs_1", "p2f", 8000, "unpaid", "checkout.session.async_payment_failed");
+    expect(clearing()).toBe(false);
+    await webhookPaid(t, "cs_1", "p2f", 8000, "unpaid");
+    expect(clearing()).toBe(false);
   });
 
   it("closes an open Checkout for another amount before starting one, and starts fresh once a payment is recorded", async () => {
@@ -1290,10 +1308,12 @@ describe("Stripe Checkout for an invoice", () => {
     // after the payment was recorded too).
     const view = async () =>
       data(await t.run("public.invoice", { token }, "GET", `/api/public/invoices/${token}`)).data;
+    const clearing = () =>
+      paymentInProgress(t.db.select().from(invoices).where(eq(invoices.sourceId, "p3")).get()!);
     expect((await view()).checkoutPending).toBe(true);
-    expect((await view()).invoice.paymentPending).toBe(false);
+    expect(clearing()).toBe(false);
     await webhookPaid(t, "cs_2", "p3", 3000, "unpaid");
-    expect((await view()).invoice.paymentPending).toBe(true);
+    expect(clearing()).toBe(true);
 
     // cs_2 is paid and recorded; the remaining 50.00 gets a new Checkout.
     stripe.pay("cs_2", "paid");
@@ -1327,7 +1347,7 @@ describe("Stripe Checkout for an invoice", () => {
     ).toMatchObject({ ok: true });
     expect((await view()).checkoutPending).toBe(false);
     await webhookPaid(t, "cs_2", "p3", 3000, "unpaid");
-    expect((await view()).invoice.paymentPending).toBe(false);
+    expect(clearing()).toBe(false);
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_3");
     expect(stripe.created).toEqual([8000, 3000, 5000]);
   });
@@ -1485,10 +1505,11 @@ describe("Stripe Checkout for an invoice", () => {
     invoiceSourceId: string,
     amountMinor: number,
     paymentStatus = "paid",
+    type = "checkout.session.completed",
   ) {
     const event = JSON.stringify({
       id: `evt_${sessionId}`,
-      type: "checkout.session.completed",
+      type,
       data: {
         object: {
           id: sessionId,

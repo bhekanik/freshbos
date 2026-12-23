@@ -5,7 +5,6 @@
  * one page of whole rows, the total, the cards' totals and the four most recent invoices. With
  * `all`, it sends every matching invoice as those few columns (select all, export).
  */
-import { paymentPending } from "../../db/invoice-payment-pending";
 import { and, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -244,7 +243,6 @@ function invoiceListRows(ctx: OpContext): InvoiceListRow[] {
       outstanding: invoices.outstanding,
       currencyCode: invoices.currencyCode,
       createDate: invoices.createDate,
-      paymentPending,
       dueDate: invoices.dueDate,
       visibilityState: invoices.visibilityState,
       description: sql<string | null>`coalesce(

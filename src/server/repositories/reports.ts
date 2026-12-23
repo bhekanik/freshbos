@@ -1,4 +1,3 @@
-import { paymentPending } from "../../db/invoice-payment-pending";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { inJsonArray } from "../../db/sql-lists";
 import { formatBusinessDate } from "../../shared/field-date-format";
@@ -971,7 +970,6 @@ function getMonthBuckets(start: string, end: string): MonthBucket[] | null {
 }
 
 type EnrichedInvoice = {
-  paymentPending: boolean;
   sourceId: string;
   clientSourceId: string | null;
   clientFallbackName?: string;
@@ -1078,7 +1076,6 @@ function loadEnrichedInvoicesAndLinesUncached(
       paidAmount: invoices.paidAmount,
       outstanding: invoices.outstanding,
       createDate: invoices.createDate,
-      paymentPending,
       dueDate: invoices.dueDate,
       datePaid: invoices.datePaid,
       poNumber: invoices.poNumber,
@@ -1190,7 +1187,6 @@ function loadEnrichedInvoicesAndLinesUncached(
         ? n(i.paidAmount)
         : Math.max(0, addMoney(amt, -out));
     invMap.set(i.sourceId, {
-      paymentPending: i.paymentPending,
       sourceId: i.sourceId,
       clientSourceId: i.clientSourceId,
       clientFallbackName:

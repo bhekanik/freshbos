@@ -16,7 +16,6 @@
  * two weeks of sent emails and the invoices due in the last few days; at most ALERTS_PER_RUN are
  * recorded per run, the rest in the next run a second later.
  */
-import { PAYMENT_PENDING_SQL } from "../../db/invoice-payment-pending";
 import type { DatabaseClient, SqliteDatabase } from "../../db/client";
 import { APP_NAME } from "../../shared/app-info";
 import { zonedMorning } from "../recurring/recurring";
@@ -104,7 +103,16 @@ function notViewedDocuments(sqlite: SqliteDatabase, now: Date): NotViewedRow[] {
   ];
 }
 
-/** Invoices whose due date passed in the last few days with a balance left. */
+/** paymentInProgress (src/server/payments/saved-cards.ts) without reading every invoice's JSON. */
+const PAYMENT_PENDING_SQL = `case when json_valid(raw_json) then coalesce(
+  json_extract(raw_json, '$.autobill.status') = 'pending'
+  or json_extract(raw_json, '$.card_charge.status') = 'pending'
+  or json_extract(raw_json, '$.stripe_checkout.clearing') = 1
+  or (json_extract(raw_json, '$.paypal_orders[#-1].capturing') = 1
+      and json_extract(raw_json, '$.paypal_orders[#-1].settled') is not 1), 0)
+  else 0 end`;
+
+/** Invoices whose due date passed in the last few days with a balance left and no payment on its way. */
 function overdueInvoices(sqlite: SqliteDatabase, today: string): OverdueRow[] {
   return sqlite
     .prepare(

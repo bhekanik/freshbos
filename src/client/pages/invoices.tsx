@@ -291,7 +291,6 @@ export function displayStatus(inv: InvoiceRow, today: string): string {
 
 /** The status badge on invoice lists (Invoices, and a client's Invoices tab): Paid, Partially Paid, Draft, Viewed, Overdue or Sent. */
 export function invoiceBadgeLabel(inv: InvoiceRow, today: string): string {
-  if (inv.paymentPending) return "Payment in progress";
   const st = displayStatus(inv, today);
   const raw = (inv.rawJson ?? {}) as Raw;
   const rawSt = String(raw.display_status ?? inv.status ?? "").toLowerCase();
@@ -3113,7 +3112,6 @@ export function InvoiceDetailPage() {
               total: totalAmount,
               ...invoiceDeposit(raw, totalAmount, amountPaid, currency),
               paymentSchedule: invoiceScheduleRows({
-                paymentPending: inv.paymentPending,
                 rawJson: raw,
                 lines: paperLines,
                 amount: inv.amount,

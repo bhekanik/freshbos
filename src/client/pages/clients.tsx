@@ -3531,7 +3531,7 @@ function ClientStatementModal({ client, onClose }: { client: ClientRow; onClose:
       lines: [],
       statement,
       amountDue: amountDueNow,
-      notes: endSentence(`Statement of Account for ${name}`),
+      notes: `${endSentence(`Statement of Account for ${name}`)} Please remit any overdue balance at your earliest convenience.`,
       // Invoice # opens the invoice (FreshBooks links it, #968).
       statementInvoiceLink: (invoiceId, children) => (
         <Link to="/invoices/$invoiceId" params={{ invoiceId }} onClick={onClose}>

@@ -180,7 +180,6 @@ export function installmentAmountsMinor(
  * @param today YYYY-MM-DD, for "overdue"
  */
 export function scheduleProgress(input: {
-  paymentPending?: boolean;
   schedule: PaymentSchedule;
   baseMinor: number;
   lateFeeMinor?: number;
@@ -206,7 +205,7 @@ export function scheduleProgress(input: {
     const status: InstallmentStatus =
       dueMinor <= 0
         ? "paid"
-        : !input.paymentPending && inst.dueDate < input.today
+        : inst.dueDate < input.today
           ? "overdue"
           : paidMinor > 0
             ? "partial"

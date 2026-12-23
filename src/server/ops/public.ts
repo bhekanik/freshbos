@@ -65,7 +65,6 @@ import {
   getSavedCard,
   padPayerType,
   savedChargePending,
-  paymentInProgress,
 } from "../payments/saved-cards";
 import { listDocumentAttachments } from "../repositories/files";
 import { invoiceLateFeeMinor, invoiceSchedule } from "../repositories/payment-schedule";
@@ -398,7 +397,7 @@ function invoicePageData(
         )
         .orderBy(asc(payments.id))
         .all();
-  const payable = isInvoicePayable(inv) && !paymentInProgress(inv);
+  const payable = isInvoicePayable(inv);
   const invoiceCurrency = (inv.currencyCode || getBusinessProfile(db).currency).toUpperCase();
   // Only providers that can take this currency are offered (Stripe's account list, #461; PayPal's
   // currencies). When none can, there's no Pay button, and the client is told why.
@@ -414,7 +413,6 @@ function invoicePageData(
       invoiceNumber: inv.invoiceNumber ?? "",
       status: inv.v3Status ?? inv.displayStatus ?? inv.status ?? "",
       paymentStatus: inv.paymentStatus ?? "",
-      paymentPending: paymentInProgress(inv),
       createDate: inv.createDate ?? "",
       dueDate: inv.dueDate ?? "",
       datePaid: inv.datePaid ?? null,
@@ -1218,7 +1216,7 @@ function estimateDeposit(ctx: OpContext, est: EstimateRow, limited = false) {
   if (inv) {
     // Converted: the invoice holds the deposit and its payments.
     const choices = invoicePaymentChoices(ctx, inv);
-    const payable = stripe && isInvoicePayable(inv) && !paymentInProgress(inv) && accepted;
+    const payable = stripe && isInvoicePayable(inv) && accepted;
     return {
       amount: formatCurrencyMinor(choices.depositMinor || amountMinor, est.currencyCode),
       due: formatCurrencyMinor(choices.depositDueMinor, est.currencyCode),

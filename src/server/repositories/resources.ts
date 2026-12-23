@@ -13,7 +13,6 @@ import {
   isKnownCurrency,
   unknownCurrencyMessage,
 } from "../../shared/currencies";
-import { paymentPending } from "../../db/invoice-payment-pending";
 import { paymentInProgress } from "../payments/saved-cards";
 import { and, asc, desc, eq, getTableName, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
@@ -4132,7 +4131,6 @@ export function summarizeDashboard(
         amount: invoices.amount,
         paidAmount: invoices.paidAmount,
         currencyCode: invoices.currencyCode,
-        paymentPending,
         dueDate: invoices.dueDate,
         createDate: invoices.createDate,
       })
@@ -5757,7 +5755,7 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
           inv.v3Status === "overdue" ||
           inv.status === "overdue" ||
           Boolean(inv.dueDate && inv.dueDate < today);
-        if (isOverdue && !paymentInProgress(inv)) {
+        if (isOverdue) {
           overdueByCurr.set(curr, (overdueByCurr.get(curr) ?? 0) + out);
         }
       }

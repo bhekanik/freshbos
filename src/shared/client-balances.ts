@@ -77,7 +77,6 @@ export function invoiceOutstandingThousandths(inv: BalanceInvoice): number {
 }
 
 export function invoiceIsOverdue(inv: BalanceInvoice, today: string): boolean {
-  if (inv.paymentPending) return false;
   if (invoiceOutstandingThousandths(inv) <= 0) return false;
   if ((inv.status ?? "").toLowerCase() === "overdue") return true;
   return Boolean(inv.dueDate && inv.dueDate < today);
