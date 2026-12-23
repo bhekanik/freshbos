@@ -306,6 +306,7 @@ export function planInvoiceImport(rows: CsvRow[], opts: InvoiceImportOptions): P
 
     for (const [field, label] of [
       ["client", "clients"],
+      ["email", "client emails"],
       ["currency", "currencies"],
       ["issueDate", "issue dates"],
       ["dueDate", "due dates"],

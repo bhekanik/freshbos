@@ -152,6 +152,13 @@ describe("rows to invoices", () => {
     ]);
   });
 
+  it("refuses to combine lines for different clients identified by email", () => {
+    const [invoice] = plan(
+      "Invoice No,Date,Email,Amount\n1,2025-01-01,a@example.com,10\n1,,b@example.com,20",
+    );
+    expect(invoice.problem).toContain("different client emails");
+  });
+
   it("skips a used number and refuses locked books", () => {
     const p = plan(`${HEAD}\nA-1,2025-03-01,Acme,x,1,1,1,,,\nA-2,2025-03-31,Acme,x,1,1,1,,,\n`, {
       usedNumbers: new Set(["A-1"]),
