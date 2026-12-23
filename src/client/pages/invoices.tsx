@@ -1659,7 +1659,7 @@ type InvoiceImportResult = {
   sent: number;
   drafts: number;
   clients: number;
-  existed: number;
+  existed: string[];
   /** Ready ones not reached because the import was stopped. */
   left: number;
   /** "Line 3 (INV-7): …" for each that wasn't imported. */
@@ -1837,7 +1837,7 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
       sent,
       drafts: imported.length - sent,
       clients: made.size,
-      existed: existing.length,
+      existed: existing.map(named),
       left: queue.length - tried,
       notImported: failed.sort((a, b) => a.line - b.line).map((f) => f.text),
       differing: imported.filter((i) => i.differs).map((i) => `${named(i)}: ${i.differs}`),
@@ -1886,10 +1886,17 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                   ].join(" and ")}
                 </strong>
                 {result.clients > 0 ? ` and added ${plural(result.clients, "client")}` : ""}.
-                {result.existed > 0
-                  ? ` Skipped ${plural(result.existed, "invoice")} already in BosBooks.`
+                {result.existed.length > 0
+                  ? ` Skipped ${plural(result.existed.length, "invoice")} already in BosBooks.`
                   : ""}
               </p>
+              {result.existed.length > 0 ? (
+                <ul style={listStyle}>
+                  {result.existed.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              ) : null}
               {result.left > 0 ? (
                 <p style={{ margin: 0 }}>
                   Stopped with {plural(result.left, "invoice")} to go. Import the same file again to

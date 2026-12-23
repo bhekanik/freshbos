@@ -81,6 +81,8 @@ ${c},${newName},04/10/2025,03/11/2025,Support,November,1,300.00,300.00,,,270.00
   await again.getByRole("checkbox").check();
   await again.getByRole("button", { name: "Import 1 invoice" }).click();
   await expect(again.getByText("Skipped 2 invoices already in BosBooks.")).toBeVisible();
+  await expect(again.getByText(`Line 2 (${a})`)).toBeVisible();
+  await expect(again.getByText(`Line 4 (${b})`)).toBeVisible();
   await expect(
     again.getByText("Check 1 imported invoice that differs from the file:"),
   ).toBeVisible();
