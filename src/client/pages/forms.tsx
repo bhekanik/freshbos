@@ -35,6 +35,8 @@ import type {
   PaperLineItem,
   PaperProposalSection,
   PaperTaxBreakdown,
+  SaveOutcome,
+  SendEmailPayload,
   TaxOption,
 } from "../components/kit";
 import {
@@ -810,6 +812,31 @@ const renderUnbilledImport: PaperDocumentEditorProps["renderUnbilledImport"] = (
   <UnbilledImportButton {...ctx} />
 );
 
+/** Keep the leave question active until delivery finishes, even after the draft has saved. */
+function useDocumentSend(resource: "invoices" | "estimates") {
+  const [pendingSendDoc, setPendingSendDoc] = useState<PaperDocumentData | null>(null);
+  const sending = useRef(false);
+  const sendDialog = pendingSendDoc ? { isSending: () => sending.current } : undefined;
+  async function sendEmail(id: string, payload: SendEmailPayload) {
+    sending.current = true;
+    try {
+      const result = await apiSend(
+        `/api/resources/${resource}/${id}/actions/send_by_email`,
+        "POST",
+        {
+          ...payload,
+          clientSourceId: pendingSendDoc?.client?.id,
+        },
+      );
+      assertEmailDelivered(result);
+      return result;
+    } finally {
+      sending.current = false;
+    }
+  }
+  return { pendingSendDoc, setPendingSendDoc, sendDialog, sendEmail };
+}
+
 export function InvoiceFormPage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -824,7 +851,7 @@ export function InvoiceFormPage() {
     loading: resourcesLoading,
   } = usePaperEditorResources([preselectedClientId]);
 
-  const [pendingSendDoc, setPendingSendDoc] = useState<PaperDocumentData | null>(null);
+  const { pendingSendDoc, setPendingSendDoc, sendDialog, sendEmail } = useDocumentSend("invoices");
   // Set once the draft is saved during a send attempt, so a retry doesn't create a duplicate.
   const [createdId, setCreatedId] = useState<string | null>(null);
 
@@ -864,8 +891,10 @@ export function InvoiceFormPage() {
     }
     toast(`Invoice ${res.data?.invoiceNumber ?? doc.documentNumber} saved as draft`, "success");
     const id = res.data?.sourceId;
-    if (id) navigate({ to: "/invoices/$invoiceId", params: (p) => ({ ...p, invoiceId: id }) });
-    else navigate({ to: "/invoices" });
+    return () =>
+      id
+        ? navigate({ to: "/invoices/$invoiceId", params: (p) => ({ ...p, invoiceId: id }) })
+        : navigate({ to: "/invoices" });
   };
 
   // Send from a new invoice: save it as a draft first, so the email's subject and the attachment
@@ -917,12 +946,15 @@ export function InvoiceFormPage() {
         catalogItems={catalogItems}
         availableTaxes={availableTaxes}
         saving={createInvoice.isPending}
+        sendDialog={sendDialog}
         loading={resourcesLoading}
         onCancel={() => navigate({ to: "/invoices" })}
         onSaveDraft={handleSaveDraft}
         onSend={handleSendInit}
         onCreateInlineClient={handleCreateInlineClient}
-        attachmentsSlot={<DocumentAttachments kind="invoice" sourceId={undefined} compact />}
+        renderAttachments={() => (
+          <DocumentAttachments kind="invoice" sourceId={undefined} compact />
+        )}
         // A template bills unbilled time with its own unbilled line (Recurring Template Settings),
         // not with time imported once (#313).
         renderUnbilledImport={makeRecurring ? undefined : renderUnbilledImport}
@@ -982,15 +1014,7 @@ export function InvoiceFormPage() {
               if (!id) throw new Error("The invoice could not be saved, so it was not sent.");
               setCreatedId(id);
             }
-            const sendRes = await apiSend(
-              `/api/resources/invoices/${id}/actions/send_by_email`,
-              "POST",
-              {
-                ...emailPayload,
-                clientSourceId: pendingSendDoc.client?.id,
-              },
-            );
-            assertEmailDelivered(sendRes);
+            const sendRes = await sendEmail(id, emailPayload);
             const sentId = id;
             navigate({ to: "/invoices/$invoiceId", params: (p) => ({ ...p, invoiceId: sentId }) });
             return sendRes;
@@ -1034,7 +1058,7 @@ export function InvoiceEditPage() {
   } = usePaperEditorResources([data?.data?.clientSourceId]);
   const createInlineClient = useInlineClientCreator(data?.data?.currencyCode ?? undefined);
   const today = useToday();
-  const [pendingSendDoc, setPendingSendDoc] = useState<PaperDocumentData | null>(null);
+  const { pendingSendDoc, setPendingSendDoc, sendDialog, sendEmail } = useDocumentSend("invoices");
 
   // The invoice, then its client (the editor starts from the client's details).
   if (isLoading || clientLoading) return <Loading />;
@@ -1138,7 +1162,7 @@ export function InvoiceEditPage() {
       return false;
     }
     toast(`Invoice ${doc.documentNumber} updated`, "success");
-    back();
+    return back;
   };
 
   return (
@@ -1153,6 +1177,7 @@ export function InvoiceEditPage() {
         catalogItems={catalogItems}
         availableTaxes={availableTaxes}
         saving={updateInvoice.isPending}
+        sendDialog={sendDialog}
         loading={resourcesLoading}
         onCancel={back}
         onSaveDraft={handleSave}
@@ -1165,7 +1190,14 @@ export function InvoiceEditPage() {
         // The server refuses the change too.
         currencyLockedReason={invoiceCurrencyLockedReason(inv)}
         onCreateInlineClient={createInlineClient}
-        attachmentsSlot={<DocumentAttachments kind="invoice" sourceId={invoiceId} compact />}
+        renderAttachments={(onUploadingChange) => (
+          <DocumentAttachments
+            kind="invoice"
+            sourceId={invoiceId}
+            onUploadingChange={onUploadingChange}
+            compact
+          />
+        )}
         renderUnbilledImport={renderUnbilledImport}
       />
 
@@ -1192,21 +1224,14 @@ export function InvoiceEditPage() {
             (pendingSendDoc.depositAmount ?? 0) - (pendingSendDoc.amountPaid ?? 0),
           )}
           onSent={async (emailPayload) => {
-            await updateInvoice.mutateAsync({
+            const result = await updateInvoice.mutateAsync({
               sourceId: invoiceId,
               body: paperDocToUpdateBody(pendingSendDoc, saved),
               expectedVersion: loadedVersion.current,
             });
+            if (result.version) loadedVersion.setSavedVersion(result.version);
             saveControl.current?.markSaved();
-            const sendRes = await apiSend(
-              `/api/resources/invoices/${invoiceId}/actions/send_by_email`,
-              "POST",
-              {
-                ...emailPayload,
-                clientSourceId: pendingSendDoc.client?.id,
-              },
-            );
-            assertEmailDelivered(sendRes);
+            const sendRes = await sendEmail(invoiceId, emailPayload);
             back();
             return sendRes;
           }}
@@ -1244,7 +1269,7 @@ function useSaveRecurringTemplate() {
     } | null,
     /** The version the edit form loaded: the save is refused (409) if it changed since. */
     expectedVersion?: string,
-  ): Promise<boolean> => {
+  ): Promise<SaveOutcome> => {
     if (!doc.client?.id) {
       toast("Please select or add a client before saving", "error");
       return false;
@@ -1303,8 +1328,7 @@ function useSaveRecurringTemplate() {
           if (typeof issued?.invoiceSourceId !== "string") {
             qc.invalidateQueries({ queryKey: ["resources", "invoices"] });
             toast("Recurring template created. Today's invoice has been issued.", "success");
-            navigate({ to: "/recurring-templates" });
-            return true;
+            return () => navigate({ to: "/recurring-templates" });
           }
           run = { invoiceSourceId: issued.invoiceSourceId, sent: issued.sent === true };
         }
@@ -1314,14 +1338,13 @@ function useSaveRecurringTemplate() {
         toast(`Recurring template created. ${message}`, tone);
         const invoiceId = run.invoiceSourceId;
         if (invoiceId) {
-          navigate({ to: "/invoices/$invoiceId", params: (p) => ({ ...p, invoiceId }) });
-          return true;
+          return () =>
+            navigate({ to: "/invoices/$invoiceId", params: (p) => ({ ...p, invoiceId }) });
         }
       } else {
         toast(existing ? "Recurring template updated" : "Recurring template created", "success");
       }
-      navigate({ to: "/recurring-templates" });
-      return true;
+      return () => navigate({ to: "/recurring-templates" });
     } catch (err) {
       toast(`Couldn't save the template: ${errorMessage(err)}`, "error");
       // Nothing was saved: the editor keeps asking before leaving (trackSave).
@@ -1634,7 +1657,7 @@ export function EstimateFormPage() {
     loading: resourcesLoading,
   } = usePaperEditorResources([preselectedClientId, source?.clientSourceId]);
   const createInlineClient = useInlineClientCreator();
-  const [pendingSendDoc, setPendingSendDoc] = useState<PaperDocumentData | null>(null);
+  const { pendingSendDoc, setPendingSendDoc, sendDialog, sendEmail } = useDocumentSend("estimates");
   // Set once the draft is saved during a send attempt, so a retry doesn't create a duplicate.
   const [createdId, setCreatedId] = useState<string | null>(null);
 
@@ -1675,8 +1698,10 @@ export function EstimateFormPage() {
       "success",
     );
     const id = res.data?.sourceId;
-    if (id) navigate({ to: "/estimates/$estimateId", params: (p) => ({ ...p, estimateId: id }) });
-    else navigate({ to: "/estimates" });
+    return () =>
+      id
+        ? navigate({ to: "/estimates/$estimateId", params: (p) => ({ ...p, estimateId: id }) })
+        : navigate({ to: "/estimates" });
   };
 
   if (fromId ? fromEstimate.isLoading || clientLoading : lastEstimate.isLoading) return <Loading />;
@@ -1707,10 +1732,13 @@ export function EstimateFormPage() {
         catalogItems={catalogItems}
         availableTaxes={availableTaxes}
         saving={createEstimate.isPending}
+        sendDialog={sendDialog}
         loading={resourcesLoading}
         onCancel={() => navigate({ to: "/estimates" })}
         onSaveDraft={handleSaveDraft}
-        attachmentsSlot={<DocumentAttachments kind="estimate" sourceId={undefined} compact />}
+        renderAttachments={() => (
+          <DocumentAttachments kind="estimate" sourceId={undefined} compact />
+        )}
         onSend={async (doc) => {
           if (!doc.client?.id) {
             toast("Please select or add a client before sending", "error");
@@ -1774,15 +1802,7 @@ export function EstimateFormPage() {
               if (!id) throw new Error("The document could not be saved, so it was not sent.");
               setCreatedId(id);
             }
-            const sendRes = await apiSend(
-              `/api/resources/estimates/${id}/actions/send_by_email`,
-              "POST",
-              {
-                ...emailPayload,
-                clientSourceId: pendingSendDoc.client?.id,
-              },
-            );
-            assertEmailDelivered(sendRes);
+            const sendRes = await sendEmail(id, emailPayload);
             const sentId = id;
             navigate({
               to: "/estimates/$estimateId",
@@ -1819,7 +1839,7 @@ export function EstimateEditPage() {
   } = usePaperEditorResources([data?.data?.clientSourceId]);
   const createInlineClient = useInlineClientCreator(data?.data?.currencyCode ?? undefined);
   const today = useToday();
-  const [pendingSendDoc, setPendingSendDoc] = useState<PaperDocumentData | null>(null);
+  const { pendingSendDoc, setPendingSendDoc, sendDialog, sendEmail } = useDocumentSend("estimates");
 
   // The estimate, then its client (the editor starts from the client's details).
   if (isLoading || clientLoading) return <Loading />;
@@ -1916,7 +1936,7 @@ export function EstimateEditPage() {
       `${doc.type === "proposal" ? "Proposal" : w("Estimate")} ${doc.documentNumber} saved`,
       "success",
     );
-    back();
+    return back;
   };
 
   return (
@@ -1933,6 +1953,7 @@ export function EstimateEditPage() {
         catalogItems={catalogItems}
         availableTaxes={availableTaxes}
         saving={updateEstimate.isPending}
+        sendDialog={sendDialog}
         loading={resourcesLoading}
         onCancel={back}
         onSaveDraft={handleSave}
@@ -1944,7 +1965,14 @@ export function EstimateEditPage() {
         }}
         saveControl={saveControl}
         onCreateInlineClient={createInlineClient}
-        attachmentsSlot={<DocumentAttachments kind="estimate" sourceId={estimateId} compact />}
+        renderAttachments={(onUploadingChange) => (
+          <DocumentAttachments
+            kind="estimate"
+            sourceId={estimateId}
+            onUploadingChange={onUploadingChange}
+            compact
+          />
+        )}
       />
 
       {pendingSendDoc && (
@@ -1965,21 +1993,14 @@ export function EstimateEditPage() {
           amount={pendingSendDoc.total ?? 0}
           currencyCode={pendingSendDoc.currencyCode ?? defaultCurrency()}
           onSent={async (emailPayload) => {
-            await updateEstimate.mutateAsync({
+            const result = await updateEstimate.mutateAsync({
               sourceId: estimateId,
               body: paperDocToUpdateBody(pendingSendDoc, saved),
               expectedVersion: loadedVersion.current,
             });
+            if (result.version) loadedVersion.setSavedVersion(result.version);
             saveControl.current?.markSaved();
-            const sendRes = await apiSend(
-              `/api/resources/estimates/${estimateId}/actions/send_by_email`,
-              "POST",
-              {
-                ...emailPayload,
-                clientSourceId: pendingSendDoc.client?.id,
-              },
-            );
-            assertEmailDelivered(sendRes);
+            const sendRes = await sendEmail(estimateId, emailPayload);
             back();
             return sendRes;
           }}

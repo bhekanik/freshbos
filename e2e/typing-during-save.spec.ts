@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from "@playwright/test";
-import { api, createClient, createInvoice, expect, test, uniq } from "./helpers";
+import { api, createClient, createInvoice, expect, pickClient, test, uniq } from "./helpers";
 
 /** Holds the first `method` request to `path` until the returned function answers it. */
 async function holdSave(page: Page, method: string, path: string) {
@@ -23,6 +23,144 @@ async function typeInto(page: Page, field: Locator, text: string) {
   await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
   await page.keyboard.type(text);
 }
+
+function stayOnPage(page: Page) {
+  const questions: string[] = [];
+  page.removeAllListeners("dialog");
+  page.on("dialog", (dialog) => {
+    questions.push(dialog.type() === "beforeunload" ? dialog.type() : dialog.message());
+    void dialog.dismiss();
+  });
+  return questions;
+}
+
+test("a new invoice takes no typing during Save and asks before leaving until it succeeds", async ({
+  page,
+}) => {
+  const client = await createClient(page);
+  await page.goto("/invoices/new");
+  await pickClient(page, client.organization);
+  const item = page.getByPlaceholder("Item name").first();
+  await item.fill("Consulting");
+  const saving = holdSave(page, "POST", "/api/resources/invoices");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.press("Enter");
+  const route = await saving;
+  await typeInto(page, item, "late");
+  expect(await item.inputValue()).toBe("Consulting");
+
+  const questions = stayOnPage(page);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => questions.length).toBe(1);
+  expect(questions[0]).toContain("haven't been saved");
+  await route.continue();
+  await expect(page).toHaveURL(/\/invoices\/\d+$/);
+  expect(questions).toHaveLength(1);
+  const { data } = await api(page, "GET", `/api/resources/invoices/${page.url().split("/").pop()}`);
+  expect(data.lines[0].name).toBe("Consulting");
+});
+
+test("a conflicting invoice edit keeps the text and the leave warning", async ({ page }) => {
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 100, { status: "draft" });
+  const path = `/api/resources/invoices/${invoice.sourceId}`;
+  await page.goto(`/invoices/${invoice.sourceId}/edit`);
+  // The first input can arrive without a pointer or key press.
+  const item = page.getByPlaceholder("Item name").first();
+  await item.fill("Design");
+  await api(page, "PUT", path, { notes: "Another tab" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.getByText(/This invoice was changed somewhere else/).first()).toBeVisible();
+  await expect(save).toBeFocused();
+  await expect(item).toHaveValue("Design");
+  const questions = stayOnPage(page);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => questions[0]).toContain("haven't been saved");
+  expect((await api(page, "GET", path)).data.notes).toBe("Another tab");
+});
+
+test("Send To locks an estimate until the draft save fails, then gives focus back", async ({
+  page,
+}) => {
+  const client = await createClient(page);
+  await page.goto("/estimates/new");
+  await pickClient(page, client.organization);
+  const item = page.getByPlaceholder("Item name").first();
+  await item.fill("Consulting");
+  const saving = holdSave(page, "POST", "/api/resources/estimates");
+  const send = page.getByRole("button", { name: "Send To..." });
+  await send.click();
+  const route = await saving;
+  await typeInto(page, item, "late");
+  expect(await item.inputValue()).toBe("Consulting");
+  await route.fulfill({ status: 500, json: { error: "Not now" } });
+  await expect(send).toBeFocused();
+  await item.click();
+  await item.press("End");
+  await item.pressSequentially(" hours");
+  await expect(item).toHaveValue("Consulting hours");
+});
+
+test("sending an edited invoice protects the message and a failed delivery allows another save", async ({
+  page,
+}) => {
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 100, { status: "draft" });
+  const path = `/api/resources/invoices/${invoice.sourceId}`;
+  await page.goto(`/invoices/${invoice.sourceId}/edit`);
+  const item = page.getByPlaceholder("Item name").first();
+  await item.fill("Design");
+  await page.getByRole("button", { name: "Send To..." }).click();
+  const dialog = page.getByRole("dialog");
+  const subject = dialog.getByLabel("Subject");
+  await subject.fill("Design work");
+  const sending = holdSave(page, "POST", `${path}/actions/send_by_email`);
+  await dialog.getByRole("button", { name: "Send Invoice" }).click();
+  const route = await sending;
+  await typeInto(page, subject, "late");
+  expect(await subject.inputValue()).toBe("Design work");
+  await item.focus();
+  await page.keyboard.type("more");
+  expect(await item.inputValue()).toBe("Design");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  const prompts = stayOnPage(page);
+  await page.evaluate(() => window.location.reload());
+  await expect.poll(() => prompts).toEqual(["beforeunload"]);
+  await route.fulfill({ status: 500, json: { error: "Not now" } });
+  await expect(dialog.getByRole("alert")).toContainText("Not now");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await item.fill("Design and testing");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/invoices/${invoice.sourceId}$`));
+  expect((await api(page, "GET", path)).data.lines[0].name).toBe("Design and testing");
+});
+
+test("an invoice waits for attachments before Save and Send", async ({ page }) => {
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 100, { status: "draft" });
+  await page.goto(`/invoices/${invoice.sourceId}/edit`);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const send = page.getByRole("button", { name: "Send To..." });
+  await expect(save).toBeEnabled();
+  const uploading = holdSave(page, "POST", `/api/invoices/${invoice.sourceId}/attachments`);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add an attachment" }).click();
+  await (
+    await chooser
+  ).setFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  const route = await uploading;
+  expect(await save.isDisabled()).toBe(true);
+  expect(await send.isDisabled()).toBe(true);
+  const questions = stayOnPage(page);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => questions[0]).toContain("uploading");
+  await route.continue();
+  await expect(page.getByText("notes.pdf")).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(send).toBeEnabled();
+});
 
 test("a client form takes no typing while it saves, and is as it was when the save fails", async ({
   page,

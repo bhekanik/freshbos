@@ -549,7 +549,8 @@ export function useUpdateResource<T = unknown>(resource: string) {
 export function useLoadedVersion(version: string | undefined) {
   const [loaded, setLoaded] = useState<string | undefined>(version || undefined);
   if (loaded === undefined && version) setLoaded(version);
-  return { current: loaded };
+  // A save can succeed but leave the editor open (for example, when email delivery fails).
+  return { current: loaded, setSavedVersion: setLoaded };
 }
 
 /**

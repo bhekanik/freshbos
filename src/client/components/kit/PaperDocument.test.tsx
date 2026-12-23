@@ -233,13 +233,16 @@ describe("switchDepositMode", () => {
 });
 
 describe("trackSave (unsaved changes, follow-up on #540)", () => {
-  it("counts the document as saved while a save runs and after it succeeds", async () => {
+  it("keeps changes unsaved until success, then lets the save navigate away", async () => {
     const saved = { current: "a" as string | null };
-    let during: string | null = null;
-    await trackSave(saved, "b", () => {
-      during = saved.current;
+    let onLeave: string | null = null;
+    await trackSave(saved, "b", async () => {
+      expect(saved.current).toBe("a");
+      return () => {
+        onLeave = saved.current;
+      };
     });
-    expect(during).toBe("b");
+    expect(onLeave).toBe("b");
     expect(saved.current).toBe("b");
   });
 
