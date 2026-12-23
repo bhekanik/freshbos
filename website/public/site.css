@@ -1,4 +1,4 @@
-/* Freshbos website. Colours follow the app (src/client/styles.css): navy text, blue accent,
+/* BosBooks website. Colours follow the app (src/client/styles.css): navy text, blue accent,
    green primary action. Light and dark follow the visitor's system setting. */
 :root {
   color-scheme: light dark;

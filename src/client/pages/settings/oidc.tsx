@@ -249,7 +249,7 @@ export function OidcSettingsSection() {
             label="Client ID"
             value={clientId}
             onChange={setClientId}
-            placeholder="freshbos-client-id"
+            placeholder="bosbooks-client-id"
           />
         </div>
 

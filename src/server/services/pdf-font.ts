@@ -1,7 +1,7 @@
 /**
  * The fonts the binary PDF embeds (every font is embedded, as PDF/UA-1 requires):
  *
- * - Freshbos PDF Sans, Serif and Mono (pdf-fonts/standard-fonts.ts): Liberation Sans, Serif and Mono
+ * - BosBooks PDF Sans, Serif and Mono (pdf-fonts/standard-fonts.ts): Liberation Sans, Serif and Mono
  *   (SIL Open Font License 1.1, see pdf-fonts/OFL-Liberation.txt), cut down to WinAnsiEncoding and
  *   renamed. They have the advance widths of Helvetica, Times and Courier, so documents are laid out
  *   with those fonts' metrics. About 17 KB a font.
@@ -433,16 +433,16 @@ export function embeddedFont(isBold: boolean): TrueTypeFont {
 export type StandardFontFamily = "sans" | "serif" | "mono";
 const STANDARD_SOURCES: Record<StandardFontFamily, [[string, string], [string, string]]> = {
   sans: [
-    [SANS_REGULAR, "FreshbosPDFSans"],
-    [SANS_BOLD, "FreshbosPDFSans-Bold"],
+    [SANS_REGULAR, "BosBooksPDFSans"],
+    [SANS_BOLD, "BosBooksPDFSans-Bold"],
   ],
   serif: [
-    [SERIF_REGULAR, "FreshbosPDFSerif"],
-    [SERIF_BOLD, "FreshbosPDFSerif-Bold"],
+    [SERIF_REGULAR, "BosBooksPDFSerif"],
+    [SERIF_BOLD, "BosBooksPDFSerif-Bold"],
   ],
   mono: [
-    [MONO_REGULAR, "FreshbosPDFMono"],
-    [MONO_BOLD, "FreshbosPDFMono-Bold"],
+    [MONO_REGULAR, "BosBooksPDFMono"],
+    [MONO_BOLD, "BosBooksPDFMono-Bold"],
   ],
 };
 const standardFonts = new Map<string, TrueTypeFont>();

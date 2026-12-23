@@ -83,8 +83,9 @@ its own Google Cloud OAuth 2.0 client.
    For local development (`pnpm run dev`), add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to
    `.dev.vars`.
 5. In BosBooks, open **Settings → Backups → Off-site backups**, select **Google Drive**, choose a
-   folder name (default `Freshbos Backups`), and click **Connect Google Drive** (it asks for your
-   BosBooks password). After signing in with Google, choose a backup passphrase, schedule and
+   folder name (default `BosBooks Backups`), and click **Connect Google Drive** (it asks for your
+   BosBooks password). With the default name, BosBooks keeps using a `Freshbos Backups` folder it
+   made before the rename, so earlier backups stay together. After signing in with Google, choose a backup passphrase, schedule and
    copies to keep, and click **Save off-site backups**.
 
 If your Google token ever expires or is revoked (`invalid_grant`), BosBooks marks the backup
@@ -199,7 +200,7 @@ running BosBooks to restore into (the same one, or a new deployment: see
 [deploy-cloudflare.md](deploy-cloudflare.md)).
 
 1. **Download the folder** from your storage:
-   - From **Google Drive**: open the `Freshbos Backups` folder in Google Drive (or use
+   - From **Google Drive**: open the `BosBooks Backups` folder (`Freshbos Backups` if it was connected before the rename) in Google Drive (or use
      [rclone](https://rclone.org/)), download the `backups/freshbos-<time>/` folder you want and
      the `files/` folder, and unzip them into `./offsite` so `./offsite/backups/...` and
      `./offsite/files/...` sit side by side.

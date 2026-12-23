@@ -41,7 +41,12 @@ export const DRIVE_CHUNK_BYTES = 8 * 1024 * 1024;
 /** Refresh cached access token this many ms before it expires. */
 const TOKEN_REFRESH_SKEW_MS = 60_000;
 
-export const DEFAULT_GOOGLE_FOLDER_NAME = "Freshbos Backups";
+export const DEFAULT_GOOGLE_FOLDER_NAME = "BosBooks Backups";
+/**
+ * The default folder name before the rename to BosBooks. Connecting with the default name keeps
+ * using a folder with this name when one exists, so earlier backups stay where restore looks.
+ */
+export const LEGACY_GOOGLE_FOLDER_NAME = "Freshbos Backups";
 
 export type GoogleHosts = {
   authorizeUrl: string;
@@ -385,45 +390,14 @@ export async function findOrCreateGoogleBackupFolder(
   const hosts = options.hosts ?? GOOGLE_HOSTS;
   const checkUrl = createUrlChecker({ resolve: options.resolve, allowLocal: hosts.allowLocal });
   const name = folderName.trim().slice(0, 100) || DEFAULT_GOOGLE_FOLDER_NAME;
+  const lookup = { hosts, checkUrl };
 
-  const listUrl = new URL(`${hosts.driveApiBase}/files`);
-  listUrl.searchParams.set(
-    "q",
-    `'root' in parents and name = '${escapeDriveQuery(name)}' and mimeType = '${DRIVE_FOLDER_MIME}' and trashed = false`,
-  );
-  listUrl.searchParams.set("fields", "files(id,name)");
-  listUrl.searchParams.set("pageSize", "10");
-  listUrl.searchParams.set("spaces", "drive");
-
-  await checkUrl(listUrl.toString());
-  const listRes = await fetchImpl(listUrl.toString(), {
-    method: "GET",
-    headers: { authorization: `Bearer ${accessToken}` },
-    redirect: "manual",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (listRes.type === "opaqueredirect" || (listRes.status >= 300 && listRes.status < 400)) {
-    await listRes.body?.cancel().catch(() => undefined);
-    throw new GoogleDriveError(
-      "Google Drive answered with a redirect, which isn't followed.",
-      listRes.status,
-    );
-  }
-  if (!listRes.ok) {
-    const text = await readBodyPrefix(listRes, ERROR_BODY_BYTES);
-    const { code, message } = parseGoogleErrorBody(text);
-    throw new GoogleDriveError(
-      `Couldn't list Google Drive folders: ${listRes.status}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}`,
-      listRes.status,
-      code,
-    );
-  }
-  const listJson = JSON.parse(await readLimitedText(listRes, MAX_RESPONSE_BYTES)) as {
-    files?: Array<{ id?: string; name?: string }>;
-  };
-  const existing = listJson.files?.find((f) => typeof f.id === "string" && f.id);
-  if (existing?.id) {
-    return { id: existing.id, name: existing.name || name };
+  // The default name finds a folder made before the rename first, so a reconnect keeps its backups.
+  const candidates =
+    name === DEFAULT_GOOGLE_FOLDER_NAME ? [LEGACY_GOOGLE_FOLDER_NAME, name] : [name];
+  for (const candidate of candidates) {
+    const existing = await findTopLevelFolder(accessToken, candidate, fetchImpl, lookup);
+    if (existing) return existing;
   }
 
   const createUrl = new URL(`${hosts.driveApiBase}/files`);
@@ -463,6 +437,52 @@ export async function findOrCreateGoogleBackupFolder(
     throw new GoogleDriveError("Google Drive did not return a folder ID", createRes.status);
   }
   return { id: created.id, name: created.name || name };
+}
+
+/** A folder named `name` in Drive root that BosBooks can see, or null. */
+async function findTopLevelFolder(
+  accessToken: string,
+  name: string,
+  fetchImpl: Fetch,
+  { hosts, checkUrl }: { hosts: GoogleHosts; checkUrl: (url: string) => Promise<unknown> },
+): Promise<{ id: string; name: string } | null> {
+  const listUrl = new URL(`${hosts.driveApiBase}/files`);
+  listUrl.searchParams.set(
+    "q",
+    `'root' in parents and name = '${escapeDriveQuery(name)}' and mimeType = '${DRIVE_FOLDER_MIME}' and trashed = false`,
+  );
+  listUrl.searchParams.set("fields", "files(id,name)");
+  listUrl.searchParams.set("pageSize", "10");
+  listUrl.searchParams.set("spaces", "drive");
+
+  await checkUrl(listUrl.toString());
+  const listRes = await fetchImpl(listUrl.toString(), {
+    method: "GET",
+    headers: { authorization: `Bearer ${accessToken}` },
+    redirect: "manual",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (listRes.type === "opaqueredirect" || (listRes.status >= 300 && listRes.status < 400)) {
+    await listRes.body?.cancel().catch(() => undefined);
+    throw new GoogleDriveError(
+      "Google Drive answered with a redirect, which isn't followed.",
+      listRes.status,
+    );
+  }
+  if (!listRes.ok) {
+    const text = await readBodyPrefix(listRes, ERROR_BODY_BYTES);
+    const { code, message } = parseGoogleErrorBody(text);
+    throw new GoogleDriveError(
+      `Couldn't list Google Drive folders: ${listRes.status}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}`,
+      listRes.status,
+      code,
+    );
+  }
+  const listJson = JSON.parse(await readLimitedText(listRes, MAX_RESPONSE_BYTES)) as {
+    files?: Array<{ id?: string; name?: string }>;
+  };
+  const existing = listJson.files?.find((f) => typeof f.id === "string" && f.id);
+  return existing?.id ? { id: existing.id, name: existing.name || name } : null;
 }
 
 export type GoogleDriveConfig = {
