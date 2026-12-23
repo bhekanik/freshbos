@@ -17,9 +17,22 @@ async function holdSave(page: Page, method: string, path: string) {
   return waiting;
 }
 
-/** Clicks into the field and types, as a person would: Playwright's fill() waits for the lock. */
+/**
+ * Clicks into the field and types, as a person would: Playwright's fill() waits for the lock. A
+ * space typed while the form is locked lands on the page and scrolls it (smoothly), so the field is
+ * brought back into view and the click waits for it to stay put: aimed mid-scroll, it hits another.
+ */
 async function typeInto(page: Page, field: Locator, text: string) {
-  const box = (await field.boundingBox())!;
+  let box = null;
+  for (;;) {
+    await field.scrollIntoViewIfNeeded();
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const now = (await field.boundingBox())!;
+    if (box && now.x === box.x && now.y === box.y) break;
+    box = now;
+  }
   await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
   await page.keyboard.type(text);
 }
