@@ -207,6 +207,7 @@ import { Route as appBankingDotreconcileDotreconciliationIdRouteImport } from ".
 import { Route as appClientsDotclientIdDoteditRouteImport } from "./routes/app/clients.$clientId.edit"
 import { Route as appEstimatesDotestimateIdDoteditRouteImport } from "./routes/app/estimates.$estimateId.edit"
 import { Route as appExpensesDotexpenseIdDoteditRouteImport } from "./routes/app/expenses.$expenseId.edit"
+import { Route as appInvoicesDotinvoiceIdDotclientViewRouteImport } from "./routes/app/invoices.$invoiceId.client-view"
 import { Route as appInvoicesDotinvoiceIdDoteditRouteImport } from "./routes/app/invoices.$invoiceId.edit"
 import { Route as appItemsDotitemIdDoteditRouteImport } from "./routes/app/items.$itemId.edit"
 import { Route as appPortalDotagreementsDotagreementIdRouteImport } from "./routes/app/portal.agreements.$agreementId"
@@ -290,6 +291,7 @@ import { Route as ApiIntegrationsWebhooksIdRouteImport } from "./routes/api/inte
 import { Route as ApiInvoicesSourceIdAttachmentsRouteImport } from "./routes/api/invoices/$sourceId/attachments"
 import { Route as ApiInvoicesSourceIdAutopayRouteImport } from "./routes/api/invoices/$sourceId/autopay"
 import { Route as ApiInvoicesSourceIdChargeRouteImport } from "./routes/api/invoices/$sourceId/charge"
+import { Route as ApiInvoicesSourceIdClientViewRouteImport } from "./routes/api/invoices/$sourceId/client-view"
 import { Route as ApiInvoicesSourceIdCommentsRouteImport } from "./routes/api/invoices/$sourceId/comments"
 import { Route as ApiInvoicesSourceIdPdfRouteImport } from "./routes/api/invoices/$sourceId/pdf"
 import { Route as ApiInvoicesSourceIdShareLinkRouteImport } from "./routes/api/invoices/$sourceId/share-link"
@@ -1397,6 +1399,12 @@ const appExpensesDotexpenseIdDoteditRoute =
     path: "/expenses/$expenseId/edit",
     getParentRoute: () => rootRouteImport,
   } as any)
+const appInvoicesDotinvoiceIdDotclientViewRoute =
+  appInvoicesDotinvoiceIdDotclientViewRouteImport.update({
+    id: "/invoices/$invoiceId/client-view",
+    path: "/invoices/$invoiceId/client-view",
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const appInvoicesDotinvoiceIdDoteditRoute =
   appInvoicesDotinvoiceIdDoteditRouteImport.update({
     id: "/invoices/$invoiceId/edit",
@@ -1871,6 +1879,12 @@ const ApiInvoicesSourceIdChargeRoute =
   ApiInvoicesSourceIdChargeRouteImport.update({
     id: "/api/invoices/$sourceId/charge",
     path: "/api/invoices/$sourceId/charge",
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInvoicesSourceIdClientViewRoute =
+  ApiInvoicesSourceIdClientViewRouteImport.update({
+    id: "/api/invoices/$sourceId/client-view",
+    path: "/api/invoices/$sourceId/client-view",
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiInvoicesSourceIdCommentsRoute =
@@ -2647,6 +2661,7 @@ export interface FileRoutesByFullPath {
   "/clients/$clientId/edit": typeof appClientsDotclientIdDoteditRoute
   "/estimates/$estimateId/edit": typeof appEstimatesDotestimateIdDoteditRoute
   "/expenses/$expenseId/edit": typeof appExpensesDotexpenseIdDoteditRoute
+  "/invoices/$invoiceId/client-view": typeof appInvoicesDotinvoiceIdDotclientViewRoute
   "/invoices/$invoiceId/edit": typeof appInvoicesDotinvoiceIdDoteditRoute
   "/items/$itemId/edit": typeof appItemsDotitemIdDoteditRoute
   "/portal/agreements/$agreementId": typeof appPortalDotagreementsDotagreementIdRoute
@@ -2730,6 +2745,7 @@ export interface FileRoutesByFullPath {
   "/api/invoices/$sourceId/attachments": typeof ApiInvoicesSourceIdAttachmentsRouteWithChildren
   "/api/invoices/$sourceId/autopay": typeof ApiInvoicesSourceIdAutopayRoute
   "/api/invoices/$sourceId/charge": typeof ApiInvoicesSourceIdChargeRouteWithChildren
+  "/api/invoices/$sourceId/client-view": typeof ApiInvoicesSourceIdClientViewRoute
   "/api/invoices/$sourceId/comments": typeof ApiInvoicesSourceIdCommentsRoute
   "/api/invoices/$sourceId/pdf": typeof ApiInvoicesSourceIdPdfRoute
   "/api/invoices/$sourceId/share-link": typeof ApiInvoicesSourceIdShareLinkRoute
@@ -3027,6 +3043,7 @@ export interface FileRoutesByTo {
   "/clients/$clientId/edit": typeof appClientsDotclientIdDoteditRoute
   "/estimates/$estimateId/edit": typeof appEstimatesDotestimateIdDoteditRoute
   "/expenses/$expenseId/edit": typeof appExpensesDotexpenseIdDoteditRoute
+  "/invoices/$invoiceId/client-view": typeof appInvoicesDotinvoiceIdDotclientViewRoute
   "/invoices/$invoiceId/edit": typeof appInvoicesDotinvoiceIdDoteditRoute
   "/items/$itemId/edit": typeof appItemsDotitemIdDoteditRoute
   "/portal/agreements/$agreementId": typeof appPortalDotagreementsDotagreementIdRoute
@@ -3110,6 +3127,7 @@ export interface FileRoutesByTo {
   "/api/invoices/$sourceId/attachments": typeof ApiInvoicesSourceIdAttachmentsRouteWithChildren
   "/api/invoices/$sourceId/autopay": typeof ApiInvoicesSourceIdAutopayRoute
   "/api/invoices/$sourceId/charge": typeof ApiInvoicesSourceIdChargeRouteWithChildren
+  "/api/invoices/$sourceId/client-view": typeof ApiInvoicesSourceIdClientViewRoute
   "/api/invoices/$sourceId/comments": typeof ApiInvoicesSourceIdCommentsRoute
   "/api/invoices/$sourceId/pdf": typeof ApiInvoicesSourceIdPdfRoute
   "/api/invoices/$sourceId/share-link": typeof ApiInvoicesSourceIdShareLinkRoute
@@ -3408,6 +3426,7 @@ export interface FileRoutesById {
   "/clients/$clientId/edit": typeof appClientsDotclientIdDoteditRoute
   "/estimates/$estimateId/edit": typeof appEstimatesDotestimateIdDoteditRoute
   "/expenses/$expenseId/edit": typeof appExpensesDotexpenseIdDoteditRoute
+  "/invoices/$invoiceId/client-view": typeof appInvoicesDotinvoiceIdDotclientViewRoute
   "/invoices/$invoiceId/edit": typeof appInvoicesDotinvoiceIdDoteditRoute
   "/items/$itemId/edit": typeof appItemsDotitemIdDoteditRoute
   "/portal/agreements/$agreementId": typeof appPortalDotagreementsDotagreementIdRoute
@@ -3491,6 +3510,7 @@ export interface FileRoutesById {
   "/api/invoices/$sourceId/attachments": typeof ApiInvoicesSourceIdAttachmentsRouteWithChildren
   "/api/invoices/$sourceId/autopay": typeof ApiInvoicesSourceIdAutopayRoute
   "/api/invoices/$sourceId/charge": typeof ApiInvoicesSourceIdChargeRouteWithChildren
+  "/api/invoices/$sourceId/client-view": typeof ApiInvoicesSourceIdClientViewRoute
   "/api/invoices/$sourceId/comments": typeof ApiInvoicesSourceIdCommentsRoute
   "/api/invoices/$sourceId/pdf": typeof ApiInvoicesSourceIdPdfRoute
   "/api/invoices/$sourceId/share-link": typeof ApiInvoicesSourceIdShareLinkRoute
@@ -3790,6 +3810,7 @@ export interface FileRouteTypes {
     | "/clients/$clientId/edit"
     | "/estimates/$estimateId/edit"
     | "/expenses/$expenseId/edit"
+    | "/invoices/$invoiceId/client-view"
     | "/invoices/$invoiceId/edit"
     | "/items/$itemId/edit"
     | "/portal/agreements/$agreementId"
@@ -3873,6 +3894,7 @@ export interface FileRouteTypes {
     | "/api/invoices/$sourceId/attachments"
     | "/api/invoices/$sourceId/autopay"
     | "/api/invoices/$sourceId/charge"
+    | "/api/invoices/$sourceId/client-view"
     | "/api/invoices/$sourceId/comments"
     | "/api/invoices/$sourceId/pdf"
     | "/api/invoices/$sourceId/share-link"
@@ -4170,6 +4192,7 @@ export interface FileRouteTypes {
     | "/clients/$clientId/edit"
     | "/estimates/$estimateId/edit"
     | "/expenses/$expenseId/edit"
+    | "/invoices/$invoiceId/client-view"
     | "/invoices/$invoiceId/edit"
     | "/items/$itemId/edit"
     | "/portal/agreements/$agreementId"
@@ -4253,6 +4276,7 @@ export interface FileRouteTypes {
     | "/api/invoices/$sourceId/attachments"
     | "/api/invoices/$sourceId/autopay"
     | "/api/invoices/$sourceId/charge"
+    | "/api/invoices/$sourceId/client-view"
     | "/api/invoices/$sourceId/comments"
     | "/api/invoices/$sourceId/pdf"
     | "/api/invoices/$sourceId/share-link"
@@ -4550,6 +4574,7 @@ export interface FileRouteTypes {
     | "/clients/$clientId/edit"
     | "/estimates/$estimateId/edit"
     | "/expenses/$expenseId/edit"
+    | "/invoices/$invoiceId/client-view"
     | "/invoices/$invoiceId/edit"
     | "/items/$itemId/edit"
     | "/portal/agreements/$agreementId"
@@ -4633,6 +4658,7 @@ export interface FileRouteTypes {
     | "/api/invoices/$sourceId/attachments"
     | "/api/invoices/$sourceId/autopay"
     | "/api/invoices/$sourceId/charge"
+    | "/api/invoices/$sourceId/client-view"
     | "/api/invoices/$sourceId/comments"
     | "/api/invoices/$sourceId/pdf"
     | "/api/invoices/$sourceId/share-link"
@@ -4894,6 +4920,7 @@ export interface RootRouteChildren {
   appClientsDotclientIdDoteditRoute: typeof appClientsDotclientIdDoteditRoute
   appEstimatesDotestimateIdDoteditRoute: typeof appEstimatesDotestimateIdDoteditRoute
   appExpensesDotexpenseIdDoteditRoute: typeof appExpensesDotexpenseIdDoteditRoute
+  appInvoicesDotinvoiceIdDotclientViewRoute: typeof appInvoicesDotinvoiceIdDotclientViewRoute
   appInvoicesDotinvoiceIdDoteditRoute: typeof appInvoicesDotinvoiceIdDoteditRoute
   appItemsDotitemIdDoteditRoute: typeof appItemsDotitemIdDoteditRoute
   appPortalDotagreementsDotagreementIdRoute: typeof appPortalDotagreementsDotagreementIdRoute
@@ -4932,6 +4959,7 @@ export interface RootRouteChildren {
   ApiInvoicesSourceIdAttachmentsRoute: typeof ApiInvoicesSourceIdAttachmentsRouteWithChildren
   ApiInvoicesSourceIdAutopayRoute: typeof ApiInvoicesSourceIdAutopayRoute
   ApiInvoicesSourceIdChargeRoute: typeof ApiInvoicesSourceIdChargeRouteWithChildren
+  ApiInvoicesSourceIdClientViewRoute: typeof ApiInvoicesSourceIdClientViewRoute
   ApiInvoicesSourceIdCommentsRoute: typeof ApiInvoicesSourceIdCommentsRoute
   ApiInvoicesSourceIdPdfRoute: typeof ApiInvoicesSourceIdPdfRoute
   ApiInvoicesSourceIdShareLinkRoute: typeof ApiInvoicesSourceIdShareLinkRoute
@@ -6346,6 +6374,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof appExpensesDotexpenseIdDoteditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    "/invoices/$invoiceId/client-view": {
+      id: "/invoices/$invoiceId/client-view"
+      path: "/invoices/$invoiceId/client-view"
+      fullPath: "/invoices/$invoiceId/client-view"
+      preLoaderRoute: typeof appInvoicesDotinvoiceIdDotclientViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     "/invoices/$invoiceId/edit": {
       id: "/invoices/$invoiceId/edit"
       path: "/invoices/$invoiceId/edit"
@@ -6925,6 +6960,13 @@ declare module "@tanstack/react-router" {
       path: "/api/invoices/$sourceId/charge"
       fullPath: "/api/invoices/$sourceId/charge"
       preLoaderRoute: typeof ApiInvoicesSourceIdChargeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/api/invoices/$sourceId/client-view": {
+      id: "/api/invoices/$sourceId/client-view"
+      path: "/api/invoices/$sourceId/client-view"
+      fullPath: "/api/invoices/$sourceId/client-view"
+      preLoaderRoute: typeof ApiInvoicesSourceIdClientViewRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/api/invoices/$sourceId/comments": {
@@ -8752,6 +8794,8 @@ const rootRouteChildren: RootRouteChildren = {
   appClientsDotclientIdDoteditRoute: appClientsDotclientIdDoteditRoute,
   appEstimatesDotestimateIdDoteditRoute: appEstimatesDotestimateIdDoteditRoute,
   appExpensesDotexpenseIdDoteditRoute: appExpensesDotexpenseIdDoteditRoute,
+  appInvoicesDotinvoiceIdDotclientViewRoute:
+    appInvoicesDotinvoiceIdDotclientViewRoute,
   appInvoicesDotinvoiceIdDoteditRoute: appInvoicesDotinvoiceIdDoteditRoute,
   appItemsDotitemIdDoteditRoute: appItemsDotitemIdDoteditRoute,
   appPortalDotagreementsDotagreementIdRoute:
@@ -8799,6 +8843,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiInvoicesSourceIdAttachmentsRouteWithChildren,
   ApiInvoicesSourceIdAutopayRoute: ApiInvoicesSourceIdAutopayRoute,
   ApiInvoicesSourceIdChargeRoute: ApiInvoicesSourceIdChargeRouteWithChildren,
+  ApiInvoicesSourceIdClientViewRoute: ApiInvoicesSourceIdClientViewRoute,
   ApiInvoicesSourceIdCommentsRoute: ApiInvoicesSourceIdCommentsRoute,
   ApiInvoicesSourceIdPdfRoute: ApiInvoicesSourceIdPdfRoute,
   ApiInvoicesSourceIdShareLinkRoute: ApiInvoicesSourceIdShareLinkRoute,

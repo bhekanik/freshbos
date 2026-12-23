@@ -11,6 +11,7 @@ export const publicOps = {
   "public.shareLink": pub.shareLink,
   "public.logo": pub.logo,
   "public.invoice": pub.getInvoice,
+  "public.invoiceClientView": pub.invoiceClientView,
   "public.invoicePdf": pub.invoicePdf,
   "public.invoiceViewed": pub.invoiceViewed,
   "public.invoiceAttachment": pub.invoiceAttachment,
