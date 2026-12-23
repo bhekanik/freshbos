@@ -32,6 +32,26 @@ test("an introduction block closed in one browser stays closed in another", asyn
   await other.close();
 });
 
+test("a block closed while the connection drops stays closed, and is saved later", async ({
+  page,
+}) => {
+  await page.route("**/api/closed-banners", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.goto("/vendors");
+  const block = page.getByRole("region", { name: "Manage Key Relationships With Vendors" });
+  await block.getByRole("button", { name: "Dismiss banner" }).click();
+  await expect(block).toBeHidden();
+
+  await page.unroute("**/api/closed-banners");
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/closed-banners") && r.request().method() === "POST",
+  );
+  await page.reload();
+  expect((await (await saved).json()).data).toContain("fb-onboard-vendors-v2");
+  await expect(block).toBeHidden();
+});
+
 test("a block closed before the update stays closed, and moves to the server", async ({
   browser,
 }) => {
