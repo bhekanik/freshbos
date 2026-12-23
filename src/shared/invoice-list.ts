@@ -10,6 +10,7 @@ import type { AgingKey } from "./receivables";
 
 /** What the list needs of an invoice (a full invoice row has all of it). */
 export type InvoiceListFields = {
+  paymentPending?: boolean;
   sourceId: string;
   clientSourceId?: string | null;
   invoiceNumber?: string | null;

@@ -1246,19 +1246,25 @@ describe("Stripe Checkout for an invoice", () => {
   it("holds the invoice only while a bank debit clears, and lets it be paid again once it fails", async () => {
     const t = await setup({ stripeSecretKey: "sk_test_x" });
     const token = payable(t, "p2c", "80.00");
+    const clearing = async () =>
+      data(await t.run("public.invoice", { token }, "GET", `/api/public/invoices/${token}`)).data
+        .invoice.paymentPending;
     t.signOut();
     const stripe = fakeStripe();
     const pay = () =>
       t.run("public.invoiceCheckout", { token }, "POST", `/api/public/invoices/${token}/pay`);
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_1");
+    expect(await clearing()).toBe(false);
     stripe.pay("cs_1", "processing");
     expect(await pay()).toMatchObject({
       ok: false,
       status: 409,
       details: { code: "payment_in_progress" },
     });
+    expect(await clearing()).toBe(true);
     stripe.pay("cs_1", "failed");
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_2");
+    expect(await clearing()).toBe(false);
   });
 
   it("closes an open Checkout for another amount before starting one, and starts fresh once a payment is recorded", async () => {
@@ -1285,6 +1291,9 @@ describe("Stripe Checkout for an invoice", () => {
     const view = async () =>
       data(await t.run("public.invoice", { token }, "GET", `/api/public/invoices/${token}`)).data;
     expect((await view()).checkoutPending).toBe(true);
+    expect((await view()).invoice.paymentPending).toBe(false);
+    await webhookPaid(t, "cs_2", "p3", 3000, "unpaid");
+    expect((await view()).invoice.paymentPending).toBe(true);
 
     // cs_2 is paid and recorded; the remaining 50.00 gets a new Checkout.
     stripe.pay("cs_2", "paid");
@@ -1317,6 +1326,8 @@ describe("Stripe Checkout for an invoice", () => {
       ),
     ).toMatchObject({ ok: true });
     expect((await view()).checkoutPending).toBe(false);
+    await webhookPaid(t, "cs_2", "p3", 3000, "unpaid");
+    expect((await view()).invoice.paymentPending).toBe(false);
     expect(data(await pay()).url).toBe("https://checkout.stripe.com/c/cs_3");
     expect(stripe.created).toEqual([8000, 3000, 5000]);
   });
@@ -1473,6 +1484,7 @@ describe("Stripe Checkout for an invoice", () => {
     sessionId: string,
     invoiceSourceId: string,
     amountMinor: number,
+    paymentStatus = "paid",
   ) {
     const event = JSON.stringify({
       id: `evt_${sessionId}`,
@@ -1480,7 +1492,7 @@ describe("Stripe Checkout for an invoice", () => {
       data: {
         object: {
           id: sessionId,
-          payment_status: "paid",
+          payment_status: paymentStatus,
           amount_total: amountMinor,
           currency: "usd",
           payment_intent: `pi_${sessionId}`,

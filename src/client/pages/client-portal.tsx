@@ -51,6 +51,7 @@ import { DecimalInput } from "../components/decimal-input";
 type Money = { currencyCode: string; amount: string };
 
 type PortalInvoice = {
+  paymentPending: boolean;
   token: string;
   payable: boolean;
   payment: {
@@ -740,6 +741,7 @@ function invoiceBadge(
   const total = Number(inv.amount);
   if (inv.status.toLowerCase() === "paid" || (total > 0 && outstanding <= 0))
     return { paid: true, label: t("badgePaid"), tone: "green" };
+  if (inv.paymentPending) return { paid: false, label: t("badgeProcessing"), tone: "blue" };
   if (inv.dueDate && inv.dueDate.slice(0, 10) < today)
     return { paid: false, label: t("badgeOverdue"), tone: "red" };
   if (outstanding < total) return { paid: false, label: t("badgePartial"), tone: "amber" };

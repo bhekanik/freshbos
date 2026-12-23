@@ -508,6 +508,7 @@ describe("PayPal", () => {
     const p = s.portal(inv);
     await p.pay();
     expect((await p.capture("ORDER1")).json).toMatchObject({ status: "pending", recorded: 0 });
+    expect((await p.get()).json.data.invoice.paymentPending).toBe(true);
     expect(s.payments(inv)).toHaveLength(0);
     const res = await s.webhook({
       id: "WH-EVT-2",
@@ -522,6 +523,7 @@ describe("PayPal", () => {
     });
     expect(res.status).toBe(200);
     expect(s.payments(inv)).toHaveLength(1);
+    expect((await p.get()).json.data.invoice.paymentPending).toBe(false);
   });
 
   it("keeps a capture for a deleted invoice as the client's credit, once, and tells the owner", async () => {

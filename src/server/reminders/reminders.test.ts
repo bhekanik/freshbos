@@ -25,6 +25,7 @@ import {
   summarizeLateFee,
 } from "../../client/components/late-payments";
 import { invoicePaymentChoices } from "../ops/public";
+import { runDocumentAlertsStep } from "../notifications/document-alerts";
 import { createTestApp, TEST_BUSINESS, TEST_OWNER } from "../test-utils";
 import {
   GRACE_DAYS,
@@ -123,6 +124,83 @@ function setup(opts: { email?: boolean; appUrl?: string | null } = {}) {
   const inv = (id: string) => any(getResource(t.db, "invoices", id));
   return { t, deps, client, invoice, today, sends, step, runs, inv, recordEvent };
 }
+
+describe("payments in progress", () => {
+  it.each([
+    { autobill: { status: "pending" } },
+    { card_charge: { status: "pending", amount: "50.00" } },
+    { stripe_checkout: { id: "cs_bank", clearing: true } },
+    { paypal_orders: [{ capturing: true }] },
+  ])("pauses the schedule until settlement, then keeps its spacing: %j", async (payment) => {
+    const s = setup();
+    const i = s.invoice({
+      dueDate: addIsoDays(s.today, -1),
+      lateReminders: [ON(1)],
+      lateFee: { enabled: true, type: "flat", value: "15", days: 3 },
+    });
+    const change = (rawJson: unknown) =>
+      s.t.db
+        .update(schema.invoices)
+        .set({ rawJson })
+        .where(eq(schema.invoices.sourceId, i.sourceId))
+        .run();
+    change({ ...i.rawJson, ...payment });
+    await s.step(s.today);
+    runDocumentAlertsStep({ ...s.deps, recordEvent: s.recordEvent });
+    expect(s.recordEvent).not.toHaveBeenCalled();
+    expect(remindersPendingAt(s.t.db, s.t.sqlite)).toBeGreaterThan(Date.now() + 2000);
+    expect(s.sends).toHaveLength(0);
+    expect(s.runs()).toHaveLength(0);
+    await expect(sendReminderNow(s.deps, i.sourceId)).rejects.toThrow(/payment/i);
+    const later = addIsoDays(s.today, GRACE_DAYS + 3);
+    await s.step(later);
+    expect(s.inv(i.sourceId).amount).toBe("1000.00");
+    expect(s.sends).toHaveLength(0);
+    change({
+      ...s.inv(i.sourceId).rawJson,
+      autobill: null,
+      card_charge: null,
+      stripe_checkout: null,
+      paypal_orders: [],
+    });
+    await s.step(later);
+    await s.step(later);
+    expect(s.sends).toHaveLength(1);
+    expect(s.inv(i.sourceId).amount).toBe("1000.00");
+    await s.step(addIsoDays(later, 2));
+    await s.step(addIsoDays(later, 2));
+    expect(s.inv(i.sourceId).amount).toBe("1015.00");
+    expect(s.runs()).toHaveLength(2);
+  });
+
+  it("never adds a fee after the whole debit clears", async () => {
+    const s = setup();
+    const i = s.invoice({
+      dueDate: addIsoDays(s.today, -1),
+      lateReminders: [ON(1)],
+      lateFee: { enabled: true, type: "flat", value: "9", days: 1 },
+    });
+    const setState = (status: string) =>
+      s.t.db
+        .update(schema.invoices)
+        .set({ rawJson: { ...s.inv(i.sourceId).rawJson, autobill: { status } } })
+        .where(eq(schema.invoices.sourceId, i.sourceId))
+        .run();
+    setState("pending");
+    await s.step(s.today);
+    setState("paid");
+    createTypedResource(s.t.db, "payments", {
+      invoiceSourceId: i.sourceId,
+      amount: 1000,
+      date: s.today,
+      type: "Check",
+    });
+    await s.step(addIsoDays(s.today, 1));
+    expect(s.inv(i.sourceId).outstanding).toBe("0.00");
+    expect(s.runs()).toHaveLength(0);
+    expect(s.sends).toHaveLength(0);
+  });
+});
 
 describe("settings shapes (FreshBooks API)", () => {
   it("reads FreshBooks late_reminders (delay or days, negative = before)", () => {

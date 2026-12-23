@@ -22,7 +22,7 @@ import {
   recordPortalSavedPayment,
 } from "../payments/portal-saved-multi";
 import { trackAutomaticChanges } from "../audit/record-changes";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { checkoutLinks, clients, invoices, onlinePaymentOrders, payments } from "../../db/schema";
 import { todayISO } from "../../shared/business";
@@ -410,7 +410,11 @@ export async function recordCheckoutSession(
 ) {
   const { db, sqlite, services } = ctx;
   const type = event.type;
-  if (session.payment_status !== "paid") return { ok: true as const, ignored: true };
+  if (session.payment_status !== "paid") {
+    if (type === "checkout.session.completed" && session.payment_status === "unpaid")
+      markCheckoutClearing(db, session, true);
+    return { ok: true as const, ignored: true };
+  }
   const sessionId = String(session.id ?? "");
   if (!sessionId) throw new OpError(400, "Missing session id");
   const eventKey = `session:${sessionId}`;
@@ -505,6 +509,7 @@ export async function recordCheckoutSession(
     const result = inTransaction(db, () => {
       if (!recordStripeEventOnce(sqlite, eventKey, type))
         return { ok: true as const, duplicate: true };
+      markCheckoutClearing(db, session, false);
       return recordPortalInvoicesPayment(ctx, {
         session,
         eventId: event.id,
@@ -525,6 +530,7 @@ export async function recordCheckoutSession(
     if (!recordStripeEventOnce(sqlite, eventKey, type))
       return { ok: true as const, duplicate: true };
     if (kind === "invoice") {
+      markCheckoutClearing(db, session, false);
       const inv = db
         .select()
         .from(invoices)
@@ -858,6 +864,27 @@ function isCheckoutKind(kind: unknown): boolean {
   return kind === "invoice" || kind === PORTAL_CHECKOUT_KIND;
 }
 
+/** Opening Checkout isn't a payment. Only a submitted debit pauses collection. A terminal
+ * answer wins over a replayed completion or a slower reconciliation of the same session. */
+export function markCheckoutClearing(
+  db: OpContext["db"],
+  session: Record<string, unknown>,
+  clearing: boolean,
+) {
+  const meta = isRecord(session.metadata) ? session.metadata : {};
+  const id = stringOrNull(session.id);
+  if (!id || !isCheckoutKind(metadataKind(meta))) return;
+  for (const invoiceId of checkoutInvoiceIds(meta)) {
+    db.update(invoices)
+      .set({
+        rawJson: sql`json_set(raw_json, '$.stripe_checkout.clearing', json(${JSON.stringify(clearing)}))`,
+      })
+      .where(sql`${invoices.sourceId} = ${invoiceId} and json_extract(raw_json, '$.stripe_checkout.id') = ${id}
+        ${clearing ? sql`and json_extract(raw_json, '$.stripe_checkout.clearing') is null` : sql``}`)
+      .run();
+  }
+}
+
 /** The invoices a Checkout session's metadata pays: `invoice_source_id`, or the portal's `inv_N`. */
 function checkoutInvoiceIds(meta: Record<string, unknown>): string[] {
   if (metadataKind(meta) === "invoice") {
@@ -914,6 +941,7 @@ function checkoutDeclinedEvent(
   return inTransaction(db, () => {
     if (!recordStripeEventOnce(sqlite, `declined:${eventId}`, "online_payment_declined"))
       return { ok: true as const, duplicate: true };
+    if (session) markCheckoutClearing(db, session, false);
     services.recordEvent("invoice.online_payment_declined", "stripe-webhook", {
       invoiceSourceId: inv.sourceId,
       invoiceNumber: inv.invoiceNumber,

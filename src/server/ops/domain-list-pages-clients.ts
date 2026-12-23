@@ -7,6 +7,7 @@
  * `all`, every matching client as the few columns (select all), or whole (`full`, export).
  * `tab=emails` pages the Sent Emails tab the same way.
  */
+import { paymentPending } from "../../db/invoice-payment-pending";
 import { desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { clientContacts, clients, creditNotes, invoices, sentEmails } from "../../db/schema";
@@ -107,6 +108,7 @@ function clientListRows(ctx: OpContext, base: string, today: string) {
             amount: invoices.amount,
             outstanding: invoices.outstanding,
             currencyCode: invoices.currencyCode,
+            paymentPending,
             dueDate: invoices.dueDate,
             createDate: invoices.createDate,
             visibilityState: invoices.visibilityState,

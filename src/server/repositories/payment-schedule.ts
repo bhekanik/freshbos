@@ -2,6 +2,7 @@
  * An invoice's payment schedule and how far each installment is paid (see src/shared/payment-schedule.ts),
  * for the portal, Checkout, reminders, late fees and the PDF.
  */
+import { paymentInProgress } from "../payments/saved-cards";
 import { eq } from "drizzle-orm";
 import type { DatabaseClient } from "../../db/client";
 import { invoiceLines, invoices } from "../../db/schema";
@@ -80,6 +81,7 @@ export function invoiceSchedule(
   const raw = isRecord(inv.rawJson) ? inv.rawJson : {};
   const applied = isRecord(raw.late_fee_applied) ? raw.late_fee_applied : {};
   const installments = scheduleProgress({
+    paymentPending: paymentInProgress(inv),
     schedule,
     baseMinor: totalMinor - lateFeeMinor,
     lateFeeMinor,

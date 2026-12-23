@@ -6,6 +6,7 @@
  * the Profit and Loss report counts it). Same rules as before
  * (src/shared/receivables.ts, src/shared/uncategorized.ts), and the same records a member sees.
  */
+import { paymentPending } from "../../db/invoice-payment-pending";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { clients, invoices } from "../../db/schema";
@@ -100,6 +101,7 @@ export const dashboardWidgets = defineOp({
           outstanding: invoices.outstanding,
           amount: invoices.amount,
           currencyCode: invoices.currencyCode,
+          paymentPending,
           dueDate: invoices.dueDate,
           createDate: invoices.createDate,
         })

@@ -22,6 +22,7 @@
  */
 import { CURRENCY_UNSUPPORTED, stripeCanCharge } from "../payments/stripe-currencies";
 import { nonPrimaryBusinessId, portalPath } from "../business-context";
+import { paymentInProgress } from "../payments/saved-cards";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { inJsonArray } from "../../db/sql-lists";
 import { z } from "zod";
@@ -607,7 +608,8 @@ export const portalDocuments = defineOp({
       // A currency the Stripe account can't charge isn't payable here (#461); its page says why.
       const currencyUnsupported =
         onlinePayment && isInvoicePayable(inv) && !stripeCanCharge(db, stripeConfig, currencyCode);
-      const payable = onlinePayment && isInvoicePayable(inv) && !currencyUnsupported;
+      const payable =
+        onlinePayment && isInvoicePayable(inv) && !paymentInProgress(inv) && !currencyUnsupported;
       const choices = payable ? invoicePaymentChoices(ctx, inv) : null;
       return {
         // The share token identifies the invoice when paying several at once.
@@ -630,6 +632,7 @@ export const portalDocuments = defineOp({
             }
           : null,
         invoiceNumber: inv.invoiceNumber ?? "",
+        paymentPending: paymentInProgress(inv),
         status: inv.v3Status ?? inv.displayStatus ?? inv.status ?? "",
         createDate: inv.createDate ?? "",
         dueDate: inv.dueDate ?? "",

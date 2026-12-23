@@ -291,6 +291,7 @@ export function displayStatus(inv: InvoiceRow, today: string): string {
 
 /** The status badge on invoice lists (Invoices, and a client's Invoices tab): Paid, Partially Paid, Draft, Viewed, Overdue or Sent. */
 export function invoiceBadgeLabel(inv: InvoiceRow, today: string): string {
+  if (inv.paymentPending) return "Payment in progress";
   const st = displayStatus(inv, today);
   const raw = (inv.rawJson ?? {}) as Raw;
   const rawSt = String(raw.display_status ?? inv.status ?? "").toLowerCase();
@@ -718,7 +719,10 @@ export function InvoicesPage() {
       onClick: async (selectedRows, clearSelection) => {
         const due = selectedRows.filter(canSendReminder);
         if (due.length === 0) {
-          toast("Reminders only go out for sent invoices with something outstanding", "default");
+          toast(
+            "Reminders only go out for sent invoices with a balance and no payment in progress.",
+            "default",
+          );
           return;
         }
         if (!window.confirm(`Email a payment reminder for ${due.length} invoice(s)?`)) return;
@@ -730,7 +734,7 @@ export function InvoicesPage() {
           }
           const skipped = selectedRows.length - due.length;
           toast(
-            `Sent ${done} reminder(s)${skipped ? `; skipped ${skipped} draft or paid invoice(s)` : ""}`,
+            `Sent ${done} reminder(s)${skipped ? `. Skipped ${skipped} invoice(s).` : ""}`,
             "success",
           );
           clearSelection();
@@ -2384,21 +2388,23 @@ export function InvoiceDetailPage() {
               : "Sent";
   const bannerMessage = isDeleted
     ? "This invoice has been deleted. It isn't in your lists or reports until you restore it."
-    : st === "Overdue" && daysOverdue > 0
-      ? `This invoice is overdue by ${daysOverdue} ${daysOverdue === 1 ? "day" : "days"}.`
-      : rawDisp === "viewed"
-        ? raw.last_viewed_at || raw.viewedAt || raw.viewed_at
-          ? `Viewed by client on ${historyDate(String(raw.last_viewed_at ?? raw.viewedAt ?? raw.viewed_at), timezone)}.`
-          : "Viewed by client."
-        : st === "Paid"
-          ? "This invoice has been paid in full."
-          : st === "Partially Paid"
-            ? "This invoice has been partially paid."
-            : st === "Deposit Paid"
-              ? "The deposit on this invoice has been paid."
-              : st === "Draft"
-                ? "This invoice is currently in draft."
-                : "This invoice has been sent.";
+    : inv.paymentPending
+      ? "A payment is being processed. Reminders and late fees are paused."
+      : st === "Overdue" && daysOverdue > 0
+        ? `This invoice is overdue by ${daysOverdue} ${daysOverdue === 1 ? "day" : "days"}.`
+        : rawDisp === "viewed"
+          ? raw.last_viewed_at || raw.viewedAt || raw.viewed_at
+            ? `Viewed by client on ${historyDate(String(raw.last_viewed_at ?? raw.viewedAt ?? raw.viewed_at), timezone)}.`
+            : "Viewed by client."
+          : st === "Paid"
+            ? "This invoice has been paid in full."
+            : st === "Partially Paid"
+              ? "This invoice has been partially paid."
+              : st === "Deposit Paid"
+                ? "The deposit on this invoice has been paid."
+                : st === "Draft"
+                  ? "This invoice is currently in draft."
+                  : "This invoice has been sent.";
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["resource", "invoices", invoiceId] });
@@ -3107,6 +3113,7 @@ export function InvoiceDetailPage() {
               total: totalAmount,
               ...invoiceDeposit(raw, totalAmount, amountPaid, currency),
               paymentSchedule: invoiceScheduleRows({
+                paymentPending: inv.paymentPending,
                 rawJson: raw,
                 lines: paperLines,
                 amount: inv.amount,

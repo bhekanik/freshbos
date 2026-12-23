@@ -25,6 +25,7 @@ export function agingRangeFor(daysOverdue: number): AgingKey | null {
 }
 
 export type ReceivableInvoiceFields = {
+  paymentPending?: boolean;
   visibilityState?: number | null;
   status?: string | null;
   v3Status?: string | null;
@@ -63,6 +64,7 @@ export function receivableBalance(inv: ReceivableInvoiceFields): number {
 
 /** Whole calendar days past the due date (the issue date when there is none) on `asOf`. */
 export function daysOverdue(inv: ReceivableInvoiceFields, asOf: string): number {
+  if (inv.paymentPending) return 0;
   const due = (inv.dueDate || inv.createDate || asOf).slice(0, 10);
   const utc = (d: string) =>
     Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));

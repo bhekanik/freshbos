@@ -25,6 +25,7 @@ export function lateFeeMinorOf(lines: PaperLineItem[], currency?: string | null)
 }
 
 export function invoiceScheduleRows(input: {
+  paymentPending?: boolean;
   rawJson: unknown;
   lines: PaperLineItem[];
   amount: unknown;
@@ -43,6 +44,7 @@ export function invoiceScheduleRows(input: {
   const raw = (input.rawJson ?? {}) as Record<string, unknown>;
   const applied = (raw.late_fee_applied ?? {}) as Record<string, unknown>;
   return scheduleProgress({
+    paymentPending: input.paymentPending,
     schedule,
     baseMinor: totalMinor - lateFeeMinor,
     lateFeeMinor,

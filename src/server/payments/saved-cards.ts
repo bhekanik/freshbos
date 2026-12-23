@@ -659,6 +659,16 @@ export function isSavedChargePending(inv: { rawJson: unknown }): boolean {
   return savedChargePending(inv) !== null;
 }
 
+/** Pause collection even for a partial debit until the remaining balance is known. */
+export function paymentInProgress(inv: { rawJson: unknown }): boolean {
+  const raw = isRecord(inv.rawJson) ? inv.rawJson : {};
+  return (
+    isSavedChargePending(inv) ||
+    paypalCaptureUnknown(inv) ||
+    (isRecord(raw.stripe_checkout) && raw.stripe_checkout.clearing === true)
+  );
+}
+
 /** Whether a saved card's expiry (month/year) has passed. Bank accounts don't expire. */
 export function isSavedCardExpired(
   row: Pick<SavedCardRow, "methodType" | "expMonth" | "expYear">,

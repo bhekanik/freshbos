@@ -16,6 +16,7 @@
  * two weeks of sent emails and the invoices due in the last few days; at most ALERTS_PER_RUN are
  * recorded per run, the rest in the next run a second later.
  */
+import { PAYMENT_PENDING_SQL } from "../../db/invoice-payment-pending";
 import type { DatabaseClient, SqliteDatabase } from "../../db/client";
 import { APP_NAME } from "../../shared/app-info";
 import { zonedMorning } from "../recurring/recurring";
@@ -111,6 +112,7 @@ function overdueInvoices(sqlite: SqliteDatabase, today: string): OverdueRow[] {
               currency_code, due_date
          FROM invoices
         WHERE due_date >= ? AND due_date < ?
+          AND NOT (${PAYMENT_PENDING_SQL})
           AND coalesce(visibility_state, 0) = 0
           AND coalesce(payment_status, '') <> 'paid'
           AND ${lc("status")} <> 'draft' AND ${lc("v3_status")} <> 'draft'
