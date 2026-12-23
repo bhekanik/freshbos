@@ -234,7 +234,7 @@ describe("money", () => {
     });
   });
 
-  it("says when a discount, a tax or an amount wouldn't come over, unless the total matches", () => {
+  it("says when a discount, a tax or an amount wouldn't come over, even if the total matches", () => {
     const head =
       "Invoice Number,Invoice Date,Customer,Quantity,Rate,Amount,Tax Name,Discount,Total";
     const differs = (row: string) => one(`${head}\n1,2025-01-01,Acme,${row}\n`).differs;
@@ -244,6 +244,13 @@ describe("money", () => {
     expect(differs("2,10,18,,,")).toBe("2 × 10 isn't the amount, 18");
     expect(differs(",,,,,")).toBe("No amount");
     expect(differs("1,10,10,No tax,,10.00")).toBe(undefined);
+    expect(differs("1,10,10,,2.00,10.00")).toContain("Discount");
+    expect(differs("1,10,10,GST,,10.00")).toContain("no percent");
+    expect(one("Client,Total,Tax Amount\nAcme,110,10").differs).toContain("Tax Amount");
+    expect(
+      one("Invoice No,Date,Client,Rate,Tax Rate,Tax Amount\n1,2025-01-01,Acme,100,10,10\n1,,,20,,2")
+        .differs,
+    ).toContain("Tax Amount");
   });
 
   it("doesn't misread amounts: brackets, other formats, too many decimals, less than zero", () => {

@@ -218,7 +218,7 @@ export type PlannedInvoice = {
   differs?: string;
 };
 
-/** Money columns the import doesn't read. A total that matches shows that nothing is missing. */
+/** Money columns the import doesn't read. */
 const UNREAD_MONEY =
   /^(?!is).*discount|surcharge|shippingcharge|adjustment|tax(rate|percent|percentage)[23]$/;
 const TAX_AMOUNT = /^(item|line|invoice|total)?(sales)?tax(es|amount|total)?1?$/;
@@ -375,7 +375,8 @@ export function planInvoiceImport(rows: CsvRow[], opts: InvoiceImportOptions): P
       const percent = decimal(i, "taxPercent", "tax percent");
       const taxName = get(i, "taxName");
       if (Number(percent) < 0) problems.push(at(i, `Invalid tax percent "${percent}"`));
-      if (taxName && !percent) differs.push(at(i, `The tax "${taxName}" has no percent`));
+      if (taxName && lc(taxName) !== "no tax" && !percent)
+        differs.push(at(i, `The tax "${taxName}" has no percent`));
       if (!rate && !amount && !get(i, "rate") && !get(i, "amount"))
         differs.push(at(i, "No amount"));
 
@@ -418,10 +419,11 @@ export function planInvoiceImport(rows: CsvRow[], opts: InvoiceImportOptions): P
     const total = known ? formatCurrencyMinor(totalMinor, currency) : "";
 
     const isMoney = (text: string) => Number(parseLocalizedAmount(text, opts.locale) ?? 0) !== 0;
-    for (const h of lines.some((l) => l.taxPercent1)
-      ? unreadMoney
-      : [...unreadMoney, ...taxAmounts]) {
-      const value = indexes.map((i) => rows[i][h] ?? "").find(isMoney);
+    for (const h of [...unreadMoney, ...taxAmounts]) {
+      const tax = taxAmounts.includes(h);
+      const value = indexes
+        .map((i) => rows[i][h] ?? "")
+        .find((v, j) => (!tax || !lines[j].taxPercent1) && isMoney(v));
       if (value) differs.push(`"${h}" (${value}) isn't imported`);
     }
 
@@ -430,11 +432,8 @@ export function planInvoiceImport(rows: CsvRow[], opts: InvoiceImportOptions): P
     );
     const fileTotal = [...totals][0] ?? "";
     if (totals.size > 1) differs.push(`Its rows have different totals: ${[...totals].join(", ")}`);
-    else if (fileTotal && known) {
-      // The file's own total settles it: the same total means nothing was left out.
-      if (currencyMinor(fileTotal, currency) === totalMinor) differs.length = 0;
-      else differs.unshift(`The file's total is ${fileTotal}, BosBooks works out ${total}`);
-    }
+    else if (fileTotal && known && currencyMinor(fileTotal, currency) !== totalMinor)
+      differs.unshift(`The file's total is ${fileTotal}, BosBooks works out ${total}`);
     if (!number && !problems.length && totalMinor <= 0)
       problems.push(`Invalid amount "${get(indexes[0], "amount") || get(indexes[0], "rate")}"`);
     else if (totalMinor < 0) problems.push("The total is less than zero: add it as a credit");
