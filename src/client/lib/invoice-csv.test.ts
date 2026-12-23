@@ -268,6 +268,8 @@ describe("money", () => {
     expect(problem("12,50")).toBe('Invalid rate "12,50"');
     expect(problem("0.12345")).toMatch(/more than 4 decimals/);
     expect(problem("-5")).toMatch(/less than zero/);
+    expect(problem("−5")).toBeDefined();
+    expect(problem("5.00-")).toBeDefined();
   });
 });
 

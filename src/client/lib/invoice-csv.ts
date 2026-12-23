@@ -363,7 +363,7 @@ export function planInvoiceImport(rows: CsvRow[], opts: InvoiceImportOptions): P
     const decimal = (i: number, field: InvoiceCsvField, label: string) => {
       const text = get(i, field);
       if (!text) return "";
-      const value = text.includes("(") ? null : parseLocalizedAmount(text, opts.locale);
+      const value = /[()−]|-[^\d-]*$/.test(text) ? null : parseLocalizedAmount(text, opts.locale);
       if (value === null) problems.push(at(i, `Invalid ${label} "${text}"`));
       return value ?? "";
     };
