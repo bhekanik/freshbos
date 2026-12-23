@@ -1206,6 +1206,8 @@ export interface PaperDocumentEditorProps {
   recurringTemplate?: boolean;
   /** Shown at the top of the settings panel (the recurring template's schedule and delivery). */
   settingsSlot?: ReactNode;
+  /** What `settingsSlot` holds: leaving with a change to it asks first too. */
+  settingsValue?: unknown;
   /** The Save button's label. */
   saveLabel?: string;
   /** Called with the client's source id when the client changes (and with the first one). */
@@ -1264,6 +1266,7 @@ export function PaperDocumentEditor({
   heading,
   recurringTemplate = false,
   settingsSlot,
+  settingsValue,
   saveLabel,
   onClientChange,
   onOnlinePaymentsChange,
@@ -1838,7 +1841,7 @@ export function PaperDocumentEditor({
 
   // Unsaved changes (#523): the document as it was when the person first touched the editor (after
   // the client, currency and settings have loaded in), compared with the document now.
-  const docKey = JSON.stringify(buildPayload());
+  const docKey = JSON.stringify([buildPayload(), settingsValue]);
   useEffect(() => {
     currentKey.current = docKey;
   }, [docKey]);

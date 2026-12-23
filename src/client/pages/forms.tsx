@@ -943,6 +943,7 @@ export function InvoiceFormPage() {
             clientSourceId={recurringClientId}
           />
         }
+        settingsValue={[makeRecurring, recurring]}
       />
 
       {pendingSendDoc && (
@@ -1527,6 +1528,7 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
           templateSourceId={tpl?.sourceId}
         />
       }
+      settingsValue={effectiveSettings}
     />
   );
 }
@@ -2862,6 +2864,7 @@ function ExpenseForm({
   onSubmit,
   onCancel,
   settings,
+  settingsValue,
   recurring,
   saveLabel = "Save Expense",
   allowZero = false,
@@ -2874,6 +2877,8 @@ function ExpenseForm({
   onCancel: () => void;
   /** Extra "Expense Settings" shown under the details (Make Recurring). */
   settings?: ReactNode;
+  /** What `settings` holds: leaving with a change to it asks first too. */
+  settingsValue?: unknown;
   /**
    * A recurring expense: no Expense Date (the schedule's Next Expense Date sets it) and no receipt
    * (each expense it creates gets its own).
@@ -3012,7 +3017,7 @@ function ExpenseForm({
 
   return (
     <FormShell
-      unsavedValues={f}
+      unsavedValues={[f, settingsValue]}
       title={title}
       onCancel={onCancel}
       onSave={guardSave(toast, () => {
@@ -3808,6 +3813,7 @@ export function ExpenseFormPage() {
             onScheduleChange={setSchedule}
           />
         }
+        settingsValue={[recurring, schedule]}
         onCancel={() => navigate({ to: "/expenses" })}
         onSubmit={async (v) => {
           if (recurring) {
@@ -3943,6 +3949,7 @@ export function RecurringExpenseEditPage() {
       recurring
       saveLabel="Save Recurring Expense"
       settings={<RecurringSettingsBox enabled schedule={current} onScheduleChange={setSchedule} />}
+      settingsValue={current}
       onCancel={back}
       onSubmit={async (v) => {
         const problem = scheduleProblem(current, "expense", data.occurrences);
