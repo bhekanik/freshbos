@@ -108,7 +108,7 @@
   overflow-wrap: anywhere;
 }
 /* A 320 px phone has no room for two amounts of a million beside the description: each line's description goes above its rate, quantity and total, and the headings do the same. */
-@container paper (max-width: 280px) {
+@container paper (max-width: 320px) {
   .ui-paper-lines-table:not(.ui-paper-statement-table) tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
