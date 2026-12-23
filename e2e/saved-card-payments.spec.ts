@@ -191,7 +191,15 @@ test("choose a saved card on an invoice and for two together without changing th
     await expect(group).toBeHidden();
     await field.fill(amount);
     await expect(group.getByRole("radio", { name: "Mastercard ending 4444" })).toBeChecked();
-    await buyer.getByRole("button", { name: "Pay with Mastercard ending 4444" }).click();
+    const saved = buyer.getByRole("button", { name: "Pay with Mastercard ending 4444" });
+    const panel = buyer.getByRole("group").filter({ has: group });
+    await expect.soft(panel.getByRole("button")).toHaveText(["Pay with Mastercard ending 4444"]);
+    const checkout = (await buyer.getByRole("button", { name: /^Pay \$/ }).boundingBox())!;
+    const onCheckoutRow = ({ y, height }: { y: number; height: number }) =>
+      y < checkout.y + checkout.height && y + height > checkout.y;
+    if (onCheckoutRow((await group.boundingBox())!))
+      expect(onCheckoutRow((await saved.boundingBox())!)).toBe(true);
+    await saved.click();
   };
   await buyer.setViewportSize({ width: 320, height: 800 });
   const { url } = await api(page, "GET", `/api/invoices/${one.sourceId}/share-link`);
@@ -200,6 +208,7 @@ test("choose a saved card on an invoice and for two together without changing th
   await expect(
     buyer.getByText("Thank you! $80.00 was paid with Mastercard ending 4444."),
   ).toBeVisible();
+  await buyer.setViewportSize({ width: 1440, height: 900 });
   await buyer.goto("/portal");
   await buyer.getByLabel(`Select invoice ${two.invoiceNumber}`).check();
   await buyer.getByLabel(`Select invoice ${three.invoiceNumber}`).check();

@@ -85,41 +85,48 @@ export function SavedMethodPay({
   };
   // Keep the choice while a client corrects an invalid amount.
   if (hidden || !method) return null;
+  const button = (
+    <button
+      type="button"
+      className="btn"
+      disabled={!!pending}
+      style={methods.length > 1 ? { whiteSpace: "normal" } : undefined}
+      onClick={() => onPay(method)}
+    >
+      {t(pending === "saved" ? "payingWithSaved" : "payWithSaved", {
+        method: savedMethodName(t, method),
+      })}
+    </button>
+  );
+  if (methods.length === 1) return button;
   return (
-    <>
-      {methods.length > 1 ? (
-        <div
-          role="radiogroup"
-          aria-label={t("savedPaymentMethods")}
-          style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px" }}
-        >
-          {methods.map((m) => (
-            <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input
-                type="radio"
-                name="saved-method"
-                value={m.id}
-                checked={m.id === method.id}
-                disabled={!!pending}
-                onChange={() => setChosen(m.id)}
-              />
-              {choiceName(m)}
-            </label>
-          ))}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        className="btn"
-        disabled={!!pending}
-        style={{ whiteSpace: "normal" }}
-        onClick={() => onPay(method)}
+    <div
+      className="card"
+      role="group"
+      aria-label={t("savedPaymentMethods")}
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: 8 }}
+    >
+      <div
+        role="radiogroup"
+        aria-label={t("savedPaymentMethods")}
+        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px" }}
       >
-        {t(pending === "saved" ? "payingWithSaved" : "payWithSaved", {
-          method: savedMethodName(t, method),
-        })}
-      </button>
-    </>
+        {methods.map((m) => (
+          <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="radio"
+              name="saved-method"
+              value={m.id}
+              checked={m.id === method.id}
+              disabled={!!pending}
+              onChange={() => setChosen(m.id)}
+            />
+            {choiceName(m)}
+          </label>
+        ))}
+      </div>
+      {button}
+    </div>
   );
 }
 
