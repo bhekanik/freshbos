@@ -146,7 +146,7 @@ describe("MCP server (/api/mcp)", () => {
       result: {
         protocolVersion: "2025-03-26",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "freshbos", version: APP_VERSION },
+        serverInfo: { name: "bosbooks", version: APP_VERSION },
       },
     });
 

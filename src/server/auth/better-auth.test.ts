@@ -32,7 +32,7 @@ describe("Better Auth in the Durable Object", () => {
   it("signs up, signs in and reads the session through the Drizzle adapter", async () => {
     const t = createTestApp();
     try {
-      // Team members are created by Freshbos (setup, invites), not by public sign-up.
+      // Team members are created by BosBooks (setup, invites), not by public sign-up.
       const closed = await handleAuthRequest(
         t.services,
         req("POST", "/sign-up/email", {

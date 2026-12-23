@@ -402,7 +402,7 @@ export function keptCreditsOf(
  * Each gateway refund is placed once (kept by its id on the credit); a refund that fails afterwards
  * gives the credit back. What's more than is left of the credit (some was applied to an invoice), or
  * a refund that can't be placed (locked books), is told to the owner. Returns null when the charge
- * isn't a credit Freshbos kept, so the caller ignores the refund as before.
+ * isn't a credit BosBooks kept, so the caller ignores the refund as before.
  */
 export function refundUnappliedPaymentCredit(
   db: DatabaseClient,

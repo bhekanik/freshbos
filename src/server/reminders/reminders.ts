@@ -456,7 +456,7 @@ export async function runInvoiceSteps(
       opts.recordEvent?.("invoices.late_fee", "reminders", {
         invoiceSourceId,
         amount,
-        // The audit trail: the invoice's new line and total, added by Freshbos.
+        // The audit trail: the invoice's new line and total, added by BosBooks.
         actor: "System (late fee)",
         ...recordAudit(deps.db, "invoices", invoiceSourceId, before),
       });

@@ -335,7 +335,7 @@ describe("a refund of one charge kept partly as the client's credit (#909)", () 
     expect(s.events("payments.refund_not_applied")).toHaveLength(1);
   });
 
-  it("leaves the credit alone when the invoice's payment is refunded in Freshbos", async () => {
+  it("leaves the credit alone when the invoice's payment is refunded in BosBooks", async () => {
     const s = await setup();
     const [a] = await s.payTogether(["100.00", "50.00"], [1]);
     const res = await s.t.request("POST", `/api/payments/${s.paymentOf(a).sourceId}/refund`, {

@@ -1605,7 +1605,7 @@ export const MIGRATIONS: Migration[] = [
     name: "unlock_api_payments_without_gateway_charge",
     // Before #388, a payment created through the API or MCP with a `gateway` (e.g. "Stripe") was
     // treated as an online payment: it couldn't be edited, deleted or refunded, though no charge was
-    // behind it (#421). Freshbos' Stripe and PayPal code (Checkout, the client portal, checkout
+    // behind it (#421). BosBooks' Stripe and PayPal code (Checkout, the client portal, checkout
     // links, AutoPay, Charge Card, PayPal captures) and the FreshBooks import always record an
     // online_payment_orders row for an online payment, and name the charge in its note. A payment
     // with a gateway but no order row, no transaction or order id and no charge in its note or
@@ -1627,7 +1627,7 @@ export const MIGRATIONS: Migration[] = [
         note: string | null;
         raw_json: string | null;
       }>;
-      // A note Freshbos wrote for a charge it took: "(Stripe pi_…)", "(PayPal 1AB…)".
+      // A note BosBooks wrote for a charge it took: "(Stripe pi_…)", "(PayPal 1AB…)".
       const chargeNote = /\((?:Stripe|PayPal) [^)\s]+\)/;
       const chargeKeys = [
         "transactionid",
@@ -1694,7 +1694,7 @@ export const MIGRATIONS: Migration[] = [
     name: "relabel_imported_other_income_categories",
     // FreshBooks' API names other-income categories by key (`online_sales`); its screens show the
     // labels (#466). Imports before #457 stored the keys. Relabels only imported rows whose category
-    // is still the key FreshBooks sent: rows made or renamed in Freshbos are left alone. A label
+    // is still the key FreshBooks sent: rows made or renamed in BosBooks are left alone. A label
     // only: amounts and accounts don't change, so locked periods keep their numbers.
     up(db) {
       const update = db.prepare(
@@ -1727,7 +1727,7 @@ export const MIGRATIONS: Migration[] = [
     name: "clear_oauth_client_dpop_flags",
     // /api/mcp takes Bearer tokens only (#510), so tokens are never DPoP-bound. A client registered
     // before #511 with dpop_bound_access_tokens kept the flag, and Better Auth then demands a DPoP
-    // proof at the token endpoint that Freshbos strips, so its refreshes failed (#522). Clears it;
+    // proof at the token endpoint that BosBooks strips, so its refreshes failed (#522). Clears it;
     // the column now always reads false (src/db/schema.ts).
     up(db) {
       db.exec(`

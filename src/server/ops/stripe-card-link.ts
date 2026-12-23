@@ -2,8 +2,8 @@
  * Settings → Payments → "Link saved cards from Stripe" (#648).
  *
  * After Stripe copies a business's customers and their saved cards from another Stripe account (for
- * example the one FreshBooks Payments kept) into the account Freshbos uses (docs/moving-saved-cards-
- * from-freshbooks.md), this matches those Stripe customers to Freshbos clients and saves each one's
+ * example the one FreshBooks Payments kept) into the account BosBooks uses (docs/moving-saved-cards-
+ * from-freshbooks.md), this matches those Stripe customers to BosBooks clients and saves each one's
  * cards as the client's saved payment methods, so Charge card, AutoPay and the client portal's "Pay
  * with saved card" can use them. Nothing is charged, and nothing in Stripe is changed.
  *
@@ -11,10 +11,10 @@
  *   dry run; nothing is saved), one row per card or bank account each customer has (#1252), with
  *   the client it matched: by a
  *   client id in the customer's metadata first (the FreshBooks client id that imported clients keep
- *   as their id, or Freshbos's own `freshbos_client_source_id`), else by exact email. A customer
+ *   as their id, or BosBooks's own `freshbos_client_source_id`), else by exact email. A customer
  *   whose email belongs to several clients is "ambiguous": the owner picks one. A customer that
  *   another business sharing the Stripe account made (its `freshbos_business` names that business)
- *   is left out, and Freshbos's own client id is trusted only on customers this business made. The browser asks
+ *   is left out, and BosBooks's own client id is trusted only on customers this business made. The browser asks
  *   for page after page (`nextCursor`), so a large account never runs past a Worker's subrequest
  *   limit in one call: PAGE_SIZE customers, plus one payment-method list per customer.
  * - POST /api/settings/stripe-saved-cards/apply: links up to APPLY_MAX chosen customers. Each is
@@ -193,13 +193,13 @@ function isClientIdKey(key: string): boolean {
   return /(client|customer|user)(source)?id$/.test(k);
 }
 
-/** Freshbos's own client id key (`freshbos_client_source_id`), which names a client of the business that wrote it. */
+/** BosBooks's own client id key (`freshbos_client_source_id`), which names a client of the business that wrote it. */
 function isFreshbosClientIdKey(key: string): boolean {
   return key.toLowerCase().replaceAll(/[^a-z0-9]/g, "") === "freshbosclientsourceid";
 }
 
 /**
- * The metadata client ids of a customer this business may match on. Freshbos's own client id is
+ * The metadata client ids of a customer this business may match on. BosBooks's own client id is
  * another business's when another business made the customer, and unknown when it carries no tag
  * (a customer copied from elsewhere), so it counts only on customers tagged with this business.
  */

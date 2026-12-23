@@ -246,7 +246,7 @@ export function RefundPaymentModal({
         toast(
           err instanceof ApiError && (code === "refund_in_progress" || code === "refunds_unchecked")
             ? err.message
-            : `Freshbos couldn't confirm the refund with ${gateway}. Check the refunds below before trying again: trying again here won't refund twice.`,
+            : `BosBooks couldn't confirm the refund with ${gateway}. Check the refunds below before trying again: trying again here won't refund twice.`,
           "error",
         );
         setInfo(null);
@@ -305,7 +305,7 @@ export function RefundPaymentModal({
         <>
           {warning ? (
             <div className="notice warn" role="alert" style={{ marginBottom: 12 }}>
-              These amounts may be out of date: Freshbos couldn&apos;t bring this payment&apos;s
+              These amounts may be out of date: BosBooks couldn&apos;t bring this payment&apos;s
               refunds up to date with {gateway}. {warning}
             </div>
           ) : null}

@@ -1,8 +1,8 @@
 /**
- * Freshbos MCP (Model Context Protocol) server — stateless Streamable HTTP JSON-RPC 2.0 handler.
+ * BosBooks MCP (Model Context Protocol) server — stateless Streamable HTTP JSON-RPC 2.0 handler.
  *
  * Runs inside `FreshbosDatabaseDO` via `ops["mcp.handle"]`, so auth, RBAC, read-only token
- * enforcement and the underlying Freshbos ops all execute in a single Workers RPC round trip.
+ * enforcement and the underlying BosBooks ops all execute in a single Workers RPC round trip.
  */
 import { APP_VERSION } from "../../shared/version";
 import { camelCaseKeys } from "./camel-case";
@@ -247,7 +247,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_business_profile",
     description:
-      "Get the Freshbos business profile (name, address, base currency, tax info, timezone).",
+      "Get the BosBooks business profile (name, address, base currency, tax info, timezone).",
     readOnly: true,
     inputSchema: { type: "object", properties: {} },
     staticPermission: { method: "GET", pathname: "/api/business-profile" },
@@ -1119,7 +1119,7 @@ const TOOLS: ToolDef[] = [
   // Generic Resources (items, taxes, expenseCategories, bills, billVendors, creditNotes, journal entries, etc.)
   {
     name: "list_resources",
-    description: `List records for any Freshbos resource type (e.g. items, taxes, expenseCategories, bills, billVendors, creditNotes, recurringProfiles, retainers, journalEntryAccounts, manualJournalEntries, bankConnections, bankTransactions, otherIncomes).`,
+    description: `List records for any BosBooks resource type (e.g. items, taxes, expenseCategories, bills, billVendors, creditNotes, recurringProfiles, retainers, journalEntryAccounts, manualJournalEntries, bankConnections, bankTransactions, otherIncomes).`,
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -1173,7 +1173,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "create_resource",
     description:
-      "Create a record for any writable Freshbos resource type (e.g. items, taxes, expenseCategories, bills, billVendors, creditNotes, otherIncomes).",
+      "Create a record for any writable BosBooks resource type (e.g. items, taxes, expenseCategories, bills, billVendors, creditNotes, otherIncomes).",
     readOnly: false,
     inputSchema: {
       type: "object",
@@ -1200,7 +1200,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "update_resource",
-    description: "Update a record for any writable Freshbos resource type by sourceId.",
+    description: "Update a record for any writable BosBooks resource type by sourceId.",
     readOnly: false,
     inputSchema: {
       type: "object",
@@ -1233,7 +1233,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "delete_resource",
     description:
-      "Delete a record for a writable Freshbos resource type by sourceId. Requires delete permissions.",
+      "Delete a record for a writable BosBooks resource type by sourceId. Requires delete permissions.",
     readOnly: false,
     destructive: true,
     inputSchema: {
@@ -1279,7 +1279,7 @@ const MCP_RESOURCES: McpResourceDef[] = [
   {
     uri: "freshbos://business",
     name: "Business Profile",
-    description: "Current Freshbos business profile, currency, address, and tax configuration.",
+    description: "Current BosBooks business profile, currency, address, and tax configuration.",
     mimeType: "application/json",
     permission: { method: "GET", pathname: "/api/business-profile" },
     read: (ctx) => runOp(ctx, business.getProfile),
@@ -1295,8 +1295,8 @@ const MCP_RESOURCES: McpResourceDef[] = [
   },
   {
     uri: "freshbos://schema/resources",
-    name: "Freshbos Schema Catalog",
-    description: "Supported Freshbos resource names and financial report types.",
+    name: "BosBooks Schema Catalog",
+    description: "Supported BosBooks resource names and financial report types.",
     mimeType: "application/json",
     read: () => ({
       resources: ALLOWED_RESOURCES,
@@ -1387,7 +1387,7 @@ async function handleSingleMessage(ctx: OpContext, msg: unknown): Promise<JsonRp
       },
       serverInfo: SERVER_INFO,
       instructions:
-        "Freshbos accounting & invoicing MCP server. Use get_business_profile or get_dashboard_summary for context, list_* / get_* / run_report to inspect data, and create_* / update_* / invoice_action to make changes.",
+        "BosBooks accounting & invoicing MCP server. Use get_business_profile or get_dashboard_summary for context, list_* / get_* / run_report to inspect data, and create_* / update_* / invoice_action to make changes.",
     });
   }
 

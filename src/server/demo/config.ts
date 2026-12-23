@@ -1,5 +1,5 @@
 /**
- * Demo mode (docs/demo.md, #1219): a public copy of Freshbos where every visitor gets a business of
+ * Demo mode (docs/demo.md, #1219): a public copy of BosBooks where every visitor gets a business of
  * their own, filled with fictional data, that deletes itself a few hours later. On only when the
  * Worker has DEMO_MODE=1 (`pnpm run deploy:demo`); `demoConfig` is null everywhere else, and every
  * demo rule in the code starts from that.

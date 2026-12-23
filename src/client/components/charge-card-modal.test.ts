@@ -108,7 +108,7 @@ describe("Charge Card after Stripe.js reports an error (#659)", () => {
     expect(typedChargeOutcome("processing")).toBe("processing");
     expect(typedChargeOutcome("requires_payment_method")).toBe("not_charged");
     expect(typedChargeOutcome("canceled")).toBe("not_charged");
-    // Freshbos couldn't read it back: not known, so the next click reuses this charge.
+    // BosBooks couldn't read it back: not known, so the next click reuses this charge.
     expect(typedChargeOutcome(null)).toBe("unknown");
   });
 });

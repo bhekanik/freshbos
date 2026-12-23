@@ -5,7 +5,7 @@
   "description": "Open-source, self-hosted invoicing and accounting for small businesses. Import from FreshBooks.",
   "keywords": [],
   "license": "MIT",
-  "author": "Freshbos contributors",
+  "author": "BosBooks contributors",
   "type": "module",
   "scripts": {
     "dev": "cf dev",

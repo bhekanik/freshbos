@@ -4,7 +4,7 @@
  * Runtime-agnostic: no Node APIs, only the synchronous SQLite handle.
  *
  * Re-imports are idempotent: every write is an upsert keyed on the FreshBooks source id. Records
- * created in Freshbos (source ids starting with "local-") are never touched.
+ * created in BosBooks (source ids starting with "local-") are never touched.
  */
 import { foldSeededExpenseCategory } from "./expenses";
 import { journalEntryDate } from "./journal-and-team";
@@ -25,9 +25,9 @@ import { lockedPostingsFingerprint } from "../server/repositories/reports";
 
 /**
  * - merge (default): add records that are new in FreshBooks; previously imported records are left
- *   alone, so edits made in Freshbos are kept.
+ *   alone, so edits made in BosBooks are kept.
  * - refresh: overwrite previously imported records with the FreshBooks copy.
- * Records created in Freshbos are never touched in either mode.
+ * Records created in BosBooks are never touched in either mode.
  */
 export type ImportMode = "merge" | "refresh";
 
@@ -35,8 +35,8 @@ export type ImportMode = "merge" | "refresh";
 const NORMALIZED_ONLY = new Set(["clients", "invoices", "estimates", "payments", "expenses"]);
 
 /**
- * Normalized tables where Freshbos itself also creates records, with numeric source ids (max + 1).
- * A FreshBooks record can then carry the same id as a record made in Freshbos.
+ * Normalized tables where BosBooks itself also creates records, with numeric source ids (max + 1).
+ * A FreshBooks record can then carry the same id as a record made in BosBooks.
  */
 const LOCALLY_CREATED_TABLES: Record<string, string> = {
   clients: "clients",
@@ -62,11 +62,11 @@ const LOCALLY_CREATED_TABLES: Record<string, string> = {
 /**
  * - imported: written to the database.
  * - skipped: imported before and left alone (merge mode).
- * - conflicts: NOT imported because a record created in Freshbos already uses that id. Importing
+ * - conflicts: NOT imported because a record created in BosBooks already uses that id. Importing
  *   it would overwrite the local record, so it is reported instead.
  * - locked: NOT imported because it would add or change a posting dated on or before the lock date
  *   (Settings → Accounting → Lock Date), like any other change to a closed period (#211).
- * - issuedHere: a recurring template NOT imported because it has made invoices in Freshbos, which
+ * - issuedHere: a recurring template NOT imported because it has made invoices in BosBooks, which
  *   owns its schedule and its count from then on, also while it is paused.
  * - failed: NOT imported because writing it failed; the message says why. The rest of the batch
  *   is still imported.
@@ -196,7 +196,7 @@ function referencedParents(
 }
 
 /**
- * Whether a record points to a client, invoice or project created in Freshbos (a row no import
+ * Whether a record points to a client, invoice or project created in BosBooks (a row no import
  * wrote) that happens to have the id FreshBooks uses for its own: importing it would file another
  * client's documents, contacts, payments, time or expenses under that one.
  */
@@ -245,7 +245,7 @@ export function importRecordBatch(
     "SELECT raw_json AS raw, export_id AS exportId FROM source_records WHERE endpoint_id = ? AND source_id = ? LIMIT 1",
   );
   const localTable = LOCALLY_CREATED_TABLES[endpointId];
-  // A row with this id that no import wrote: a record created in Freshbos.
+  // A row with this id that no import wrote: a record created in BosBooks.
   const locallyCreated = localTable
     ? sqlite.prepare(`SELECT 1 FROM "${localTable}" WHERE source_id = ? LIMIT 1`)
     : null;
@@ -293,14 +293,14 @@ export function importRecordBatch(
       else result.skipped += 1;
       return;
     }
-    // Starter categories a fresh install seeded are not "records created in Freshbos".
+    // Starter categories a fresh install seeded are not "records created in BosBooks".
     const claimsSeeded =
       endpointId === "expenseCategories" && !wasImported && foldSeededExpenseCategory(ctx, raw);
     if (!wasImported && !claimsSeeded && locallyCreated?.get(id)) {
       result.conflicts.push(id);
       return;
     }
-    // Filed under a client (or against an invoice) created in Freshbos that has the same id as
+    // Filed under a client (or against an invoice) created in BosBooks that has the same id as
     // FreshBooks' own: that's someone else's, so the record isn't imported either.
     if (pointsAtLocalRecord(raw)) {
       result.conflicts.push(id);
@@ -380,7 +380,7 @@ export function importRecordBatch(
 
 /**
  * Whether the client has a retainer in FreshBooks: kept current on clients a re-import leaves alone.
- * Nothing in Freshbos edits it, and the list of retainers to set up again reads it (#435,
+ * Nothing in BosBooks edits it, and the list of retainers to set up again reads it (#435,
  * src/server/ops/retainer-setup.ts).
  */
 function refreshRetainerFlag(sqlite: SqliteDatabase, id: string, raw: JsonRecord): void {
@@ -443,13 +443,13 @@ export const DELETION_ENDPOINTS = [
   "billPayments",
 ] as const;
 
-/** What a page of deleted FreshBooks records did in Freshbos. */
+/** What a page of deleted FreshBooks records did in BosBooks. */
 export type DeletedBatchResult = {
   /** Marked deleted here: the FreshBooks copies, for follow-up (balances). */
   deleted: JsonRecord[];
   /** Kept: dated on or before the lock date. */
   locked: string[];
-  /** Kept: used by a record made in Freshbos (a payment, a credit applied, a bank match). */
+  /** Kept: used by a record made in BosBooks (a payment, a credit applied, a bank match). */
   inUse: Array<{ id: string; why: string }>;
   /** Never imported, or already deleted here. */
   ignored: number;
@@ -483,11 +483,11 @@ export function hasEarlierImports(
 /**
  * Marks records deleted in FreshBooks since an earlier import as deleted here (vis_state 1, which
  * the books, lists and reports leave out), by writing FreshBooks' deleted copy like any import.
- * Only records an import wrote are touched, never records made in Freshbos. A record stays when
- * deleting it would change a closed period (the lock date) or when something made in Freshbos
+ * Only records an import wrote are touched, never records made in BosBooks. A record stays when
+ * deleting it would change a closed period (the lock date) or when something made in BosBooks
  * uses it: a payment recorded here on the invoice, a credit applied here, a bill payment recorded
  * here, or a bank transaction matched to it. Applies in both modes: a deleted record has no
- * Freshbos edits worth keeping in the books.
+ * BosBooks edits worth keeping in the books.
  */
 export function importDeletedRecords(
   ctx: ImportContext,
@@ -509,7 +509,7 @@ export function importDeletedRecords(
   const current = sqlite.prepare(
     `SELECT visibility_state AS vis FROM "${table}" WHERE source_id = ? LIMIT 1`,
   );
-  // A child row no import wrote: made in Freshbos.
+  // A child row no import wrote: made in BosBooks.
   const localChild = (childTable: string, childEndpoint: string, column: string) =>
     sqlite.prepare(
       `SELECT c.source_id AS id FROM "${childTable}" c
@@ -522,17 +522,17 @@ export function importDeletedRecords(
   if (endpointId === "invoices")
     usedBy.push({
       check: localChild("payments", "payments", "invoice_source_id"),
-      why: "a payment recorded in Freshbos",
+      why: "a payment recorded in BosBooks",
     });
   if (endpointId === "creditNotes")
     usedBy.push({
       check: localChild("payments", "payments", "credit_note_source_id"),
-      why: "a credit applied in Freshbos",
+      why: "a credit applied in BosBooks",
     });
   if (endpointId === "bills")
     usedBy.push({
       check: localChild("bill_payments", "billPayments", "bill_source_id"),
-      why: "a bill payment recorded in Freshbos",
+      why: "a bill payment recorded in BosBooks",
     });
   const matchType = BANK_MATCH_TYPE[endpointId];
   if (matchType)
@@ -543,7 +543,7 @@ export function importDeletedRecords(
                 OR EXISTS (SELECT 1 FROM bank_transaction_match_records
                             WHERE match_type = '${matchType}' AND match_source_id = c.id)`,
       ),
-      why: "a bank transaction matched in Freshbos",
+      why: "a bank transaction matched in BosBooks",
     });
 
   const lockDate = importLockDate(sqlite);
@@ -604,7 +604,7 @@ export function importDeletedRecords(
 
 /**
  * Only removes stale rows that a previous import itself created. Records created
- * in Freshbos (source ids starting with "local-") are never touched by an import.
+ * in BosBooks (source ids starting with "local-") are never touched by an import.
  */
 export function cleanupStaleRows(sqlite: SqliteDatabase): void {
   sqlite.exec(`DELETE FROM report_runs WHERE source_id = report_type;`);
@@ -650,7 +650,7 @@ export function linkTimeEntriesToInvoices(sqlite: SqliteDatabase): void {
     )
     .all() as Array<{ invoice_source_id: string; modern_time_entries_json: string }>;
 
-  // Only between records the import wrote: never onto a time entry created in Freshbos, or from
+  // Only between records the import wrote: never onto a time entry created in BosBooks, or from
   // an invoice created here, that shares an id with FreshBooks' own.
   const updateTe = sqlite.prepare(
     `UPDATE time_entries SET invoice_source_id = ?
@@ -755,7 +755,7 @@ export function importLogoFile(ctx: ImportContext, logoSrc: string | null): stri
 /**
  * Fill business settings from the imported FreshBooks business. A re-import (or
  * an import into a business created during onboarding) only fills settings that
- * are still empty: anything the user has edited in Freshbos is kept. Payment and
+ * are still empty: anything the user has edited in BosBooks is kept. Payment and
  * email credentials are never imported.
  */
 export function importBusinessSettings(

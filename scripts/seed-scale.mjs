@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Fills a throwaway local Freshbos database with a LARGE amount of fictional data, to measure and
- * keep Freshbos fast at the size of a busy small business after several years, or a big FreshBooks
+ * Fills a throwaway local BosBooks database with a LARGE amount of fictional data, to measure and
+ * keep BosBooks fast at the size of a busy small business after several years, or a big FreshBooks
  * import. See CONTRIBUTING.md, "Performance at scale".
  *
  *   pnpm run seed:scale                          # into .scale-db (git-ignored), default sizes

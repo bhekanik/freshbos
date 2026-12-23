@@ -41,7 +41,7 @@ describe("names typed outside the business", () => {
     expect(emailSafeFileName("Site photos 2026.jpeg")).toBe("Site photos 2026.jpeg");
     expect(emailSafeFileName("pay-acme.com.pdf")).toBeNull();
     expect(emailSafeFileName("pay-acme.CO")).toBeNull();
-    // Only the extensions Freshbos accepts for upload count as one.
+    // Only the extensions BosBooks accepts for upload count as one.
     expect(emailSafeFileName("Card declined, update at pay-acme.finance")).toBeNull();
     expect(emailSafeFileName("Q3 budget.xlsx")).toBe("Q3 budget.xlsx");
     expect(emailSafeFileName("notes.txt")).toBe("notes.txt");

@@ -469,7 +469,7 @@ export async function recordCheckoutSession(
       eventId: event.id,
     });
     console.warn(
-      `[Freshbos] Ignored Checkout Session ${sessionId}: it doesn't match this business.`,
+      `[BosBooks] Ignored Checkout Session ${sessionId}: it doesn't match this business.`,
     );
     return { ok: true as const, ignored: true, notOurs: true };
   }
@@ -1073,9 +1073,9 @@ const REFUND_EVENTS = new Set([
 ]);
 
 /**
- * A refund made or changed in Stripe (from Freshbos or the Stripe dashboard). The payment's refunds
+ * A refund made or changed in Stripe (from BosBooks or the Stripe dashboard). The payment's refunds
  * are re-read from Stripe and reconciled by refund id, so a repeated or out-of-order event, or the
- * webhook for a refund Freshbos already recorded, never takes the amount off twice.
+ * webhook for a refund BosBooks already recorded, never takes the amount off twice.
  */
 async function refundEvent(
   ctx: OpContext,
@@ -1096,7 +1096,7 @@ async function refundEvent(
     fromEvent = refund ? [refund] : [];
   }
   if (!paymentIntentId) return { ok: true as const, ignored: true };
-  // Only payments Freshbos recorded; other charges on the Stripe account aren't ours.
+  // Only payments BosBooks recorded; other charges on the Stripe account aren't ours.
   const order = stripeOrderForPaymentIntent(db, paymentIntentId);
   const payment = order?.paymentSourceId
     ? db.select().from(payments).where(eq(payments.sourceId, order.paymentSourceId)).get()
@@ -1149,7 +1149,7 @@ async function refundEvent(
 }
 
 /**
- * A refund of a charge Freshbos kept as the client's credit (its invoice was deleted or couldn't take
+ * A refund of a charge BosBooks kept as the client's credit (its invoice was deleted or couldn't take
  * it, #896): it comes off that credit. Other charges on the Stripe account aren't ours: ignored.
  */
 async function refundKeptCredit(

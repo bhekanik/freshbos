@@ -2933,7 +2933,7 @@ export class DirectoryService {
         .prepare("SELECT user_id FROM oidc_links WHERE issuer = ? AND subject = ?")
         .get(verified.iss, verified.sub) as { user_id: string } | undefined;
       if (existingLink && existingLink.user_id !== stateRow.user_id) {
-        return fail("This SSO account is already linked to another Freshbos user.");
+        return fail("This SSO account is already linked to another BosBooks user.");
       }
       this.sqlite
         .prepare("DELETE FROM oidc_links WHERE user_id = ? AND issuer = ? AND subject != ?")
@@ -2992,7 +2992,7 @@ export class DirectoryService {
     // Unknown (issuer, sub): refuse unless auto-provisioning is explicitly enabled.
     if (!config.auto_provision) {
       return fail(
-        "This SSO account isn't linked to a Freshbos user yet. Sign in with your password and link it in My Account, or ask the account owner to enable automatic provisioning.",
+        "This SSO account isn't linked to a BosBooks user yet. Sign in with your password and link it in My Account, or ask the account owner to enable automatic provisioning.",
       );
     }
 
@@ -3026,7 +3026,7 @@ export class DirectoryService {
     // A new member gets this address as their sign-in email: only one the provider confirmed.
     if (!emailVerified) {
       return fail(
-        "Your identity provider didn't confirm your email address (email_verified), so a Freshbos account can't be created for it. Ask the account owner to invite you instead.",
+        "Your identity provider didn't confirm your email address (email_verified), so a BosBooks account can't be created for it. Ask the account owner to invite you instead.",
       );
     }
     // Only the organization's own domains, when the owner named them (required for a shared issuer).
@@ -3048,7 +3048,7 @@ export class DirectoryService {
         );
       }
     }
-    // CRITICAL: Never silently hijack or sign into an existing Freshbos account by email!
+    // CRITICAL: Never silently hijack or sign into an existing BosBooks account by email!
     if (this.findUserByEmail(email)) {
       return fail(
         "An account with this email already exists. Sign in with your password and link your SSO account in My Account.",
@@ -3165,7 +3165,7 @@ export class DirectoryService {
       if (existingLink) {
         return {
           ok: false as const,
-          error: "This SSO account is already linked to a Freshbos user.",
+          error: "This SSO account is already linked to a BosBooks user.",
         };
       }
       upsertAuthUser(this.sqlite, userId, profile);

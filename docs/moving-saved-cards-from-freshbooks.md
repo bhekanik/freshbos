@@ -3,10 +3,10 @@
 If your clients saved cards with FreshBooks Payments (for AutoPay, or "save my card"
 when paying), you don't have to ask them to enter the cards again. FreshBooks
 Payments runs on Stripe, and Stripe can copy your customers and their saved
-payment details into the Stripe account that Freshbos uses. Freshbos then links each
+payment details into the Stripe account that BosBooks uses. BosBooks then links each
 copied card to the right client.
 
-Freshbos never sees a card number. The card data only moves between the two Stripe
+BosBooks never sees a card number. The card data only moves between the two Stripe
 accounts, inside Stripe.
 
 This is Stripe's
@@ -16,19 +16,19 @@ reference if anything has changed since.
 
 ## Overview
 
-1. Set up your own Stripe account and connect it to Freshbos (Settings → Payments).
+1. Set up your own Stripe account and connect it to BosBooks (Settings → Payments).
 2. Ask for a copy: the FreshBooks Payments Stripe account (the **sender**) shares your
    customers with your own Stripe account (the **recipient**).
 3. Accept the copy in your own Stripe account.
-4. When it finishes, link the cards in Freshbos: **Settings → Payments → Link saved cards
+4. When it finishes, link the cards in BosBooks: **Settings → Payments → Link saved cards
    from Stripe**.
 5. Move each client's recurring billing over: turn it off in FreshBooks, then turn it on in
-   Freshbos.
+   BosBooks.
 
 ## Before you start
 
 - **Your own Stripe account.** It must be activated (Stripe asks for your business and
-  bank details), and its secret key must be set in Freshbos under **Settings →
+  bank details), and its secret key must be set in BosBooks under **Settings →
   Payments**. See [configuration](configuration.md).
 - **Your recipient account ID.** In your own Stripe account, open
   [User settings](https://dashboard.stripe.com/settings/user). It starts with `acct_`.
@@ -48,7 +48,7 @@ Only these people can share the data:
 - the **account owner** of the sender account, or
 - a member with the **Data Migration Specialist** role on it.
 
-Nobody else can, including Freshbos. Which way you go depends on how your FreshBooks
+Nobody else can, including BosBooks. Which way you go depends on how your FreshBooks
 Payments account is set up.
 
 **A. You can sign in to the FreshBooks Payments Stripe dashboard as its owner.**
@@ -75,7 +75,7 @@ case".
 
 Before the copy is shared, ask for expired cards to be left out. If expired cards reach
 your account and Stripe's Card Account Updater is on, Stripe may try to update them.
-That can mean Card Account Updater fees on your account. Freshbos shows expired cards
+That can mean Card Account Updater fees on your account. BosBooks shows expired cards
 in the link list but doesn't select them.
 
 ## 2. Accept the copy (recipient)
@@ -105,12 +105,12 @@ page.
 - **New IDs for payment methods.** Every card and bank account gets a new ID in your
   account.
   - Stripe puts a CSV that maps old IDs to new ones in **Documents** in your dashboard.
-  - You don't need it for Freshbos: the link tool reads the new IDs from Stripe.
+  - You don't need it for BosBooks: the link tool reads the new IDs from Stripe.
 
 What doesn't carry over:
 
 - **Canadian pre-authorized debit (PAD, `acss_debit`) bank accounts** and Bacs Direct
-  Debit. These clients have to add their bank account again. In Freshbos, use
+  Debit. These clients have to add their bank account again. In BosBooks, use
   **Request card details** on the client's page.
 - Payment history, charges, invoices, subscriptions and events. Your invoices and
   payments come over through the [FreshBooks import](importing-from-freshbooks.md)
@@ -121,13 +121,13 @@ What doesn't carry over:
 FreshBooks keeps charging them as long as AutoPay or recurring templates are on there.
 See [step 4](#4-move-recurring-billing-over).
 
-## 3. Link the cards in Freshbos
+## 3. Link the cards in BosBooks
 
 Go to **Settings → Payments** and find **Link saved cards from Stripe** (owners and
-admins). Click **Find saved cards in Stripe**. Freshbos reads your Stripe customers one
+admins). Click **Find saved cards in Stripe**. BosBooks reads your Stripe customers one
 page at a time, so a large account takes a little while. Nothing is saved yet.
 
-Freshbos matches each Stripe customer to a client:
+BosBooks matches each Stripe customer to a client:
 
 1. **By client ID in the customer's metadata.** It looks for a metadata key such as
    `client_id`, `freshbooks_client_id` or `customer_id` whose value is a client's ID.
@@ -154,12 +154,12 @@ becomes the client's default when you tick **Make default** on its row, or when 
 client has none yet; the row shows the client's current default. **Several Stripe
 customers for one client** (for example, the same email used twice) all link to it.
 
-**Currency.** Freshbos charges a client in their invoice's currency. If the Stripe
+**Currency.** BosBooks charges a client in their invoice's currency. If the Stripe
 customer has a currency that differs from the client's, the list says so. Card
 charges still work in any currency your Stripe account accepts, and Settings →
 Payments warns you about clients in currencies it can't take.
 
-Click **Link N saved cards**. Freshbos checks each card with Stripe again, then saves
+Click **Link N saved cards**. BosBooks checks each card with Stripe again, then saves
 it as one of the client's saved payment methods: brand, last 4 digits and expiry, plus
 Stripe's customer and card IDs. The client's page then lists it, like "Visa ending 4242".
 
@@ -170,7 +170,7 @@ AutoPay, which card it charges (the client's default unless you choose another).
 
 ## 4. Move recurring billing over
 
-Once a client's card is linked, Freshbos can use it for:
+Once a client's card is linked, BosBooks can use it for:
 
 - **AutoPay** on recurring invoices ([recurring invoices](recurring-invoices.md)),
 - **Charge card** on an invoice (owners and admins),
@@ -180,7 +180,7 @@ Recurring templates imported from FreshBooks arrive **Paused**, so nothing gets 
 twice. For each client:
 
 1. In FreshBooks, turn off AutoPay or the recurring template for that client.
-2. In Freshbos, open the client's recurring template, check that auto-bill is on, and set
+2. In BosBooks, open the client's recurring template, check that auto-bill is on, and set
    it to **Active**.
 
 Don't set a template to Active while FreshBooks is still charging that client, or the
@@ -188,20 +188,20 @@ client gets billed by both.
 
 ## Edge cases
 
-- **Bank accounts.** Freshbos charges a saved ACH or SEPA account with only its customer
+- **Bank accounts.** BosBooks charges a saved ACH or SEPA account with only its customer
   and payment method. Stripe then finds the account's active mandate (debit
-  authorization) itself, so Freshbos doesn't need the mandate's ID. We checked this in
+  authorization) itself, so BosBooks doesn't need the mandate's ID. We checked this in
   Stripe test mode with an ACH account.
   - If Stripe has no mandate for a copied account, it refuses the debit. For example,
-    you didn't confirm the mandates when you accepted the copy. Freshbos then says so on
+    you didn't confirm the mandates when you accepted the copy. BosBooks then says so on
     the invoice ("Stripe has no debit authorization…"), and nothing is charged.
     - The client's Failed Payment email asks them to add the bank account again from
       their client account.
-    - Freshbos removes the saved bank account, as it does when a mandate is revoked. So
+    - BosBooks removes the saved bank account, as it does when a mandate is revoked. So
       later recurring invoices don't try to debit it again; they go out with their pay link.
     - You can also send **Request card details** to that client.
   - If the client revokes the mandate, Stripe's `mandate.updated` webhook names the bank
-    account, and Freshbos removes it.
+    account, and BosBooks removes it.
 - **Cards from outside Europe, used from a European or UK account.** Off-session charges
   may be declined when the card wasn't saved with Strong Customer Authentication. Ask
   those clients to add their card again (**Request card details**).

@@ -911,7 +911,7 @@ function requireEmail(deps: AgreementDeps) {
   if (!deps.linkBase)
     throw new AgreementError(
       503,
-      "Set APP_URL first: the email links to your Freshbos address, and it isn't known yet.",
+      "Set APP_URL first: the email links to your BosBooks address, and it isn't known yet.",
     );
 }
 

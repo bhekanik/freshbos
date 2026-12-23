@@ -86,7 +86,7 @@ function buildLines(specs: LineSpec[], code: string, discountPercent = 0): Total
   const bases = specs.map((s) => Math.round(Number(s.qty ?? "1") * toMinor(s.unit)));
   const subtotal = bases.reduce((a, b) => a + b, 0);
   const discountMinor = Math.round((subtotal * discountPercent) / 100);
-  // Spread the discount like FreshBooks/Freshbos (largest remainder): fixtures only use even splits.
+  // Spread the discount like FreshBooks/BosBooks (largest remainder): fixtures only use even splits.
   const shares = bases.map((b) => (subtotal ? Math.round((b * discountMinor) / subtotal) : 0));
   let taxes = 0;
   const lines = specs.map((s, i) => {
@@ -1609,7 +1609,7 @@ export function freshBooksFixtures() {
   };
 
   // Chart of accounts (https://www.freshbooks.com/api/chart-of-accounts), keyed by UUID. Cash and
-  // Equipment exist in Freshbos' starter chart (by number, then by name); Depreciation doesn't.
+  // Equipment exist in BosBooks' starter chart (by number, then by name); Depreciation doesn't.
   const ledgerAccounts = [
     {
       account_uuid: "acct-uuid-cash",

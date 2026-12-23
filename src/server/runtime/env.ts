@@ -295,7 +295,7 @@ export function loadRuntimeConfig(env: WorkerEnv): RuntimeConfig {
       .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(
-      `Invalid Freshbos configuration (check cloudflare.config.ts env, secrets and .dev.vars):\n${problems}`,
+      `Invalid BosBooks configuration (check cloudflare.config.ts env, secrets and .dev.vars):\n${problems}`,
     );
   }
   const v = parsed.data;
@@ -303,7 +303,7 @@ export function loadRuntimeConfig(env: WorkerEnv): RuntimeConfig {
   const config: RuntimeConfig = {
     runtimeEnv: {
       runtime: "worker",
-      // Freshbos is served at the root of its address: a pasted page address would break every link.
+      // BosBooks is served at the root of its address: a pasted page address would break every link.
       appUrl: v.APP_URL ? httpOrigin(v.APP_URL) : null,
       production: v.ENVIRONMENT !== "development",
       allowedOrigins: (v.ALLOWED_ORIGINS ?? "")

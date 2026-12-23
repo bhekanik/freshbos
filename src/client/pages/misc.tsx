@@ -788,7 +788,7 @@ export function ItemsPage() {
   const handleExportCsv = () => {
     if (tab === "items") {
       exportCsv(
-        "freshbos-items",
+        "bosbooks-items",
         allItems.map((r) => {
           const info = extractItem(r);
           return {
@@ -805,7 +805,7 @@ export function ItemsPage() {
       toast(`Exported ${allItems.length} items to CSV`, "success");
     } else {
       exportCsv(
-        "freshbos-services",
+        "bosbooks-services",
         allServices.map((s) => {
           const info = extractService(s);
           return {
@@ -1541,7 +1541,7 @@ function ImportItemsCsvModal({
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = "freshbos-items-template.csv";
+                a.download = "bosbooks-items-template.csv";
                 a.click();
                 URL.revokeObjectURL(url);
               }}
@@ -1742,7 +1742,7 @@ const CAPABILITY_LABELS: Array<{ key: string; label: string }> = [
   { key: "canDeleteRecords", label: "Delete Financial Records" },
   { key: "canManageMultipleBusinesses", label: "Switch & Manage Multiple Businesses" },
   { key: "canCreateBusiness", label: "Create New Business Entities" },
-  // Manage Subscription & Billing (canManageBilling) isn't listed: Freshbos is self-hosted, with
+  // Manage Subscription & Billing (canManageBilling) isn't listed: BosBooks is self-hosted, with
   // no subscription or plan to manage, so the toggle would change nothing (see src/shared/roles.ts).
 ];
 

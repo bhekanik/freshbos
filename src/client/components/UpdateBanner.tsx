@@ -1,5 +1,5 @@
 /**
- * "A new Freshbos release is out" banner for owners and admins (the people who can update).
+ * "A new BosBooks release is out" banner for owners and admins (the people who can update).
  * The server checks GitHub at most every 12 hours (GET /api/system/update); dismissing hides
  * the banner until the next release. Update opens a panel with the two steps on GitHub (the Worker
  * holds no GitHub token: docs/updating.md), or the How to update page when the repository isn't known.

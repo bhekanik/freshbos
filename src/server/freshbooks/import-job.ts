@@ -16,7 +16,7 @@
  *   stops as "failed" and "Retry" resumes it from the same place.
  * - A resource FreshBooks refuses (e.g. 403 for a missing scope) is marked skipped, like the CLI does.
  * - Records are written with the same importers as the CLI (src/importers), so re-runs are
- *   idempotent and never touch records created in Freshbos.
+ *   idempotent and never touch records created in BosBooks.
  * - Receipts and the logo are downloaded into the FILES bucket through FileStorage.
  */
 import type { DatabaseClient, SqliteDatabase } from "../../db/d1-adapter";
@@ -130,7 +130,7 @@ export type ResourceProgress = {
   fetched: number;
   imported: number;
   skipped: number;
-  /** Not imported: a record created in Freshbos already has the same id. */
+  /** Not imported: a record created in BosBooks already has the same id. */
   conflicts: number;
   /** Not imported: it would change a posting on or before the lock date. */
   locked?: number;
@@ -138,7 +138,7 @@ export type ResourceProgress = {
   failed?: number;
   /** Deleted in FreshBooks since an earlier import, and marked deleted here (#389). */
   deleted?: { count: number; ids: string[] };
-  /** Kept here as it is: deleted in FreshBooks but used in Freshbos, or a template that issued here. */
+  /** Kept here as it is: deleted in FreshBooks but used in BosBooks, or a template that issued here. */
   inUse?: number;
   /** Why records were not imported, with a few of their FreshBooks ids (for the summary). */
   notImported?: NotImported[];
@@ -840,7 +840,7 @@ function addDeleted(
       at,
       "in_use",
       ids,
-      `Deleted in FreshBooks, but kept here because ${why} uses it. Delete it in Freshbos if it should go.`,
+      `Deleted in FreshBooks, but kept here because ${why} uses it. Delete it in BosBooks if it should go.`,
     );
   }
 }
@@ -1038,8 +1038,8 @@ function addBatch(state: StepState, resource: ResourceProgress, result: BatchRes
     note(
       "conflict",
       result.conflicts,
-      "A record created in Freshbos already uses the same id, so it was kept.",
-      "Not imported, because records created in Freshbos already use these ids",
+      "A record created in BosBooks already uses the same id, so it was kept.",
+      "Not imported, because records created in BosBooks already use these ids",
     );
   }
   if (result.locked?.length) {
@@ -1056,7 +1056,7 @@ function addBatch(state: StepState, resource: ResourceProgress, result: BatchRes
     note(
       "in_use",
       result.issuedHere,
-      "Already made invoices in Freshbos, so the template, its schedule and its count were left as they are here.",
+      "Already made invoices in BosBooks, so the template, its schedule and its count were left as they are here.",
     );
   }
   for (const failure of result.failed ?? []) {

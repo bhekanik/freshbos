@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A fake Stripe API for the end-to-end tests (and for trying online payments on your machine without
- * a Stripe account). Test tooling only: Freshbos itself never runs this. All data is in memory.
+ * a Stripe account). Test tooling only: BosBooks itself never runs this. All data is in memory.
  *
  *   node scripts/mock-stripe.mjs [port] [--webhook-url=URL] [--webhook-secret=whsec_...]
  *
@@ -17,7 +17,7 @@
  *   STRIPE_SECRET_KEY=sk_test_mock
  *   STRIPE_WEBHOOK_SECRET=whsec_e2e_mock_stripe
  *
- * The endpoints Freshbos calls (src/server/stripe.ts):
+ * The endpoints BosBooks calls (src/server/stripe.ts):
  *   POST /v1/checkout/sessions, GET /v1/checkout/sessions/:id, POST /v1/checkout/sessions/:id/expire
  *   POST /v1/payment_intents, GET /v1/payment_intents/:id, POST /v1/payment_intents/:id/cancel
  *   POST /v1/customers, GET /v1/customers/:id

@@ -1,5 +1,5 @@
-Freshbos
-Copyright (c) 2026 Freshbos contributors. MIT License (see LICENSE).
+BosBooks
+Copyright (c) 2026 BosBooks contributors. MIT License (see LICENSE).
 
 This product bundles the following third-party fonts, which the PDF writer
 (src/server/services/pdf-font.ts) embeds, as subsets, in the PDFs it creates.

@@ -134,7 +134,7 @@ export type RestoreOffsiteDatabaseResult = {
 };
 
 const LEGACY_WARNING =
-  "This backup was written by an older version of Freshbos, whose files don't say where they belong in it. Restore it only from storage you trust.";
+  "This backup was written by an older version of BosBooks, whose files don't say where they belong in it. Restore it only from storage you trust.";
 
 /**
  * Downloads and stream-decrypts `<pathPrefix>backups/<folder>/database.sql.enc` (and its

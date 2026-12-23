@@ -1,7 +1,7 @@
 # Size limits
 
 Each business's books live in one database that answers one request at a time. So that a single
-record can't hold enough text or rows to make every page wait while it's read, Freshbos caps the
+record can't hold enough text or rows to make every page wait while it's read, BosBooks caps the
 size of what is saved. The limits are far above what real invoices, imports and time billing
 produce. Saving something past a limit fails with a message naming the field, and nothing is
 written.

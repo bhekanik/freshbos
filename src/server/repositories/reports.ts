@@ -808,7 +808,7 @@ export function userNames(db: DatabaseClient): Map<string, string> {
 
 /**
  * Who performed an app event, taken from the event payload. Never a hardcoded person. A signed-in
- * member's id is looked up in `names`; an event without one was done by Freshbos itself (a webhook,
+ * member's id is looked up in `names`; an event without one was done by BosBooks itself (a webhook,
  * the scheduler, an import).
  */
 export function eventActor(payload: unknown, names: Map<string, string> = new Map()): string {
@@ -991,7 +991,7 @@ type EnrichedInvoice = {
   /** "paid", "auto-paid", "partial" or "unpaid" (FreshBooks' payment_status). */
   paymentStatus: string | null;
   displayStatus: string | null;
-  /** Paid by an automatic charge: FreshBooks' Auto-Paid, or Freshbos's own auto-bill (#966). */
+  /** Paid by an automatic charge: FreshBooks' Auto-Paid, or BosBooks's own auto-bill (#966). */
   autoPaid: boolean;
   /** Its deposit, if it asks for one: the invoice list's Deposit Paid status needs it. */
   deposit: DepositSettings;
@@ -9520,7 +9520,7 @@ function buildReport(
         if (page.length < AUDIT_EVENT_PAGE) break;
       }
 
-      // An estimate's own history, as imported from FreshBooks. Entries Freshbos wrote itself (they
+      // An estimate's own history, as imported from FreshBooks. Entries BosBooks wrote itself (they
       // carry `createdAt`, or `via` for a client accepting in the portal) are already app events
       // above, so they'd show twice.
       for (const est of ests) {

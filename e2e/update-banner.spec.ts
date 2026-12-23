@@ -23,7 +23,7 @@ const links = {
 const howToUpdateUrl = "https://github.com/wesbos/freshbos/blob/main/docs/updating.md";
 
 // The off-site backup and access review banners share the class.
-const updateBanner = (page: Page) => page.locator(".update-banner", { hasText: /Freshbos \d/ });
+const updateBanner = (page: Page) => page.locator(".update-banner", { hasText: /BosBooks \d/ });
 
 async function fakeUpdate(page: Page, overrides: Record<string, unknown> = {}) {
   await page.route("**/api/system/update", (route) =>
@@ -52,14 +52,14 @@ test("the update banner has one Update button, which opens the two steps on GitH
   await fakeUpdate(page);
   await page.goto("/");
   const banner = updateBanner(page);
-  await expect(banner).toContainText("Freshbos 99.0.0 is ready.");
+  await expect(banner).toContainText("BosBooks 99.0.0 is ready.");
   await expect(banner).not.toContainText(/pull request/i);
   await expect(banner.getByRole("button", { name: "Update" })).toHaveCount(1);
   await expect(banner.getByRole("link")).toHaveText(["What's new"]);
 
   const update = banner.getByRole("button", { name: "Update" });
   await update.click();
-  const panel = page.getByRole("dialog", { name: "Update Freshbos" });
+  const panel = page.getByRole("dialog", { name: "Update BosBooks" });
   await expect(panel).toContainText(`You have ${running}. The new version is 99.0.0.`);
   const ready = panel.getByRole("link", { name: "Get the update ready" });
   await expect(ready).toHaveAttribute("href", links.runWorkflow);
@@ -115,14 +115,14 @@ test("dismissing the update banner hides it until the next release", async ({ pa
     },
   });
   await page.reload();
-  await expect(banner).toContainText("Freshbos 99.0.1 is ready.");
+  await expect(banner).toContainText("BosBooks 99.0.1 is ready.");
 });
 
 test("a release with a security fix says so in the banner", async ({ page }) => {
   await fakeUpdate(page, { security: true });
   await page.goto("/");
   await expect(page.locator(".update-banner-security")).toContainText(
-    "Security update: Freshbos 99.0.0 is ready.",
+    "Security update: BosBooks 99.0.0 is ready.",
   );
 });
 
@@ -141,7 +141,7 @@ test("while the server still runs the previous version, the banner says the upda
   });
   await page.goto("/");
   const banner = updateBanner(page);
-  await expect(banner).toContainText(`Freshbos ${running} is installed and finishing its update.`);
+  await expect(banner).toContainText(`BosBooks ${running} is installed and finishing its update.`);
   await expect(banner.getByRole("button")).toHaveCount(0);
   await expect(banner.getByRole("link")).toHaveCount(0);
 
@@ -159,6 +159,6 @@ test("a page loaded before an update asks for a reload", async ({ page }) => {
   });
   await page.goto("/");
   const banner = updateBanner(page);
-  await expect(banner).toContainText("Freshbos 99.0.0 is installed. Reload the page to use it.");
+  await expect(banner).toContainText("BosBooks 99.0.0 is installed. Reload the page to use it.");
   await expect(banner.getByRole("button", { name: "Reload" })).toBeVisible();
 });

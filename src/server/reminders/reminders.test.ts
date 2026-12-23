@@ -724,7 +724,7 @@ describe("late fees", () => {
     expect(after.paymentStatus).toBe("partial");
     expect(any(after.rawJson).late_fee_applied).toMatchObject({ date: s.today, amount: "75.00" });
     expect(s.runs()).toMatchObject([{ kind: "late_fee", status: "applied", detail: "75.00" }]);
-    // The audit trail (#171): the late fee line and the new total, added by Freshbos.
+    // The audit trail (#171): the late fee line and the new total, added by BosBooks.
     const lateFee = s.recordEvent.mock.calls.find(([type]) => type === "invoices.late_fee")!;
     expect(lateFee[2]).toMatchObject({
       actor: "System (late fee)",

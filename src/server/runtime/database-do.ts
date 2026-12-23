@@ -1,5 +1,5 @@
 /**
- * FreshbosDatabaseDO: the single SQLite-backed Durable Object that holds the Freshbos database.
+ * FreshbosDatabaseDO: the single SQLite-backed Durable Object that holds the BosBooks database.
  *
  * - `call(op, input, meta)` is the Workers RPC entry point used by every Start server route
  *   (through `callDb()` in src/server/rpc.ts). Session checks, RBAC and the operation all run here,
@@ -887,7 +887,7 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
         env: this.config.runtimeEnv,
         recordEvent: this.services.recordEvent,
         mirrorForBackup: () => this.services.identity.mirrorForBackup(),
-        source: this.config.runtimeEnv.appUrl ?? "Freshbos",
+        source: this.config.runtimeEnv.appUrl ?? "BosBooks",
         appVersion: APP_VERSION,
       });
     } catch (err) {

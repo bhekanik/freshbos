@@ -43,7 +43,7 @@ type ResourceProgress = {
   failed?: number;
   /** Deleted in FreshBooks since an earlier import, and marked deleted here. */
   deleted?: { count: number; ids: string[] };
-  /** Kept here as it is: deleted in FreshBooks but used in Freshbos, or a template that issued here. */
+  /** Kept here as it is: deleted in FreshBooks but used in BosBooks, or a template that issued here. */
   inUse?: number;
   notImported?: Array<{
     reason: "conflict" | "locked" | "failed" | "in_use";
@@ -686,7 +686,7 @@ const NOT_IMPORTED_LABEL = {
   conflict: "Kept your record",
   locked: "Lock date",
   failed: "Could not be saved",
-  in_use: "Used in Freshbos",
+  in_use: "Used in BosBooks",
 } as const;
 
 /**

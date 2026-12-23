@@ -2,7 +2,7 @@
  * Google Drive client for off-site backups (#939), built on `fetch` so it runs inside the
  * business Durable Object.
  *
- * - Uses the non-sensitive `drive.file` scope (Freshbos only sees folders and files it creates).
+ * - Uses the non-sensitive `drive.file` scope (BosBooks only sees folders and files it creates).
  * - Resumable uploads (`uploadType=resumable`) in multiples of 256 KiB, holding only one chunk in
  *   memory at a time so the 128 MB Durable Object limit holds.
  * - Maps logical keys (`backups/freshbos-<time>/database.sql.enc`, `files/<key>.enc`) to nested
@@ -373,7 +373,7 @@ export async function fetchGoogleDriveAccountEmail(
 }
 
 /**
- * Finds an existing top-level backup folder created by Freshbos (visible under `drive.file`), or
+ * Finds an existing top-level backup folder created by BosBooks (visible under `drive.file`), or
  * creates one with `folderName` in Drive root.
  */
 export async function findOrCreateGoogleBackupFolder(
@@ -966,7 +966,7 @@ export function createGoogleDriveClient(
 
     async testConnection(prefix: string): Promise<void> {
       const key = `${prefix}.freshbos-connection-test`;
-      await this.putBytes(key, new TextEncoder().encode("Freshbos connection test\n"));
+      await this.putBytes(key, new TextEncoder().encode("BosBooks connection test\n"));
       await this.list(prefix, "/");
       await this.delete(key);
     },

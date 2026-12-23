@@ -2609,7 +2609,7 @@ export function InvoiceDetailPage() {
               style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
             >
               <Dropdown label="More Actions">
-                {/* FreshBooks' order (#1018): its items, then payments, then Freshbos' own. */}
+                {/* FreshBooks' order (#1018): its items, then payments, then BosBooks' own. */}
                 {moreActions.map((item, i) => {
                   switch (item) {
                     case "separator":

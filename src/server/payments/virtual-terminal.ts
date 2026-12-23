@@ -4,8 +4,8 @@
  * client's card on an invoice and charges it, optionally saving it for AutoPay.
  *
  * The card is typed into Stripe Elements, Stripe's own field in the browser, and confirmed there
- * against a PaymentIntent Freshbos made (src/server/ops/virtual-terminal.ts); the card number never
- * reaches Freshbos. Or staff charge the client's saved card or bank account off-session (metadata
+ * against a PaymentIntent BosBooks made (src/server/ops/virtual-terminal.ts); the card number never
+ * reaches BosBooks. Or staff charge the client's saved card or bank account off-session (metadata
  * saved_method = "1"). The payment is recorded once, from a PaymentIntent read from Stripe (the
  * confirm call, or the charge's own answer) or Stripe's verified webhook (payment_intent.succeeded),
  * whichever comes first.

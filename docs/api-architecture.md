@@ -1,6 +1,6 @@
 # API architecture
 
-Freshbos is one Cloudflare Worker built with TanStack Start. The web app and
+BosBooks is one Cloudflare Worker built with TanStack Start. The web app and
 the API are both Start routes. The books live in one SQLite-backed Durable
 Object. Sign-in identity lives in a second one, the directory.
 
@@ -241,7 +241,7 @@ that must not come back from one op call:
 | Unknown `/api/*` paths: 401 without a session, JSON 404 with one                                                                         | `src/routes/api/$.ts` (op `system.notFound`)                                       |
 | Housekeeping: expired sessions/tokens and old `app_events` are pruned when the Durable Object starts and again every 500 recorded events | `prepareDatabase` / `createServices` in `src/server/app-context.ts`                |
 
-Better Auth's endpoints (`/api/auth/two-factor/*`, the OAuth consent) also check the `Origin` header of a cookie-authenticated `POST`: a script calling them must send `Origin: <your Freshbos address>`, as a browser does, or it gets a 403 that says so. Scripts and integrations should use a personal access token (`Authorization: Bearer fbos_…`, Settings → AI Assistants) with the REST API instead; push notification endpoints are for signed-in browsers only.
+Better Auth's endpoints (`/api/auth/two-factor/*`, the OAuth consent) also check the `Origin` header of a cookie-authenticated `POST`: a script calling them must send `Origin: <your BosBooks address>`, as a browser does, or it gets a 403 that says so. Scripts and integrations should use a personal access token (`Authorization: Bearer fbos_…`, Settings → AI Assistants) with the REST API instead; push notification endpoints are for signed-in browsers only.
 
 Changes made with a personal access token or over MCP are marked in Reports → Audit Log (`Jane Doe (via API token "…")`, `(via MCP: <app>)`): `executeOp` adds `via` to the events an op records.
 

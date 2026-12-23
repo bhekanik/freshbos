@@ -590,7 +590,7 @@ export const CheckResetTokenInput = z.object({ token: z.string().max(512).defaul
 /**
  * GET /api/auth/reset-password?token=: is this reset/invite link still valid, and for whom?
  * For invite tokens, returns the same neutral shape (`purpose: "invite"`) whether or not the
- * address already has a Freshbos login (#954), and never reveals membership in another business.
+ * address already has a BosBooks login (#954), and never reveals membership in another business.
  */
 export const checkResetToken = defineOp({
   access: "public",

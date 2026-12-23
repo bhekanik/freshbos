@@ -1,14 +1,21 @@
-# Freshbos
+# BosBooks
 
-Freshbos is open-source, self-hosted invoicing and accounting for freelancers
+BosBooks is open-source, self-hosted invoicing and accounting for freelancers
 and small businesses. It runs on your own Cloudflare account (Workers, a
 SQLite-backed Durable Object and R2), so your financial data stays in a
 database that you own, and the free tier is enough for most small businesses.
 
-If you are moving off FreshBooks, Freshbos can import your existing data. That
-is optional: Freshbos works on its own from an empty database.
+If you are moving off FreshBooks, BosBooks can import your existing data. That
+is optional: BosBooks works on its own from an empty database.
 
-> **Status: feature complete, beta software.** Freshbos covers nearly everything
+> **BosBooks was called Freshbos until v0.8.26.** Only the name changed: existing
+> installs keep their Worker name `freshbos`, and there is nothing to do when
+> updating. The repository is still at `github.com/wesbos/freshbos`.
+>
+> FreshBooks is a trademark of its owner; BosBooks is not affiliated with or
+> endorsed by FreshBooks.
+
+> **Status: feature complete, beta software.** BosBooks covers nearly everything
 > FreshBooks does ([parity list](docs/freshbooks-parity.md)) and has been through
 > several rounds of end-to-end testing. We're cautiously optimistic about its
 > stability, but it's new: keep backups, and check the numbers before you rely
@@ -20,14 +27,14 @@ is optional: Freshbos works on its own from an empty database.
 **Or have your AI agent install it.** Paste this into Claude Code, Codex, Cursor or any coding agent:
 
 ```text
-Install Freshbos for me: https://github.com/wesbos/freshbos
+Install BosBooks for me: https://github.com/wesbos/freshbos
 Follow its AGENTS.md: deploy it to my Cloudflare account and walk me through setup.
 If anything is unclear, broken or missing, draft an issue for that repo and
 ask me before filing it (search first; never include keys, passwords or my
 financial data).
 ```
 
-![The Freshbos dashboard: outstanding invoices and a profit and loss chart](docs/screenshots/dashboard.png)
+![The BosBooks dashboard: outstanding invoices and a profit and loss chart](docs/screenshots/dashboard.png)
 
 A short tour: create an invoice, share it, see what the client sees, then
 check the profit and loss report ([MP4 version](docs/tour.mp4)).
@@ -51,7 +58,7 @@ All screenshots use fictional demo data from `pnpm run seed:demo`.
 - **[Several businesses](docs/multiple-businesses.md)** under one login, with a role in each (FreshBooks: the business menu)
 - **[Connect your AI assistant](docs/mcp.md)** (Claude, ChatGPT, Codex, Cursor and more) over MCP to ask about your books, run reports and draft invoices
 - **[Webhooks](docs/webhooks.md)** for Zapier, Make, n8n and your own apps
-- **[Import from FreshBooks](docs/importing-from-freshbooks.md)**, including [your clients' saved cards from FreshBooks Payments](docs/moving-saved-cards-from-freshbooks.md), and [how Freshbos compares feature by feature](docs/freshbooks-parity.md)
+- **[Import from FreshBooks](docs/importing-from-freshbooks.md)**, including [your clients' saved cards from FreshBooks Payments](docs/moving-saved-cards-from-freshbooks.md), and [how BosBooks compares feature by feature](docs/freshbooks-parity.md)
 
 Email, Stripe, PayPal and bank feeds stay off until you configure them.
 
@@ -85,7 +92,7 @@ Click a thumbnail for the full-size image.
 
 ### One click
 
-1. **New Cloudflare account?** Turn on R2 first (dashboard → **Storage & databases → R2**). It asks for a card, but Freshbos only stores uploaded receipts and attachments there, which fits in R2's free 10 GB for most businesses. [Details and cost examples](docs/deploy-cloudflare.md#new-or-free-cloudflare-account-turn-on-r2-first).
+1. **New Cloudflare account?** Turn on R2 first (dashboard → **Storage & databases → R2**). It asks for a card, but BosBooks only stores uploaded receipts and attachments there, which fits in R2's free 10 GB for most businesses. [Details and cost examples](docs/deploy-cloudflare.md#new-or-free-cloudflare-account-turn-on-r2-first).
 2. Click **Deploy to Cloudflare** above.
 3. In the Cloudflare dashboard, open your Worker → **Settings → Variables and Secrets** and add two **Secrets**:
    - `SETTINGS_ENCRYPTION_KEY`: `openssl rand -base64 32` (keep a copy)

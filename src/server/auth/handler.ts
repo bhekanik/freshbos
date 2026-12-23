@@ -686,7 +686,7 @@ async function withResource(response: Response, resource: string): Promise<Respo
 }
 
 /**
- * Discovery metadata fields Better Auth fills in for endpoints and features Freshbos doesn't serve:
+ * Discovery metadata fields Better Auth fills in for endpoints and features BosBooks doesn't serve:
  * introspection, userinfo and end-session aren't routed (src/server/auth/forward.ts), there's no
  * back-channel logout, and /api/mcp takes Bearer tokens only, so DPoP isn't offered. RFC 8414 and
  * RFC 9728 make these documents claims about what the server supports, and MCP clients follow

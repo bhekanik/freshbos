@@ -1,7 +1,7 @@
 /**
  * Two businesses on one install sharing one Stripe account (#826): Stripe sends every event to every
  * endpoint on the account, so each business must record only its own payments. Every Stripe object
- * Freshbos makes names its business in metadata; an event for another business is ignored, and one
+ * BosBooks makes names its business in metadata; an event for another business is ignored, and one
  * that names no business is recorded only when it provably matches a record here.
  */
 import { createHmac } from "node:crypto";

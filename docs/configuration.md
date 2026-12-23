@@ -58,7 +58,7 @@ the longest of the CRA's six years and the IRS's seven years for business record
 
 ## Single Sign-On (OIDC)
 
-Freshbos supports optional OpenID Connect sign-in (Pocket ID or any standard OIDC provider) with
+BosBooks supports optional OpenID Connect sign-in (Pocket ID or any standard OIDC provider) with
 PKCE (`S256`), account linking in My Account, and opt-in automatic non-owner user provisioning.
 Configure it in **Settings → Single Sign-On (OIDC)** as the account owner of the first business.
 Local email and password sign-in always stays available as a break-glass fallback. See
@@ -97,7 +97,7 @@ Why: a login is shared by every business its person belongs to, and a
 password reset or sign-in email link acts on that login everywhere. A
 business's own SMTP server or API key is its Owner's, who could read what goes
 through it. So a business's own email sends these links only for people who
-belong to that business alone. For anyone else, Freshbos sends them through:
+belong to that business alone. For anyone else, BosBooks sends them through:
 
 1. the install's email (above), when it's set up;
 2. otherwise the email of a business the person owns;
@@ -121,7 +121,7 @@ A single-business install works as before with the business's own email.
 
 ### Single Sign-On (OIDC)
 
-Freshbos supports optional OpenID Connect sign-in (Pocket ID or any standard OIDC provider) with
+BosBooks supports optional OpenID Connect sign-in (Pocket ID or any standard OIDC provider) with
 PKCE (`S256`), account linking in My Account, and opt-in automatic non-owner user provisioning.
 Configure it in **Settings → Single Sign-On (OIDC)** as the account owner of the first business.
 Local email and password sign-in always stays available as a break-glass fallback. See
@@ -174,14 +174,14 @@ these events:
 | `checkout.session.async_payment_failed`    | A "Pay now" bank debit that failed later: the owners and admins are told                                                        |
 | `payment_intent.succeeded`                 | Saved cards and bank accounts charged for recurring invoices (bank debits clear later)                                          |
 | `payment_intent.payment_failed`            | An automatic charge that failed after Stripe accepted it (starts the retry), and a card declined at "Pay now" (owners are told) |
-| `payment_method.detached`                  | A saved card removed in Stripe, so Freshbos stops charging it                                                                   |
-| `mandate.updated`                          | A client revoked a bank debit mandate, so Freshbos stops debiting the account                                                   |
+| `payment_method.detached`                  | A saved card removed in Stripe, so BosBooks stops charging it                                                                   |
+| `mandate.updated`                          | A client revoked a bank debit mandate, so BosBooks stops debiting the account                                                   |
 | `charge.refunded`                          | Refunds, including ones made in the Stripe dashboard                                                                            |
 | `refund.updated`                           | A refund that finishes, or fails, after it was started                                                                          |
 | `charge.updated`                           | Stripe's processing fee on a payment, for Fee and Net in Online Payments                                                        |
 | `account.updated`                          | Optional: re-reads the currencies your Stripe account can charge (otherwise read once a day)                                    |
 
-Freshbos reads the currencies your Stripe account can charge (its country's supported payment
+BosBooks reads the currencies your Stripe account can charge (its country's supported payment
 currencies) when Stripe is set up and once a day. Clients aren't offered card payment for invoices
 in a currency outside that list ("Online payment isn't available for KWD invoices…"), AutoPay and
 Charge card don't try them, and Settings → Payments lists the currencies of open invoices and
@@ -207,7 +207,7 @@ to `https://api.stripe.com`.
 
 If a "Pay now" webhook is missed (the endpoint was down, the signing secret was
 wrong, or `stripe listen` stopped in development), the invoice isn't left
-waiting: Freshbos reads the Checkout Session from Stripe when the client comes
+waiting: BosBooks reads the Checkout Session from Stripe when the client comes
 back to the invoice from Checkout (or opens it later), the next time someone
 tries to pay the invoice, and in the background an hour after the Checkout
 started and again when Stripe expires it (24 hours). A paid session is recorded
@@ -253,7 +253,7 @@ partial refund of 30.00 leaves the tip booked, and a full refund drops the Tips
 income to 0.00 as well. A tip in locked books or a finished reconciliation
 blocks a refund that would reach it, before anything is sent.
 
-Saved cards and bank accounts stay in Stripe. Freshbos keeps Stripe's customer
+Saved cards and bank accounts stay in Stripe. BosBooks keeps Stripe's customer
 and payment method IDs, plus the card brand and expiry or the bank's name, the
 last 4 digits, and a bank account's mandate ID, so you can see what is on file.
 A failed automatic charge is retried once, 24 hours later. See
@@ -312,7 +312,7 @@ Stripe **publishable key** (`pk_live_…` or `pk_test_…`) in Settings → Paym
 `STRIPE_PUBLISHABLE_KEY` variable (it wins over the setting), to turn it on. Use a key from the same
 mode as the secret key: Settings → Payments warns when one is live and the other test. The card
 is typed into Stripe's own field (Stripe Elements, loaded from `js.stripe.com`) and goes straight
-to Stripe: Freshbos makes the PaymentIntent and records the payment once Stripe says it succeeded
+to Stripe: BosBooks makes the PaymentIntent and records the payment once Stripe says it succeeded
 (the `payment_intent.succeeded` webhook, or the confirmation right after the charge). With a
 restricted key this uses the same permissions as above (PaymentIntents, Customers).
 
@@ -335,19 +335,19 @@ are on, they choose on the invoice page. PayPal uses its Orders v2 REST API.
    Credentials, create an app (or open yours) and copy its **client ID** and **secret**. Use the
    Sandbox tab for test payments and the Live tab for real ones.
 2. In the app, add a webhook for `<APP_URL>/api/webhooks/paypal` and subscribe it to **all five of
-   these events**. PayPal doesn't pick them for you, and Freshbos can't see which ones you chose:
+   these events**. PayPal doesn't pick them for you, and BosBooks can't see which ones you chose:
 
 | Event                       | Used for                                                                     | Without it                                                                                                                                                                                |
 | --------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CHECKOUT.ORDER.APPROVED`   | Capturing a payment the client approved but didn't come back to the page for | A client who approves at PayPal and then closes the tab is **never charged**: the order stays approved, the invoice stays unpaid. It's captured only if they open the invoice link again. |
 | `PAYMENT.CAPTURE.COMPLETED` | Recording a payment, including one PayPal finished later (an eCheck)         | A payment that PayPal completes later (an eCheck) is never recorded.                                                                                                                      |
 | `PAYMENT.CAPTURE.REFUNDED`  | Refunds made in PayPal                                                       | Refunds made in PayPal's dashboard show up only when you open the payment's **Refund** form, which re-reads them from PayPal.                                                             |
-| `PAYMENT.CAPTURE.REVERSED`  | Payments PayPal took back                                                    | Freshbos isn't told when PayPal takes a payment back (a chargeback): the payment stays as recorded.                                                                                       |
+| `PAYMENT.CAPTURE.REVERSED`  | Payments PayPal took back                                                    | BosBooks isn't told when PayPal takes a payment back (a chargeback): the payment stays as recorded.                                                                                       |
 | `PAYMENT.REFUND.FAILED`     | Refunds PayPal couldn't pay out after all                                    | A refund that fails after it went through (the bank couldn't pay it out) stays recorded until the next refund event or a look at the payment's **Refund** form.                           |
 
 To check that events arrive, watch the Worker's log (`pnpm exec cf observability tail --worker freshbos`). Each PayPal webhook logs one line with its event type, its id and whether it was verified, for example `[webhook] paypal CHECKOUT.ORDER.APPROVED WH-… verified: processed`. Nothing from the payload is logged. In the Developer Dashboard, the app's webhook page can send a test event, and Webhooks Events lists each delivery.
 
-3. In Freshbos, Settings → Payments → PayPal: turn it on and paste the client ID, the secret and the
+3. In BosBooks, Settings → Payments → PayPal: turn it on and paste the client ID, the secret and the
    webhook's **ID**, and pick Sandbox or Live. The secret is write-only and is encrypted with
    `SETTINGS_ENCRYPTION_KEY`, like the Stripe key. PayPal is offered only when all three are set:
    every webhook is checked with PayPal's verify-webhook-signature API, which needs the webhook ID.
@@ -363,7 +363,7 @@ Settings.
 
 ## Plaid webhooks
 
-Bank feeds refresh once a day and when you press **Sync now**. With Plaid, Freshbos can also
+Bank feeds refresh once a day and when you press **Sync now**. With Plaid, BosBooks can also
 hear from Plaid as things happen, at:
 
 ```
@@ -377,7 +377,7 @@ an ES256 JWT signed with Plaid's key (fetched with your Plaid client ID and secr
 `/webhook_verification_key/get`), issued in the last 5 minutes, whose `request_body_sha256` matches
 the body ([Plaid's webhook verification](https://plaid.com/docs/api/webhooks/webhook-verification/)).
 
-| Webhook                                                         | What Freshbos does                                                                                    |
+| Webhook                                                         | What BosBooks does                                                                                    |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `TRANSACTIONS` `SYNC_UPDATES_AVAILABLE`                         | Syncs the login's accounts right away (in the background, so Plaid gets its answer at once)           |
 | `ITEM` `ERROR` (`ITEM_LOGIN_REQUIRED` and other sign-in errors) | Marks the accounts **Reconnect needed** and emails the owners, as a failed daily refresh does         |
@@ -392,22 +392,22 @@ nothing changes: feeds still refresh daily and by hand.
 
 ## Install as an app and push notifications
 
-Freshbos is a Progressive Web App: open it on a phone or computer and install it (iPhone and iPad: Share → Add to Home Screen; Chrome, Edge and Android: Install app). The app's service worker keeps only the app shell (scripts, styles, icons) on the device. API responses, client links and files are never cached.
+BosBooks is a Progressive Web App: open it on a phone or computer and install it (iPhone and iPad: Share → Add to Home Screen; Chrome, Edge and Android: Install app). The app's service worker keeps only the app shell (scripts, styles, icons) on the device. API responses, client links and files are never cached.
 
-Push notifications need nothing to set up. The first time someone opens Your account, Freshbos makes a VAPID key pair and keeps it in the database (the private key is encrypted with `SETTINGS_ENCRYPTION_KEY` when it's set). Each person turns notifications on per device under **Your account → Push notifications** and can send a test. The account owners' devices get the same events as the owner emails in **Settings → Notifications**, following each event's switch; they don't need email to be set up. On iPhone and iPad, push works only in the installed app (iOS 16.4 or later). `APP_URL` should be set so the push service has a contact address for this server.
+Push notifications need nothing to set up. The first time someone opens Your account, BosBooks makes a VAPID key pair and keeps it in the database (the private key is encrypted with `SETTINGS_ENCRYPTION_KEY` when it's set). Each person turns notifications on per device under **Your account → Push notifications** and can send a test. The account owners' devices get the same events as the owner emails in **Settings → Notifications**, following each event's switch; they don't need email to be set up. On iPhone and iPad, push works only in the installed app (iOS 16.4 or later). `APP_URL` should be set so the push service has a contact address for this server.
 
 Backups leave out the push keys and devices: after a restore, turn notifications on again on each device.
 
 ## Error tracking (Sentry)
 
-Freshbos can send unexpected errors to **your own** [Sentry](https://sentry.io) project (or a
+BosBooks can send unexpected errors to **your own** [Sentry](https://sentry.io) project (or a
 self-hosted Sentry). It's off by default: nothing is sent anywhere unless you set `SENTRY_DSN`, and
-there is no built-in DSN, so no error from any install ever reaches the Freshbos project.
+there is no built-in DSN, so no error from any install ever reaches the BosBooks project.
 
 ### Set it up
 
 1. In Sentry, create a project (platform: **Cloudflare Workers** or **JavaScript**). Then, in the
-   project's settings under **Security & Privacy**, add two server-side layers. Freshbos already sends
+   project's settings under **Security & Privacy**, add two server-side layers. BosBooks already sends
    no IP address and no location (see [What's sent](#whats-sent)); these make Sentry drop them on its
    side too, whatever an SDK sends:
    - turn on **Prevent Storing of IP Addresses**. It removes IP addresses, but **not** the location:

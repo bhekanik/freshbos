@@ -334,7 +334,7 @@ export function OidcSettingsSection() {
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>Automatic user provisioning</div>
               <div className="muted" style={{ fontSize: 12.5 }}>
                 Create a new team member on first OIDC sign-in. Returning users are recognized by
-                issuer and subject, never by email. Existing Freshbos accounts must be linked in My
+                issuer and subject, never by email. Existing BosBooks accounts must be linked in My
                 Account.
               </div>
             </div>

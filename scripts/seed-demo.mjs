@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fills a FRESH Freshbos install with fictional demo data, for screenshots, demos and trying the app.
+ * Fills a FRESH BosBooks install with fictional demo data, for screenshots, demos and trying the app.
  * Everything goes through the public HTTP API (first-run setup, then the normal endpoints), exactly
  * like the web app; nothing writes to the database directly.
  *

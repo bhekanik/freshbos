@@ -1,5 +1,5 @@
 /**
- * Restore a backup made with `pnpm run backup` into a running Freshbos Worker (or `vp dev`).
+ * Restore a backup made with `pnpm run backup` into a running BosBooks Worker (or `vp dev`).
  *
  *   ADMIN_SEED_TOKEN=... pnpm run restore --file backups/freshbos-<time>/database.sql [--url https://books.example.com] --yes
  *

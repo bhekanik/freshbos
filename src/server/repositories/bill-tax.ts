@@ -1,7 +1,7 @@
 /**
  * Tax on vendor bills (#160). A bill keeps its subtotal and tax separately, the way FreshBooks
  * does: each line has up to two taxes (`tax_name1`, `tax_percent1`, `tax_amount1`, ...) and the
- * bill has `tax_amount` and `total_amount`. Bills entered in Freshbos store the same shape in
+ * bill has `tax_amount` and `total_amount`. Bills entered in BosBooks store the same shape in
  * their raw JSON, so bills imported from FreshBooks and bills made here are read the same way.
  *
  * The bill posts like a paid expense: the cost to the expense account, the recoverable tax to
@@ -318,7 +318,7 @@ const sameCurrency = (a: string | null | undefined, b: string | null | undefined
  * - `other-vendor`: the payment is to another vendor than the bill's.
  *
  * New payments are checked when they are recorded, so only payments stored by older versions (or
- * imported) can have a problem. Such a payment pays no bill and Freshbos doesn't guess which bill
+ * imported) can have a problem. Such a payment pays no bill and BosBooks doesn't guess which bill
  * it was for: the cash that left is a Supplier Credit (money the supplier owes back, or an advance)
  * until it is linked to the right bill, and it is listed under Bills → Payments to review.
  */
@@ -402,7 +402,7 @@ function billsById(db: DatabaseClient): Map<string, BillRow> {
  * step's `excessMinor`: money the supplier owes back, so it is neither cost nor tax (#233). A
  * payment that doesn't pay its bill (billPaymentProblem: no bill, an unknown, deleted or draft
  * bill, another currency or another vendor) is all excess (#257): a Supplier Credit, not a cost.
- * Freshbos refuses such payments now; this keeps reports right for ones stored earlier. Deleted
+ * BosBooks refuses such payments now; this keeps reports right for ones stored earlier. Deleted
  * payments are left out.
  */
 export function allocateBillCash(

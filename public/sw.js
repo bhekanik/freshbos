@@ -1,5 +1,5 @@
 /*
- * Freshbos service worker: makes the app installable, keeps the app shell (HTML, scripts, styles,
+ * BosBooks service worker: makes the app installable, keeps the app shell (HTML, scripts, styles,
  * icons) for offline starts, and shows push notifications (src/server/notifications/push.ts).
  *
  * It caches the app shell ONLY. API responses (/api/*), public client links (/view/*, /portal/*),
@@ -91,7 +91,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = typeof data.title === "string" && data.title ? data.title : "Freshbos";
+  const title = typeof data.title === "string" && data.title ? data.title : "BosBooks";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof data.body === "string" ? data.body : "",

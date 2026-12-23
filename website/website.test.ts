@@ -75,7 +75,7 @@ describe("website", () => {
   });
 
   it.each(pages)(
-    "%s says Freshbos isn't affiliated with FreshBooks wherever it names it",
+    "%s says BosBooks isn't affiliated with FreshBooks wherever it names it",
     (page) => {
       const html = read(page);
       if (!html.includes("FreshBooks")) return;

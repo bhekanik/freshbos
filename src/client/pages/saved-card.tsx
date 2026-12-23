@@ -500,7 +500,7 @@ export function AutoPayBar({
 
 /**
  * A PayPal payment whose capture answer was lost holds the invoice until PayPal says what happened
- * (#659). Freshbos asks PayPal again itself; if PayPal was removed from Settings it can't, so owners
+ * (#659). BosBooks asks PayPal again itself; if PayPal was removed from Settings it can't, so owners
  * and admins can release the hold after checking the order in PayPal.
  */
 export function PayPalHoldBar({ invoiceSourceId }: { invoiceSourceId: string }) {
@@ -557,7 +557,7 @@ export function PayPalHoldBar({ invoiceSourceId }: { invoiceSourceId: string }) 
       <span>
         {state.paypalConfigured
           ? "A PayPal payment for this invoice is being confirmed with PayPal. It can't be paid or charged another way until then."
-          : "A PayPal payment for this invoice couldn't be confirmed, and PayPal is no longer set up in Settings → Payments, so Freshbos can't ask PayPal about it."}
+          : "A PayPal payment for this invoice couldn't be confirmed, and PayPal is no longer set up in Settings → Payments, so BosBooks can't ask PayPal about it."}
       </span>
       {can("POST", path) ? (
         <button type="button" className="btn sm" onClick={release} disabled={releasing}>

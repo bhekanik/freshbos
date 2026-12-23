@@ -1,12 +1,12 @@
 /**
  * FreshBooks manual journal entries and team members (#391).
  *
- * - Manual journal entries (https://www.freshbooks.com/api/journal-entries) become Freshbos manual
+ * - Manual journal entries (https://www.freshbooks.com/api/journal-entries) become BosBooks manual
  *   journal entries with their ledger lines. Each line's FreshBooks account (a UUID) is looked up in
  *   FreshBooks' chart of accounts (the `ledgerAccounts` resource, imported just before) and mapped
- *   to the Freshbos account with the same number, else the same name. An account Freshbos doesn't
+ *   to the BosBooks account with the same number, else the same name. An account BosBooks doesn't
  *   have is added to its chart, so no entry is lost.
- * - Team members (https://www.freshbooks.com/api/team-members) become Freshbos team members without
+ * - Team members (https://www.freshbooks.com/api/team-members) become BosBooks team members without
  *   access: no password and no invite sent. An admin sends the invite from Team Members.
  */
 import { isRecord, money, numberOrNull, stringOrNull } from "./context";
@@ -95,7 +95,7 @@ type LocalAccount = {
 };
 
 /**
- * Seeds Freshbos' starter chart of accounts first when the business has none yet (what opening the
+ * Seeds BosBooks' starter chart of accounts first when the business has none yet (what opening the
  * chart does: ensureDefaultChartOfAccounts), so journal entry lines map onto it rather than leave
  * the chart with only the accounts the entries use.
  */
@@ -129,7 +129,7 @@ function seedStarterChart(ctx: ImportContext): void {
   }
 }
 
-/** The Freshbos account for a FreshBooks top-level account: by number, then name, else added. */
+/** The BosBooks account for a FreshBooks top-level account: by number, then name, else added. */
 function localAccountFor(ctx: ImportContext, fb: FbAccount): LocalAccount {
   seedStarterChart(ctx);
   const select = `SELECT source_id AS sourceId, COALESCE(account_name, name) AS name,
@@ -171,7 +171,7 @@ function localAccountFor(ctx: ImportContext, fb: FbAccount): LocalAccount {
 
 type LocalSub = { sourceId: string; name: string; number: string | null };
 
-/** The Freshbos sub-account under `parent` for a FreshBooks sub-account: by number, name, else added. */
+/** The BosBooks sub-account under `parent` for a FreshBooks sub-account: by number, name, else added. */
 function localSubFor(ctx: ImportContext, parent: LocalAccount, fb: FbAccount): LocalSub {
   const select = `SELECT source_id AS sourceId, name, sub_account_number AS number
       FROM journal_entry_sub_accounts WHERE parent_account_source_id = ?`;
@@ -359,7 +359,7 @@ export function importManualJournalEntry(ctx: ImportContext, raw: JsonRecord): v
   });
 }
 
-/** A FreshBooks business role (`business_employee`, `business_admin`, ...) as a Freshbos role. */
+/** A FreshBooks business role (`business_employee`, `business_admin`, ...) as a BosBooks role. */
 export function teamRoleFor(value: unknown): RoleName {
   const name = String(value ?? "")
     .trim()
@@ -395,10 +395,10 @@ export function mayImportTeam(ctx: ImportContext): boolean {
 }
 
 /**
- * Adds a FreshBooks team member as a Freshbos team member without access (status Invited, no
+ * Adds a FreshBooks team member as a BosBooks team member without access (status Invited, no
  * password, no invite sent: importedMemberAccess). Skips the person running the import and anyone
  * already on the team (same email); a member imported earlier is left as it is, so changes made in
- * Freshbos are kept.
+ * BosBooks are kept.
  */
 export function importTeamMember(ctx: ImportContext, raw: JsonRecord): void {
   if (!mayImportTeam(ctx)) return;

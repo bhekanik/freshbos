@@ -1,5 +1,5 @@
 /**
- * Saved-method charges whose outcome Freshbos never heard (#659): Stripe didn't answer the charge
+ * Saved-method charges whose outcome BosBooks never heard (#659): Stripe didn't answer the charge
  * (staff, the portal or AutoPay were told it's "not known yet" whether it went through), and its
  * webhook never came, so the invoice would stay pending forever: no pay link, no Charge Card, no
  * Retry payment.
@@ -144,7 +144,7 @@ export async function runSavedChargeReconcileStep(
     }
     return savedChargesPendingAt(db, now);
   } catch (err) {
-    console.error("[Freshbos] Checking saved-method charges failed", err);
+    console.error("[BosBooks] Checking saved-method charges failed", err);
     return null;
   }
 }

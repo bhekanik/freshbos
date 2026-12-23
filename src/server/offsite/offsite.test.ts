@@ -201,7 +201,7 @@ describe("off-site backup runs", () => {
       s3.objects.get(`freshbos/backups/${folder}/database.sql.enc`)!,
     );
     const text = new TextDecoder().decode(sql);
-    expect(text).toMatch(/^-- Freshbos backup of https:\/\/books\.example\.com/);
+    expect(text).toMatch(/^-- BosBooks backup of https:\/\/books\.example\.com/);
     expect(text).toContain(TEST_BUSINESS.name);
     // Nothing readable at the destination.
     expect(

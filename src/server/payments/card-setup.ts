@@ -8,7 +8,7 @@
  *   (src/server/ops/card-setup.ts). Either way it's a Stripe Checkout in setup mode
  *   (https://docs.stripe.com/payments/checkout/save-and-reuse): Stripe collects the details and makes
  *   a SetupIntent on the client's Stripe customer; nothing is charged and no card number reaches
- *   Freshbos.
+ *   BosBooks.
  * - Bank accounts (ACH, Canadian PAD, SEPA Direct Debit) are offered by Checkout when the owner
  *   turned them on in Stripe for the client's currency; the client accepts the mandate on Stripe's
  *   page, and its id is kept with the account. Otherwise it's cards only.
@@ -58,7 +58,7 @@ const BATCH = 10;
 
 type ClientRow = typeof clients.$inferSelect;
 
-/** The Stripe customer Freshbos already has for the client: its saved method's, or a setup's. */
+/** The Stripe customer BosBooks already has for the client: its saved method's, or a setup's. */
 export function stripeCustomerFor(db: DatabaseClient, clientSourceId: string): string | null {
   const saved = getSavedCard(db, clientSourceId);
   if (saved?.customerId) return saved.customerId;
@@ -540,7 +540,7 @@ export async function runCardSetupReconcileStep(
     }
     return cardSetupPendingAt(db, now);
   } catch (err) {
-    console.error("[Freshbos] Reconciling Stripe card setups failed", err);
+    console.error("[BosBooks] Reconciling Stripe card setups failed", err);
     return null;
   }
 }

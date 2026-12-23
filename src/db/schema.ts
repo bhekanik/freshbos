@@ -1334,7 +1334,7 @@ export const fileBlobs = sqliteTable(
 export const clientPaymentMethods = sqliteTable(
   "client_payment_methods",
   {
-    /** Freshbos's id for the saved method ("cpm_…"): what a recurring template names. */
+    /** BosBooks's id for the saved method ("cpm_…"): what a recurring template names. */
     id: text("id")
       .primaryKey()
       .default(sql`('cpm_' || lower(hex(randomblob(10))))`),
@@ -1934,7 +1934,7 @@ const flag = (name: string) => integer(name, { mode: "boolean" });
 /**
  * oauth_client.dpop_bound_access_tokens, always read and written as false. /api/mcp takes Bearer
  * tokens only (#510), and Better Auth demands a DPoP proof at the token endpoint for a client with
- * this flag, a proof Freshbos strips. So a flag stored before #511 or copied from a Client ID
+ * this flag, a proof BosBooks strips. So a flag stored before #511 or copied from a Client ID
  * Metadata Document would leave the client unable to get a token (#522). Migration 47 clears the
  * old flags.
  */

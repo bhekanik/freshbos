@@ -717,7 +717,7 @@ describe("Link saved cards from Stripe, with a Stripe account shared by two busi
   // This business is the install's first ("primary"); "b-globex" is another business on it.
   const OTHER = { freshbos_business: "b-globex" };
 
-  it("leaves out customers another business made, and trusts Freshbos's client id only on its own", async () => {
+  it("leaves out customers another business made, and trusts BosBooks's client id only on its own", async () => {
     const t = await setup();
     fakeStripe([
       {
@@ -726,7 +726,7 @@ describe("Link saved cards from Stripe, with a Stripe account shared by two busi
         metadata: { ...OTHER, freshbos_client_source_id: "101" },
         invoice_settings: { default_payment_method: card("pm_theirs", "4000") },
       },
-      // Untagged (copied from another account): listed, but its Freshbos client id isn't trusted.
+      // Untagged (copied from another account): listed, but its BosBooks client id isn't trusted.
       {
         id: "cus_untagged",
         email: "nobody@example.com",
@@ -798,7 +798,7 @@ describe("untagged customers of a shared Stripe account", () => {
         metadata: {},
         invoice_settings: { default_payment_method: card("pm_checkout", "4242") },
       },
-      // Copied from another account: no tag, no Freshbos payment. Still linkable by hand.
+      // Copied from another account: no tag, no BosBooks payment. Still linkable by hand.
       {
         id: "cus_copied",
         email: "copied@example.com",

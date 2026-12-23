@@ -4,7 +4,7 @@
  *
  * FreshBooks parity: FreshBooks' mileage tracking values business trips at the official allowance
  * rate for the business's country, in kilometres for Canada and miles for the US and UK
- * (support.freshbooks.com/hc/en-us/articles/360046621792). Freshbos ships those rates and lets
+ * (support.freshbooks.com/hc/en-us/articles/360046621792). BosBooks ships those rates and lets
  * owners and admins edit them (Expenses → Mileage → Rates), since the authorities change them every
  * year. A trip can also use a custom rate.
  *
