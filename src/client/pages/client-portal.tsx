@@ -40,6 +40,7 @@ import {
 import { clientPayError, clientPortalHref, withPageBusiness } from "./documents/portal-data";
 import {
   payWithSavedMethod,
+  savedMethodExpires,
   savedMethodName,
   usePaymentAction,
   SavedMethodPay,
@@ -1010,6 +1011,7 @@ function InvoiceTable({
                   {savedTarget ? (
                     <SavedMethodPay
                       t={t}
+                      locale={locale}
                       token={savedTarget.token}
                       version={savedVersion}
                       hidden={invalid}
@@ -1309,18 +1311,6 @@ function SavedCardSection({
     }
   };
 
-  const expiresText = (m: PortalSavedMethod) => {
-    if (m.kind === "bank" || !m.expMonth || !m.expYear) return "";
-    const date = new Date(Date.UTC(m.expYear, m.expMonth - 1, 1));
-    return t("cardExpires", {
-      date: new Intl.DateTimeFormat(locale || undefined, {
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(date),
-    });
-  };
-
   const only = methods.length === 1 ? methods[0] : null;
   const onlyBank = only?.kind === "bank";
   const verifying = setupStatus === "verifying" || (setupStatus !== "saved" && card.verifying);
@@ -1369,7 +1359,7 @@ function SavedCardSection({
         <ul style={{ listStyle: "none", padding: 0, margin: "0 0 8px" }}>
           {methods.map((m) => {
             const bank = m.kind === "bank";
-            const expires = expiresText(m);
+            const expires = savedMethodExpires(t, m, locale);
             return (
               <li
                 key={m.id}

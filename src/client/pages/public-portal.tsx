@@ -746,6 +746,7 @@ export function PublicInvoicePortalPage() {
       {canPaySaved ? (
         <SavedMethodPay
           t={t}
+          locale={documentLocale?.locale}
           token={token}
           version={savedVersion}
           hidden={tipToAdd !== 0 || !!amountProblem}

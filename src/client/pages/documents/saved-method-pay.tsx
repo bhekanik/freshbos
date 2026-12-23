@@ -10,7 +10,13 @@ import type { Translate } from "../../../shared/document-i18n";
 import { clientPayError, publicGet, publicPost } from "./portal-data";
 
 type MethodName = { kind: "card" | "bank"; brand: string; last4: string };
-export type SavedMethod = MethodName & { id: string };
+type MethodDetail = {
+  kind?: "card" | "bank";
+  bankName?: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+};
+export type SavedMethod = MethodName & MethodDetail & { id: string };
 
 /** "Visa ending 4242", "Bank account ending 6789", in the document's language. */
 export function savedMethodName(t: Translate, m: MethodName): string {
@@ -24,9 +30,23 @@ export function savedMethodName(t: Translate, m: MethodName): string {
     : brandName || t("savedCard");
 }
 
+/** "Expires 04/2031"; empty for a bank account or an unknown expiry. */
+export function savedMethodExpires(t: Translate, m: MethodDetail, locale?: string): string {
+  if (m.kind === "bank" || !m.expMonth || !m.expYear) return "";
+  const date = new Date(Date.UTC(m.expYear, m.expMonth - 1, 1));
+  return t("cardExpires", {
+    date: new Intl.DateTimeFormat(locale || undefined, {
+      month: "2-digit",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date),
+  });
+}
+
 /** Only the signed-in holder sees saved methods. A single method needs just the pay button. */
 export function SavedMethodPay({
   t,
+  locale,
   token,
   version,
   hidden,
@@ -34,6 +54,7 @@ export function SavedMethodPay({
   onPay,
 }: {
   t: Translate;
+  locale?: string;
   token: string;
   version: number;
   hidden: boolean;
@@ -55,6 +76,13 @@ export function SavedMethodPay({
     };
   }, [token, version]);
   const method = methods.find((m) => m.id === chosen) ?? methods[0];
+  // A renewed card often keeps its number: only the expiry (or the bank) tells the two apart.
+  const choiceName = (m: SavedMethod) => {
+    const name = savedMethodName(t, m);
+    if (methods.filter((other) => savedMethodName(t, other) === name).length < 2) return name;
+    const detail = m.kind === "bank" ? m.bankName : savedMethodExpires(t, m, locale);
+    return detail ? `${name} · ${detail}` : name;
+  };
   // Keep the choice while a client corrects an invalid amount.
   if (hidden || !method) return null;
   return (
@@ -75,7 +103,7 @@ export function SavedMethodPay({
                 disabled={!!pending}
                 onChange={() => setChosen(m.id)}
               />
-              {savedMethodName(t, m)}
+              {choiceName(m)}
             </label>
           ))}
         </div>
