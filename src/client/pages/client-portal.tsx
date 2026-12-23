@@ -40,10 +40,12 @@ import {
 import { clientPayError, clientPortalHref, withPageBusiness } from "./documents/portal-data";
 import {
   payWithSavedMethod,
+  savedMethodExpires,
   savedMethodName,
   usePaymentAction,
-  useSavedMethod,
+  SavedMethodPay,
 } from "./documents/saved-method-pay";
+import type { SavedMethod } from "./documents/saved-method-pay";
 import { DecimalInput } from "../components/decimal-input";
 
 type Money = { currencyCode: string; amount: string };
@@ -886,14 +888,13 @@ function InvoiceTable({
   // The account holder's saved card or bank account pays the selection in one charge (#553, #604),
   // when the server says it can pay these (theirs, payable, a currency the method takes; one
   // currency, so asking about the first is enough).
-  const savedTarget = chosen.length > 0 && !mixed && !invalid ? chosen[0] : null;
-  const savedTakes = useSavedMethod(Boolean(savedTarget), savedTarget?.token, savedVersion);
+  const savedTarget = chosen.length > 0 && !mixed ? chosen[0] : null;
 
-  const payWithSaved = async () => {
-    if (!savedTarget || !savedTakes || !payment.begin("saved")) return;
+  const payWithSaved = async (method: SavedMethod) => {
+    if (!savedTarget || !payment.begin("saved")) return;
     setError(null);
     setNotice(null);
-    const outcome = await payWithSavedMethod(t, savedTakes, {
+    const outcome = await payWithSavedMethod(t, method, {
       invoices: chosen.map((r) => ({ token: r.token, amount: selected[r.token].amount })),
       formatAmount: (amount) => money(amount, savedTarget.currencyCode, locale),
     });
@@ -1007,17 +1008,16 @@ function InvoiceTable({
                             amount: money(fromMinor(totalMinor), currencies[0], locale),
                           })}
                   </button>
-                  {savedTarget && savedTakes ? (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={!!payment.pending}
-                      onClick={payWithSaved}
-                    >
-                      {payment.pending === "saved"
-                        ? t("payingWithSaved", { method: savedMethodName(t, savedTakes) })
-                        : t("payWithSaved", { method: savedMethodName(t, savedTakes) })}
-                    </button>
+                  {savedTarget ? (
+                    <SavedMethodPay
+                      t={t}
+                      locale={locale}
+                      token={savedTarget.token}
+                      version={savedVersion}
+                      hidden={invalid}
+                      pending={payment.pending}
+                      onPay={payWithSaved}
+                    />
                   ) : null}
                 </>
               ) : null}
@@ -1311,18 +1311,6 @@ function SavedCardSection({
     }
   };
 
-  const expiresText = (m: PortalSavedMethod) => {
-    if (m.kind === "bank" || !m.expMonth || !m.expYear) return "";
-    const date = new Date(Date.UTC(m.expYear, m.expMonth - 1, 1));
-    return t("cardExpires", {
-      date: new Intl.DateTimeFormat(locale || undefined, {
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(date),
-    });
-  };
-
   const only = methods.length === 1 ? methods[0] : null;
   const onlyBank = only?.kind === "bank";
   const verifying = setupStatus === "verifying" || (setupStatus !== "saved" && card.verifying);
@@ -1371,7 +1359,7 @@ function SavedCardSection({
         <ul style={{ listStyle: "none", padding: 0, margin: "0 0 8px" }}>
           {methods.map((m) => {
             const bank = m.kind === "bank";
-            const expires = expiresText(m);
+            const expires = savedMethodExpires(t, m, locale);
             return (
               <li
                 key={m.id}

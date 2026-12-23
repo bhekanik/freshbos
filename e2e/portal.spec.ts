@@ -14,7 +14,9 @@ test("paying several invoices checks each amount and resets on Select all and Ba
   const two = await createInvoice(page, client.sourceId, 30, partial);
   const { page: portal, context } = await clientFromOwnAddress(browser);
   await portal.route("**/api/portal/pay-saved?*", (route) =>
-    route.fulfill({ json: { data: { kind: "card", brand: "visa", last4: "4242" } } }),
+    route.fulfill({
+      json: { methods: [{ id: "visa", kind: "card", brand: "visa", last4: "4242" }] },
+    }),
   );
   await signInToPortal(portal, client.email);
   await portal.getByLabel(`Select invoice ${one.invoiceNumber}`).check();
@@ -54,6 +56,38 @@ test("paying several invoices checks each amount and resets on Select all and Ba
   );
   await expect(pay).toBeEnabled();
   await expect(saved).toBeEnabled();
+  await context.close();
+});
+
+test("a renewed card with the same number is told apart from the old one by its expiry", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!MOCK_STRIPE, NO_MOCK_STRIPE);
+  await enableStripe(page);
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 80);
+  const { page: portal, context } = await clientFromOwnAddress(browser);
+  const visa = { kind: "card", brand: "visa", last4: "4242", expMonth: 4 };
+  await portal.route("**/api/portal/pay-saved?*", (route) =>
+    route.fulfill({
+      json: {
+        methods: [
+          { ...visa, id: "renewed", expYear: 2035 },
+          { ...visa, id: "old", expYear: 2031 },
+        ],
+      },
+    }),
+  );
+  const names = ["Visa ending 4242 · Expires 04/2035", "Visa ending 4242 · Expires 04/2031"];
+  await signInToPortal(portal, client.email);
+  await portal.getByLabel(`Select invoice ${invoice.invoiceNumber}`).check();
+  for (const name of names)
+    await expect(portal.getByRole("radio", { name, exact: true })).toBeVisible();
+  const { url } = await api(page, "GET", `/api/invoices/${invoice.sourceId}/share-link`);
+  await portal.goto(url);
+  for (const name of names)
+    await expect(portal.getByRole("radio", { name, exact: true })).toBeVisible();
   await context.close();
 });
 

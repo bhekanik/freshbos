@@ -236,6 +236,8 @@ const EN = {
   savedPayProcessing:
     "Your payment of {amount} from {method} is processing. It can take a few business days to clear.",
   savedPayDeclined: "{method} was declined. Try paying with another card.",
+  savedMethodUnavailable:
+    "This saved payment method is unavailable. Choose another payment method.",
   bankAccount: "Bank account",
   bankAccountEnding: "Bank account ending {last4}",
   cardExpires: "Expires {date}",
@@ -731,6 +733,8 @@ const FR: Dictionary = {
   savedPayProcessing:
     "Votre paiement de {amount} depuis {method} est en cours de traitement. Il peut prendre quelques jours ouvrables.",
   savedPayDeclined: "{method} a été refusé. Essayez de payer avec une autre carte.",
+  savedMethodUnavailable:
+    "Ce moyen de paiement enregistré est indisponible. Choisissez-en un autre.",
   bankAccount: "Compte bancaire",
   bankAccountEnding: "Compte bancaire se terminant par {last4}",
   cardExpires: "Expire le {date}",
@@ -1232,6 +1236,8 @@ const ES: Dictionary = {
   savedPayProcessing:
     "Su pago de {amount} desde {method} se está procesando. Puede tardar unos días hábiles.",
   savedPayDeclined: "{method} fue rechazada. Intente pagar con otra tarjeta.",
+  savedMethodUnavailable:
+    "Este método de pago guardado no está disponible. Elija otro método de pago.",
   bankAccount: "Cuenta bancaria",
   bankAccountEnding: "Cuenta bancaria terminada en {last4}",
   cardExpires: "Caduca el {date}",
@@ -1732,6 +1738,8 @@ const DE: Dictionary = {
   savedPayProcessing:
     "Ihre Zahlung von {amount} über {method} wird bearbeitet. Das kann einige Werktage dauern.",
   savedPayDeclined: "{method} wurde abgelehnt. Bitte zahlen Sie mit einer anderen Karte.",
+  savedMethodUnavailable:
+    "Diese gespeicherte Zahlungsmethode ist nicht verfügbar. Bitte wählen Sie eine andere.",
   bankAccount: "Bankkonto",
   bankAccountEnding: "Bankkonto mit Endziffern {last4}",
   cardExpires: "Gültig bis {date}",
@@ -2240,6 +2248,8 @@ const IT: Dictionary = {
   savedPayProcessing:
     "Il pagamento di {amount} da {method} è in elaborazione. Può richiedere alcuni giorni lavorativi.",
   savedPayDeclined: "{method} è stata rifiutata. Prova a pagare con un'altra carta.",
+  savedMethodUnavailable:
+    "Questo metodo di pagamento salvato non è disponibile. Scegline un altro.",
   bankAccount: "Conto bancario",
   bankAccountEnding: "Conto bancario che termina con {last4}",
   cardExpires: "Scade il {date}",
@@ -2742,6 +2752,8 @@ const NL: Dictionary = {
   savedPayProcessing:
     "Uw betaling van {amount} via {method} wordt verwerkt. Dit kan enkele werkdagen duren.",
   savedPayDeclined: "{method} is geweigerd. Probeer te betalen met een andere kaart.",
+  savedMethodUnavailable:
+    "Deze opgeslagen betaalmethode is niet beschikbaar. Kies een andere betaalmethode.",
   bankAccount: "Bankrekening",
   bankAccountEnding: "Bankrekening eindigend op {last4}",
   cardExpires: "Verloopt {date}",
@@ -3235,6 +3247,8 @@ const PT: Dictionary = {
   savedPayProcessing:
     "O seu pagamento de {amount} com {method} está em processamento. Pode levar alguns dias úteis.",
   savedPayDeclined: "{method} foi recusado. Tente pagar com outro cartão.",
+  savedMethodUnavailable:
+    "Este método de pagamento guardado não está disponível. Escolha outro método de pagamento.",
   bankAccount: "Conta bancária",
   bankAccountEnding: "Conta bancária terminada em {last4}",
   cardExpires: "Expira em {date}",
@@ -3727,6 +3741,8 @@ const SV: Dictionary = {
   savedPayProcessing:
     "Din betalning på {amount} från {method} behandlas. Det kan ta några bankdagar.",
   savedPayDeclined: "{method} nekades. Försök betala med ett annat kort.",
+  savedMethodUnavailable:
+    "Det här sparade betalningssättet är inte tillgängligt. Välj ett annat betalningssätt.",
   bankAccount: "Bankkonto",
   bankAccountEnding: "Bankkonto som slutar på {last4}",
   cardExpires: "Går ut {date}",
@@ -4217,6 +4233,8 @@ const DA: Dictionary = {
   savedPayProcessing:
     "Din betaling på {amount} fra {method} behandles. Det kan tage et par hverdage.",
   savedPayDeclined: "{method} blev afvist. Prøv at betale med et andet kort.",
+  savedMethodUnavailable:
+    "Denne gemte betalingsmetode er ikke tilgængelig. Vælg en anden betalingsmetode.",
   bankAccount: "Bankkonto",
   bankAccountEnding: "Bankkonto der slutter på {last4}",
   cardExpires: "Udløber {date}",
@@ -4707,6 +4725,8 @@ const NB: Dictionary = {
   savedPayProcessing:
     "Betalingen din på {amount} fra {method} behandles. Det kan ta noen virkedager.",
   savedPayDeclined: "{method} ble avvist. Prøv å betale med et annet kort.",
+  savedMethodUnavailable:
+    "Denne lagrede betalingsmåten er ikke tilgjengelig. Velg en annen betalingsmåte.",
   bankAccount: "Bankkonto",
   bankAccountEnding: "Bankkonto som slutter på {last4}",
   cardExpires: "Utløper {date}",
@@ -5197,6 +5217,8 @@ const HR: Dictionary = {
   savedPayProcessing:
     "Vaše plaćanje od {amount} s {method} se obrađuje. Može potrajati nekoliko radnih dana.",
   savedPayDeclined: "{method} je odbijena. Pokušajte platiti drugom karticom.",
+  savedMethodUnavailable:
+    "Ovaj spremljeni način plaćanja nije dostupan. Odaberite drugi način plaćanja.",
   bankAccount: "Bankovni račun",
   bankAccountEnding: "Bankovni račun koji završava na {last4}",
   cardExpires: "Vrijedi do {date}",
@@ -5689,6 +5711,7 @@ const ET: Dictionary = {
   savedPayProcessing:
     "Teie makse {amount} ({method}) on töötlemisel. See võib võtta mõne tööpäeva.",
   savedPayDeclined: "{method} lükati tagasi. Proovige maksta teise kaardiga.",
+  savedMethodUnavailable: "See salvestatud makseviis pole saadaval. Valige teine makseviis.",
   bankAccount: "Pangakonto",
   bankAccountEnding: "Pangakonto, mis lõpeb numbritega {last4}",
   cardExpires: "Aegub {date}",
@@ -6175,6 +6198,8 @@ const EL: Dictionary = {
   savedPayProcessing:
     "Η πληρωμή σας {amount} από {method} βρίσκεται σε επεξεργασία. Μπορεί να χρειαστούν λίγες εργάσιμες ημέρες.",
   savedPayDeclined: "Η {method} απορρίφθηκε. Δοκιμάστε να πληρώσετε με άλλη κάρτα.",
+  savedMethodUnavailable:
+    "Αυτός ο αποθηκευμένος τρόπος πληρωμής δεν είναι διαθέσιμος. Επιλέξτε άλλον τρόπο πληρωμής.",
   bankAccount: "Τραπεζικός λογαριασμός",
   bankAccountEnding: "Τραπεζικός λογαριασμός που τελειώνει σε {last4}",
   cardExpires: "Λήγει {date}",
@@ -6680,6 +6705,8 @@ const RO: Dictionary = {
   savedPayProcessing:
     "Plata dvs. de {amount} din {method} este în curs de procesare. Poate dura câteva zile lucrătoare.",
   savedPayDeclined: "{method} a fost refuzat. Încercați să plătiți cu alt card.",
+  savedMethodUnavailable:
+    "Această metodă de plată salvată nu este disponibilă. Alegeți altă metodă de plată.",
   bankAccount: "Cont bancar",
   bankAccountEnding: "Cont bancar care se termină în {last4}",
   cardExpires: "Expiră {date}",
@@ -7181,6 +7208,8 @@ const RU: Dictionary = {
   savedPayProcessing:
     "Ваш платёж {amount} ({method}) обрабатывается. Это может занять несколько рабочих дней.",
   savedPayDeclined: "{method}: платёж отклонён. Попробуйте оплатить другой картой.",
+  savedMethodUnavailable:
+    "Этот сохранённый способ оплаты недоступен. Выберите другой способ оплаты.",
   bankAccount: "Банковский счёт",
   bankAccountEnding: "Банковский счёт, оканчивающийся на {last4}",
   cardExpires: "Действует до {date}",
