@@ -59,6 +59,7 @@ All screenshots use fictional demo data from `pnpm run seed:demo`.
 - **[Connect your AI assistant](docs/mcp.md)** (Claude, ChatGPT, Codex, Cursor and more) over MCP to ask about your books, run reports and draft invoices
 - **[Webhooks](docs/webhooks.md)** for Zapier, Make, n8n and your own apps
 - **[Import from FreshBooks](docs/importing-from-freshbooks.md)**, including [your clients' saved cards from FreshBooks Payments](docs/moving-saved-cards-from-freshbooks.md), and [how BosBooks compares feature by feature](docs/freshbooks-parity.md)
+- **[Import from other invoicing apps](docs/importing-from-other-apps.md)**: clients, invoices with their lines, and payments, from CSV exports
 
 Email, Stripe, PayPal and bank feeds stay off until you configure them.
 
@@ -134,7 +135,7 @@ Owners see a banner when a new release is out, and your copy gets a weekly **Upd
 - [Running a public demo](docs/demo.md): a separate Worker where every visitor gets a throwaway business
 - [Updating](docs/updating.md)
 - [Size limits](docs/limits.md): the longest text and most lines a record can hold
-- [Importing from FreshBooks](docs/importing-from-freshbooks.md) and [FreshBooks feature parity](docs/freshbooks-parity.md)
+- [Importing from FreshBooks](docs/importing-from-freshbooks.md), [importing from other invoicing apps](docs/importing-from-other-apps.md) and [FreshBooks feature parity](docs/freshbooks-parity.md)
 - [Multiple businesses](docs/multiple-businesses.md): creating, switching, inviting existing logins
 - [Connecting AI assistants (MCP)](docs/mcp.md)
 - [Agreements](docs/agreements.md) · [Recurring invoices](docs/recurring-invoices.md) · [Recurring expenses](docs/recurring-expenses.md) · [Receipts](docs/receipts.md) · [AI categorization](docs/ai-categorization.md)

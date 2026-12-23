@@ -31,6 +31,7 @@ import {
   apiGet,
   apiSend,
   clientNameMap,
+  fetchInvoicesByNumbers,
   invalidateFinancialViews,
   newRequestId,
   useCreateResource,
@@ -333,23 +334,6 @@ function useCreditNotesByIds(ids: Array<string | null | undefined>) {
       ).then((r) => r.data.rows),
     placeholderData: (previous) => previous,
   });
-}
-
-/**
- * The active invoices with these numbers (an imported file's), read 200 numbers at a time: never
- * every invoice (#505).
- */
-async function fetchInvoicesByNumbers(numbers: string[]): Promise<InvoiceRow[]> {
-  const wanted = Array.from(new Set(numbers.map((n) => n.trim()).filter(Boolean)));
-  const out: InvoiceRow[] = [];
-  for (let i = 0; i < wanted.length; i += 200) {
-    const part = wanted.slice(i, i + 200);
-    const res = await apiGet<{ data: { rows: InvoiceRow[] } }>(
-      `/api/invoices/list?numbers=${encodeURIComponent(JSON.stringify(part))}`,
-    );
-    out.push(...res.data.rows);
-  }
-  return out;
 }
 
 type PaymentsSubTab = "invoice" | "checkout" | "other" | "credit_notes";
