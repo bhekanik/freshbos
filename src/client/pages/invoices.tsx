@@ -1653,9 +1653,6 @@ export function InvoicesPage() {
   );
 }
 
-/** The most invoices the preview lists; the ones that need a look come first. */
-const MAX_IMPORT_PREVIEW = 200;
-
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 type InvoiceImportResult = {
@@ -1757,6 +1754,8 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
   const refused = plan.filter((i) => !i.exists && i.problem);
   const differing = plan.filter((i) => !i.exists && !i.problem && i.differs);
   const matching = plan.filter((i) => !i.exists && !i.problem && !i.differs);
+  // Every difference needs review before the checkbox can authorize the whole group.
+  const previewLimit = Math.max(200, refused.length + differing.length);
   const ready = withDiffering ? [...matching, ...differing] : matching;
   const leftOut = withDiffering ? refused : [...refused, ...differing];
   const newClients = Array.from(
@@ -2109,7 +2108,7 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                           </thead>
                           <tbody>
                             {[...refused, ...differing, ...matching, ...existing]
-                              .slice(0, MAX_IMPORT_PREVIEW)
+                              .slice(0, previewLimit)
                               .map((i) => {
                                 const clientName =
                                   (i.client && clientNames.get(i.client.sourceId)) ||
@@ -2160,9 +2159,9 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                           </tbody>
                         </table>
                       </div>
-                      {plan.length > MAX_IMPORT_PREVIEW ? (
+                      {plan.length > previewLimit ? (
                         <p className="muted" style={{ margin: 0 }}>
-                          …and {plan.length - MAX_IMPORT_PREVIEW} more.
+                          …and {plan.length - previewLimit} more.
                         </p>
                       ) : null}
                     </>

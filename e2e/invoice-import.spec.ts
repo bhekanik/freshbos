@@ -101,6 +101,14 @@ test("a replacement CSV needs its own date order and approval for differences", 
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
 });
 
+test("all differences are visible even past the usual preview limit", async ({ page }) => {
+  const prefix = uniq("Mismatch");
+  const rows = Array.from({ length: 201 }, (_, i) => `${prefix}-${i},2025-01-01,Acme,120,100`);
+  const dialog = await openImport(page, "Invoice No,Date,Client,Amount,Total\n" + rows.join("\n"));
+  await expect(dialog.getByText("0 ready, 201 differ")).toBeVisible();
+  await expect(dialog.locator("tbody tr")).toHaveCount(201);
+});
+
 test("a phone shows why an invoice can't be imported without scrolling sideways", async ({
   page,
 }) => {
