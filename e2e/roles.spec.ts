@@ -127,8 +127,22 @@ test("an accountant sees an invoice as the client does, with nothing to pay or c
   const asked: string[] = [];
   context.on("request", (r) => asked.push(new URL(r.url()).pathname));
 
+  // The list's row menu and the invoice's menu offer a share link only to those who may have one.
+  const listMenu = async (who: Page) => {
+    await who.goto("/invoices");
+    const row = who.getByRole("row").filter({ hasText: client.organization });
+    await row.hover();
+    await row.getByRole("button", { name: "More Actions" }).click();
+    await expect(who.getByRole("menuitem", { name: "Download PDF" })).toBeVisible();
+    return who.getByRole("menuitem", { name: "Share via Link" });
+  };
+  await expect(await listMenu(accountant)).toHaveCount(0);
+  await expect(await listMenu(page)).toBeVisible();
+
   await accountant.goto(`/invoices/${invoice.sourceId}`);
   await accountant.getByRole("button", { name: "More Actions" }).first().click();
+  await expect(accountant.getByRole("menuitem", { name: "Download PDF" })).toBeVisible();
+  await expect(accountant.getByRole("menuitem", { name: "Get Share Link" })).toHaveCount(0);
   const opened = context.waitForEvent("page");
   await accountant.getByRole("menuitem", { name: /Open Client Portal View/ }).click();
   const view = await opened;
@@ -153,6 +167,7 @@ test("an accountant sees an invoice as the client does, with nothing to pay or c
   // Those who send invoices still open the client's own page, where it can be paid.
   await page.goto(`/invoices/${invoice.sourceId}`);
   await page.getByRole("button", { name: "More Actions" }).first().click();
+  await expect(page.getByRole("menuitem", { name: "Get Share Link" })).toBeVisible();
   const portal = page.context().waitForEvent("page");
   await page.getByRole("menuitem", { name: /Open Client Portal View/ }).click();
   const clientPage = await portal;

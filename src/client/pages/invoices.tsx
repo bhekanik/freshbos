@@ -530,6 +530,7 @@ export function InvoicesPage() {
       }
     }, "Couldn't duplicate the invoice");
 
+  const canCreateInvoice = useCanRequest()("POST", "/api/resources/invoices");
   const shareRowLink = async (inv: InvoiceRow) => {
     try {
       const link = await fetchShareLink("invoices", inv.sourceId);
@@ -571,6 +572,8 @@ export function InvoicesPage() {
     {
       label: "Share via Link",
       icon: <Link2 size={14} />,
+      // Others get no client link (mayHoldClientLink on the server).
+      isVisible: () => canCreateInvoice,
       onClick: (inv) => void shareRowLink(inv),
     },
   ];

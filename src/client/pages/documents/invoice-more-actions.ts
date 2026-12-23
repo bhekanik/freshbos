@@ -64,8 +64,9 @@ export function invoiceMoreActions(s: InvoiceMoreActionsState): InvoiceMoreActio
       [true, "downloadPdf"],
       [s.can.edit, s.archived ? "unarchive" : "archive"],
       [s.can.delete, "delete"],
-      // Sharing marks a draft sent: an archived invoice refuses it until unarchived.
-      [!s.archived, "shareLink"],
+      // Sharing marks a draft sent: an archived invoice refuses it until unarchived. Only members who
+      // may create invoices get a link (mayHoldClientLink on the server).
+      [s.can.create && !s.archived, "shareLink"],
     ],
     // Payments (never on a draft) and the record's own items.
     [
