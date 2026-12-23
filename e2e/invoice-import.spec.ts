@@ -96,8 +96,8 @@ test("a replacement CSV needs its own date order and approval for differences", 
   const dialog = await openImport(page, csv(uniq("First")));
   const order = dialog.getByLabel("Dates are written");
   await order.selectOption("day");
-  await dialog.getByRole("checkbox").check();
   await dialog.locator("#invoice-import-notes").selectOption("Client");
+  await dialog.getByRole("checkbox").check();
   await dialog.getByLabel("CSV Content").fill(csv(uniq("Second")));
   await expect(order).toHaveValue("");
   await order.selectOption("month");
