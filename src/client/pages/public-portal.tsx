@@ -161,7 +161,9 @@ export function PortalShell({
           ) : null}
           <strong style={{ fontSize: 16, color: "var(--text)" }}>{company?.name}</strong>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {actions}
+        </div>
       </header>
       <main style={{ maxWidth: 920, margin: "0 auto", padding: "24px 16px 0" }}>
         {title && !ownHeading ? <h1 className="sr-only">{title}</h1> : null}

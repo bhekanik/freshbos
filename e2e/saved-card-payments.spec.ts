@@ -201,9 +201,15 @@ test("choose a saved card on an invoice and for two together without changing th
       expect(onCheckoutRow((await saved.boundingBox())!)).toBe(true);
     await saved.click();
   };
-  await buyer.setViewportSize({ width: 320, height: 800 });
   const { url } = await api(page, "GET", `/api/invoices/${one.sourceId}/share-link`);
+  await buyer.setViewportSize({ width: 1440, height: 900 });
   await buyer.goto(url);
+  // On one row with the taller group, the header's own buttons keep their height.
+  const height = async (name: RegExp) =>
+    (await buyer.getByRole("button", { name }).boundingBox())!.height;
+  await expect(buyer.getByRole("radiogroup", { name: "Saved payment methods" })).toBeVisible();
+  expect(await height(/^Pay \$/)).toBe(await height(/^Pay with /));
+  await buyer.setViewportSize({ width: 320, height: 800 });
   await chooseMastercard("80");
   await expect(
     buyer.getByText("Thank you! $80.00 was paid with Mastercard ending 4444."),
