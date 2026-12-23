@@ -3016,6 +3016,8 @@ function ExpenseForm({
       title={title}
       onCancel={onCancel}
       onSave={guardSave(toast, () => {
+        if (uploading)
+          throw new FormProblem("Wait for the receipt to finish uploading, then save again.");
         const found = expenseFieldProblem(f, allowZero);
         setProblem(found);
         if (found) {
