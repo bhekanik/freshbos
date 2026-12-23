@@ -1280,7 +1280,10 @@ export function PaperDocumentEditor({
   const [submittingNow, setSubmittingNow] = useState(false);
   const busy = saving || submittingNow;
   const lock = useLockWhileSaving(busy);
-  const [uploading, setUploading] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  // Images on their way into a proposal's sections: each section uploads its own.
+  const [imageUploads, setImageUploads] = useState(0);
+  const uploading = attaching || imageUploads > 0;
   const toast = useToast();
   const submitOnce = async (fn: () => SaveOutcome | Promise<SaveOutcome>) => {
     if (submitting.current) return;
@@ -1878,7 +1881,7 @@ export function PaperDocumentEditor({
         isDirty={isDirty}
         message={
           uploading
-            ? "Leave this page? Your attachments haven't finished uploading."
+            ? "Leave this page? Your files haven't finished uploading."
             : sendDialog
               ? "Leave this page? You may lose changes to your document or email."
               : `Leave this page? Your changes to this ${recurringTemplate ? "recurring template" : labels.title.toLowerCase()} haven't been saved.`
@@ -1928,7 +1931,7 @@ export function PaperDocumentEditor({
             title={loading ? "Loading clients, items and taxes…" : (saveProblem ?? undefined)}
             onClick={requireClient(() => onSaveDraft(buildPayload()))}
           >
-            {busy ? "Saving…" : (saveLabel ?? "Save")}
+            {busy ? "Saving…" : uploading ? "Uploading…" : (saveLabel ?? "Save")}
           </button>
           {recurringTemplate ? null : (
             <button
@@ -2423,6 +2426,7 @@ export function PaperDocumentEditor({
                   <RichTextEditor
                     value={sec.content}
                     ariaLabel={sec.title || "Section"}
+                    onUploadingChange={(on) => setImageUploads((n) => n + (on ? 1 : -1))}
                     onChange={(html) =>
                       setProposalSections((prev) =>
                         prev.map((s, i) => (i === idx ? { ...s, content: html } : s)),
@@ -3333,7 +3337,7 @@ export function PaperDocumentEditor({
             </div>
           </div>
 
-          {renderAttachments?.(setUploading)}
+          {renderAttachments?.(setAttaching)}
 
           {/* Attachment names saved on imported documents (the files themselves weren't imported) */}
           {attachments.length > 0 ? (

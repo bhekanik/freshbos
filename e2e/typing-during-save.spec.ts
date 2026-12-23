@@ -151,7 +151,7 @@ test("an invoice waits for attachments before Save and Send", async ({ page }) =
     await chooser
   ).setFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
   const route = await uploading;
-  expect(await save.isDisabled()).toBe(true);
+  await expect(page.locator(".page-actions").getByText("Uploading…")).toBeDisabled();
   expect(await send.isDisabled()).toBe(true);
   const questions = stayOnPage(page);
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -160,6 +160,39 @@ test("an invoice waits for attachments before Save and Send", async ({ page }) =
   await expect(page.getByText("notes.pdf")).toBeVisible();
   await expect(save).toBeEnabled();
   await expect(send).toBeEnabled();
+});
+
+test("a proposal waits for an image in its text before Save and Send", async ({ page }) => {
+  const client = await createClient(page);
+  await page.goto("/estimates/new?type=proposal");
+  await pickClient(page, client.organization);
+  await page.getByPlaceholder("Item name").first().fill("Consulting");
+  await page.getByRole("textbox", { name: "Overview" }).click();
+  const uploading = holdSave(page, "POST", "/api/files/upload");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Insert image" }).first().click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "chart.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const route = await uploading;
+  await expect(page.locator(".page-actions").getByText("Uploading…")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send To..." })).toBeDisabled();
+  await route.continue();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/estimates\/\d+$/);
+  const { data } = await api(
+    page,
+    "GET",
+    `/api/resources/estimates/${page.url().split("/").pop()}`,
+  );
+  expect(JSON.stringify(data)).toContain("data-file-id");
 });
 
 test("a client form takes no typing while it saves, and is as it was when the save fails", async ({

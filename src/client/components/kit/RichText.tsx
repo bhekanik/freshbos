@@ -121,6 +121,7 @@ export function RichTextEditor({
   placeholder,
   ariaLabel,
   images = true,
+  onUploadingChange,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -128,6 +129,7 @@ export function RichTextEditor({
   ariaLabel?: string;
   /** Offer Insert image. */
   images?: boolean;
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -175,6 +177,7 @@ export function RichTextEditor({
       return;
     }
     setUploading(true);
+    onUploadingChange?.(true);
     try {
       const id = await uploadImage(file);
       // Alt text, so screen readers (and the PDF's tags) say what the image shows.
@@ -190,6 +193,7 @@ export function RichTextEditor({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
       if (fileRef.current) fileRef.current.value = "";
     }
   };
