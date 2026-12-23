@@ -498,6 +498,8 @@ export type CardChargeState = {
   /** The Charge Card form's request id: a retried request of the same form may continue. */
   requestId: string;
   paymentIntentId: string | null;
+  /** The Stripe payment method asked for; missing on a charge an earlier version started. */
+  paymentMethodId?: string;
   card: string;
   method: "card" | "bank";
   amount: string;
@@ -549,17 +551,21 @@ export function savedChargePending(inv: {
 
 /**
  * Whether the invoice's pending Charge Card state is this very charge asked again: the same request
- * for the same amount. Stripe's idempotency key carries the amount, so the same request id with
- * another amount (staff edited it after "not known yet") would be a second charge (#895): it waits,
- * like any other charge, until the first is settled or checked with Stripe.
+ * for the same amount to the same card. Stripe's idempotency key carries the amount, so the same
+ * request id with another amount (staff edited it after "not known yet") would be a second charge
+ * (#895). With another card, Stripe refuses the key, which says nothing about the first charge. Both
+ * wait, like any other charge, until the first is settled or checked with Stripe.
  */
 export function isSameSavedCharge(
   inv: { rawJson: unknown },
-  state: Pick<CardChargeState, "requestId" | "amount">,
+  state: Pick<CardChargeState, "requestId" | "amount" | "paymentMethodId">,
 ): boolean {
   const mine = cardChargeStateOf(inv);
   return (
-    mine?.status === "pending" && mine.requestId === state.requestId && mine.amount === state.amount
+    mine?.status === "pending" &&
+    mine.requestId === state.requestId &&
+    mine.amount === state.amount &&
+    mine.paymentMethodId === state.paymentMethodId
   );
 }
 
@@ -567,12 +573,15 @@ export function isSameSavedCharge(
  * Claims invoices for one saved-method charge (Charge Card, or the client portal for one invoice or
  * several): each is read fresh and, when none is already being charged (AutoPay, or another request's
  * charge), all are marked pending in one transaction, with no await between the check and the mark.
- * The same request for the same amount may claim again (a retried request continues its own charge). Returns the first
- * invoice that is already being charged, or null when every one is now claimed.
+ * The same request for the same amount and card may claim again (a retried request continues its own
+ * charge). Returns the first invoice that is already being charged, or null when every one is now claimed.
  */
 export function claimSavedCharge(
   db: DatabaseClient,
-  claims: Array<{ invoiceSourceId: string; state: Omit<CardChargeState, "at"> }>,
+  claims: Array<{
+    invoiceSourceId: string;
+    state: Omit<CardChargeState, "at"> & { paymentMethodId: string };
+  }>,
 ): string | null {
   return inTransaction(db, () => {
     for (const { invoiceSourceId, state } of claims) {

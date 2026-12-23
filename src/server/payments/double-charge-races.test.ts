@@ -23,6 +23,7 @@ import { createTestApp, TEST_BUSINESS, TEST_OWNER } from "../test-utils";
 import {
   autoBillInvoice,
   autoBillStateOf,
+  listSavedCards,
   setCardChargeState,
   storeSavedCard,
 } from "./saved-cards";
@@ -280,6 +281,18 @@ function fakeStripe() {
         const known = key ? byKey.get(key) : undefined;
         if (known) {
           const pi = intents.get(known)!;
+          // Stripe refuses a key that comes back with other parameters than its first request had.
+          if (pi.requestedMethod !== params.get("payment_method"))
+            return Response.json(
+              {
+                error: {
+                  type: "idempotency_error",
+                  message:
+                    "Keys for idempotent requests can only be used with the same parameters they were first used with.",
+                },
+              },
+              { status: 400 },
+            );
           return Response.json({ ...pi, client_secret: `${pi.id}_secret` });
         }
         const id = `pi_${intents.size + 1}`;
@@ -291,6 +304,7 @@ function fakeStripe() {
           amount: Number(params.get("amount")),
           currency: params.get("currency"),
           customer: params.get("customer"),
+          requestedMethod: params.get("payment_method"),
           created: Math.floor(Date.now() / 1000),
           status: offSession ? mode.offSession : "requires_payment_method",
           metadata: metadataOf(params),
@@ -1245,6 +1259,43 @@ describe("A slow or lost answer is never taken for a decline (#659, second round
       requestId: "req-amt00001",
       amount: "100.00",
     });
+    expect(same.status, JSON.stringify(same.json)).toBe(200);
+    expect(same.json.data.status).toBe("succeeded");
+    expect(stripe.taken()).toBe(10000);
+    expect(s.paymentsOf("a1")).toHaveLength(1);
+  }, 10000);
+
+  it("a retry from the same form with another saved card waits until it's checked with Stripe", async () => {
+    const s = await setup();
+    const stripe = fakeStripe();
+    storeSavedCard(
+      s.t.db,
+      "c-acme",
+      { ...visa, paymentMethodId: "pm_other", brand: "mastercard", last4: "4444" },
+      { makeDefault: false },
+    );
+    const other = listSavedCards(s.t.db, "c-acme").find((m) => m.paymentMethodId === "pm_other")!;
+    GATEWAY_TIMEOUT_MS.stripe = 50;
+    stripe.hooks.slowCharge = true;
+    stripe.hooks.inProgressAnswers = 99;
+    const form = { useSavedMethod: true, requestId: "req-card0001", amount: "100.00" };
+    expect((await s.charge("a1", form)).status).toBe(502);
+    stripe.inProgress.clear();
+    // Stripe refuses the key with another card. Taken for a decline, that let the invoice go, and the
+    // next press charged the other card as well.
+    const switched = await s.charge("a1", { ...form, savedMethodId: other.id });
+    expect(switched.status, JSON.stringify(switched.json)).toBe(409);
+    expect(JSON.stringify(switched.json)).toMatch(/Visa.*Check with Stripe/);
+    expect(s.raw("a1").card_charge).toMatchObject({ status: "pending", requestId: "req-card0001" });
+    const next = await s.charge("a1", {
+      ...form,
+      requestId: "req-card0002",
+      savedMethodId: other.id,
+    });
+    expect(next.status).toBe(409);
+    expect(stripe.taken()).toBe(10000);
+    // The same card again is the same charge.
+    const same = await s.charge("a1", form);
     expect(same.status, JSON.stringify(same.json)).toBe(200);
     expect(same.json.data.status).toBe("succeeded");
     expect(stripe.taken()).toBe(10000);
