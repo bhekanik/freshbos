@@ -10,6 +10,8 @@
 const KEY = "bosbooks.business";
 const ID = /^biz_[a-f0-9]{10}$/;
 const COOKIE = "bosbooks_business";
+/** The query parameter a switch loads the app with (switchBusiness). */
+const SWITCH = "switchBusiness";
 /** The names before the rename to BosBooks: still read, and moved to the new names. */
 const LEGACY_KEY = "freshbos.business";
 const LEGACY_COOKIE = "freshbos_business";
@@ -64,25 +66,26 @@ export function setTabBusiness(businessId: string): void {
   }
 }
 
-/** Forgets this tab's business (a demo that was just ended). */
-export function clearTabBusiness(): void {
-  try {
-    window.sessionStorage.removeItem(KEY);
-    window.sessionStorage.removeItem(LEGACY_KEY);
-  } catch {
-    // Nothing was stored.
-  }
+/**
+ * Opens a business in this tab (null: whichever the server picks) with a fresh load. Only that load
+ * records it (takeSwitch), for the tab and as the last one: with unsaved changes the person can
+ * still choose to stay, and this page's saves must then go on to the business it shows.
+ */
+export function switchBusiness(businessId: string | null): void {
+  window.location.assign(`/?${SWITCH}=${encodeURIComponent(businessId ?? "")}`);
 }
 
-/** Opens a business in this tab: remembered for the tab and as the last one, then a fresh load. */
-export function switchBusiness(businessId: string, to = "/"): void {
-  try {
-    window.sessionStorage.setItem(KEY, businessId);
-  } catch {
-    // Private mode: the cookie still says.
-  }
-  writeCookie(businessId);
-  window.location.assign(to);
+/** Records the switch this page was loaded for, and takes it out of the address. */
+function takeSwitch(): void {
+  const url = new URL(window.location.href);
+  const to = url.searchParams.get(SWITCH);
+  if (to === null) return;
+  url.searchParams.delete(SWITCH);
+  window.history.replaceState(window.history.state, "", url);
+  if (to && !ID.test(to)) return;
+  writeCookie(to || null);
+  if (to) window.sessionStorage.setItem(KEY, to);
+  else window.sessionStorage.removeItem(KEY);
 }
 
 /** Staff API paths (not the client pages' public and portal APIs). */
@@ -126,6 +129,7 @@ export function installTabBusiness(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   try {
+    takeSwitch();
     const fromUrl = new URLSearchParams(window.location.search).get("business");
     if (fromUrl && ID.test(fromUrl)) window.sessionStorage.setItem(KEY, fromUrl);
     else if (!window.sessionStorage.getItem(KEY)) {
@@ -135,6 +139,12 @@ export function installTabBusiness(): void {
   } catch {
     // No sessionStorage: requests follow the cookie.
   }
+  // Back after a switch can bring this page back as it was left: its saves are still its business's.
+  let left: string | null = null;
+  window.addEventListener("pagehide", () => (left = tabBusiness()));
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && left) setTabBusiness(left);
+  });
   // Links, downloads and print windows opened anywhere in the app name the tab's business too.
   const anchorClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
@@ -172,7 +182,7 @@ export function installTabBusiness(): void {
       response = await original(input, { ...init, headers });
     }
     await followBusinessChange(response, business);
-    if (!business && !moving && url.pathname === "/api/auth/session" && response.ok)
+    if (!business && movingFrom === null && url.pathname === "/api/auth/session" && response.ok)
       rememberSessionBusiness(
         await response
           .clone()
@@ -222,18 +232,14 @@ async function followBusinessChange(response: Response, business: string | null)
     moveTab(null);
 }
 
-/** Starts the tab again on `business` (null: whichever the server picks). Once per load. */
+/**
+ * Starts the tab again on `business` (null: whichever the server picks). Asked once per page: someone
+ * who stays for their unsaved changes moves when they go to another page.
+ */
 function moveTab(business: string | null): void {
-  if (moving) return;
-  moving = true;
-  try {
-    if (business) window.sessionStorage.setItem(KEY, business);
-    else window.sessionStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
-  if (!business) writeCookie(null);
-  window.location.assign("/");
+  if (movingFrom === window.location.pathname) return;
+  movingFrom = window.location.pathname;
+  switchBusiness(business);
 }
 
-let moving = false;
+let movingFrom: string | null = null;

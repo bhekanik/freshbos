@@ -1,6 +1,6 @@
 /** The public demo in the browser (docs/demo.md): its status, starting, and ending it. */
 import { apiSend } from "./api";
-import { clearTabBusiness } from "./tab-business";
+import { switchBusiness } from "./tab-business";
 
 export type DemoStatus = {
   /** This browser had a demo, and it is over. */
@@ -15,8 +15,7 @@ export type DemoStatus = {
 /** Deletes the visitor's demo now, then loads the front page for a new one. */
 export async function endDemo(): Promise<void> {
   await apiSend("/api/demo/end", "POST");
-  clearTabBusiness();
-  window.location.assign("/");
+  switchBusiness(null);
 }
 
 /** "3 h 12 min", "12 min", "less than a minute". */
