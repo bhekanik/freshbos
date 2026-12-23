@@ -1,4 +1,30 @@
-import { expect, OWNER_STATE, test } from "./helpers";
+import { expect, OWNER_STATE, test, uniq } from "./helpers";
+import { apiIn, createBusiness, primaryBusinessId } from "./business-helpers";
+
+test("an interrupted dismissal cannot move to another business in this browser", async ({
+  page,
+}) => {
+  const home = await primaryBusinessId(page);
+  const other = await createBusiness(page, uniq("Studio"), home);
+  await page.route("**/api/closed-banners", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.goto("/bills?business=" + home);
+  const dismiss = page.getByRole("button", { name: "Dismiss banner" });
+  const failed = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/closed-banners"));
+  await dismiss.click();
+  await failed;
+  await page.unroute("**/api/closed-banners");
+  await page.goto("/bills?business=" + other);
+  await expect(dismiss).toBeVisible();
+  expect((await apiIn(page, other, "GET", "/api/closed-banners")).data).toEqual([]);
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/closed-banners") && r.request().method() === "POST",
+  );
+  await page.goto("/bills?business=" + home);
+  expect((await (await saved).json()).data).toContain("fb-onboard-bills-v2");
+  await expect(dismiss).toBeHidden();
+});
 
 // #1287: the × on a page's introduction block was remembered by the browser, not for the person.
 test("an introduction block closed in one browser stays closed in another", async ({

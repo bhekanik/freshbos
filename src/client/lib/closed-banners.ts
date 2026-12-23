@@ -6,15 +6,19 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "./api";
 import { writeQueryData } from "./query-cache";
+import { SESSION_QUERY_KEY } from "./session";
+import type { SessionState } from "./session";
 import { readStorage, removeStorage, writeStorage } from "./storage";
-
-const QUERY_KEY = ["closed-banners"];
+import { businessStorageKey } from "./tab-business";
 
 export function useClosedBanner(id: string) {
   const qc = useQueryClient();
-  const localKey = `bosbooks:onboard:${id}`;
+  const member = qc.getQueryData<SessionState>(SESSION_QUERY_KEY)?.user?.id;
+  const queryKey = ["closed-banners", member];
+  const legacyKey = `bosbooks:onboard:${id}`;
+  const localKey = businessStorageKey(`${legacyKey}:${member}`);
   const query = useQuery({
-    queryKey: QUERY_KEY,
+    queryKey,
     queryFn: () => apiGet<{ data: string[] }>("/api/closed-banners").then((r) => r.data),
     staleTime: 5 * 60_000,
     meta: { silentError: true },
@@ -24,16 +28,18 @@ export function useClosedBanner(id: string) {
     onMutate: () => {
       // Kept here until the server has it: a reload or a lost connection can cut the request off.
       writeStorage(localKey, "1");
-      return writeQueryData(qc, QUERY_KEY, [...(qc.getQueryData<string[]>(QUERY_KEY) ?? []), id]);
+      removeStorage(legacyKey);
+      return writeQueryData(qc, queryKey, [...(qc.getQueryData<string[]>(queryKey) ?? []), id]);
     },
     onSuccess: (r) => {
       removeStorage(localKey);
-      return writeQueryData(qc, QUERY_KEY, r.data);
+      return writeQueryData(qc, queryKey, r.data);
     },
   });
 
   // Closed here but not on the server yet (from before the move, or cut off): send it.
-  const closedHere = readStorage(localKey, `fb:onboard:${id}`) === "1";
+  const closedHere =
+    readStorage(localKey) === "1" || readStorage(legacyKey, `fb:onboard:${id}`) === "1";
   const [sendOnLoad] = useState(closedHere);
   const send = sendOnLoad && query.isSuccess;
   useEffect(() => {
