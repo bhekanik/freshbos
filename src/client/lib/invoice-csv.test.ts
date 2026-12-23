@@ -283,6 +283,13 @@ describe("clients", () => {
     expect(match("Globex", "sam@example.com")).toBe(undefined);
   });
 
+  it("counts the same client once across separate name and email lookup batches", () => {
+    const c = client("1", { organization: "Acme", email: "office@example.com" });
+    const [invoice] = plan(csv("Acme", c.email!), { clients: [c, { ...c }] });
+    expect(invoice.problem).toBeUndefined();
+    expect(invoice.client?.sourceId).toBe("1");
+  });
+
   it("tells two clients with one name apart by email, else refuses", () => {
     const clients = [
       client("1", { organization: "Acme", email: "a@example.com" }),

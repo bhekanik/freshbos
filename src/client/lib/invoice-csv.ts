@@ -246,7 +246,7 @@ export type InvoiceImportOptions = {
  * the wrong one.
  */
 function clientLookup(clients: ClientRow[]) {
-  const byKey = new Map<string, Set<ClientRow>>();
+  const byKey = new Map<string, Map<string, ClientRow>>();
   for (const c of clients)
     for (const key of [
       c.organization ?? "",
@@ -255,11 +255,11 @@ function clientLookup(clients: ClientRow[]) {
     ].map(lc)) {
       if (!key) continue;
       const known = byKey.get(key);
-      if (known) known.add(c);
-      else byKey.set(key, new Set([c]));
+      if (known) known.set(c.sourceId, c);
+      else byKey.set(key, new Map([[c.sourceId, c]]));
     }
   return (name: string, email: string): ClientRow[] => {
-    let found = [...(byKey.get(lc(name || email)) ?? [])];
+    let found = [...(byKey.get(lc(name || email))?.values() ?? [])];
     // An archived client is only meant when no active one is.
     const active = found.filter((c) => Number(c.visibilityState ?? 0) !== 2);
     if (active.length) found = active;
