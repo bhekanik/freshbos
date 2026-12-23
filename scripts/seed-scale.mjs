@@ -259,7 +259,7 @@ async function createTemplates() {
   const recurring = await create("recurringProfiles", {
     clientSourceId: client.sourceId,
     createDate: "2026-01-01",
-    nextDate: todayIso, // a past date is refused
+    nextDate: new Date().toISOString().slice(0, 10), // setup can cross midnight in the UTC business
     frequency: "m",
     lines: [{ name: "Retainer", qty: 1, unitCost: 500 }],
   });
@@ -730,7 +730,6 @@ function fillDatabase(file, t) {
       copy("recurring_profiles", profileRow, {
         source_id: `scale-recurring-${i}`,
         client_source_id: pick(clientIds),
-        next_date: todayIso,
       });
     step("recurring profiles", N.recurringProfiles);
   })();
