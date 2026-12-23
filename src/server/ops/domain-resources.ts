@@ -780,23 +780,34 @@ function addedItems(
 
 /**
  * A client's email, when one is sent, must be an address (#691): the main client form checks it,
- * and the editor's Edit Client dialog, the API and MCP get the same rule here.
+ * and the editor's Edit Client dialog, the API and MCP get the same rule here. So must a new or
+ * changed email in its `contacts`; one a contact already holds stays, as for vendors below.
  */
-function assertClientEmail(body: Record<string, unknown>): void {
-  const email = body.email;
-  if (email === undefined || email === null) return;
-  if (typeof email !== "string" || (email.trim() !== "" && !isValidEmail(email)))
+function assertClientEmail(
+  body: Record<string, unknown>,
+  existing?: Record<string, unknown>,
+): void {
+  const { email } = body;
+  if (typeof email !== "string" ? email != null : email.trim() !== "" && !isValidEmail(email))
     throw new OpError(400, "Enter a valid email address, like jane@example.com.", {
       code: "invalid_email",
     });
+  const { contacts } = unwrapBody(body, "clients");
+  if (!Array.isArray(contacts)) return;
+  const stored = Array.isArray(existing?.contacts) ? existing.contacts.filter(isRecord) : [];
+  for (const contact of contacts.filter(isRecord))
+    assertChangedEmail(
+      contact,
+      stored.find((s) => s.sourceId === (contact.sourceId ?? contact.id)),
+    );
 }
 
 /**
- * A vendor's email, when set or changed, must be an address (#1091), matching clients (#691).
- * Vendors already holding a malformed email (e.g. from an import) can still be edited when the
- * email isn't being changed.
+ * A vendor's or contact's email, when set or changed, must be an address (#1091), matching clients
+ * (#691). Records already holding a malformed email (e.g. from an import) can still be edited when
+ * the email isn't being changed.
  */
-function assertVendorEmail(
+function assertChangedEmail(
   body: Record<string, unknown>,
   existing?: Record<string, unknown>,
 ): void {
@@ -1101,7 +1112,7 @@ async function createResource(ctx: OpContext, input: z.infer<typeof CreateResour
     assertTemplateUnbilledAllowed(ctx, unwrapBody(body, resource).unbilled);
   }
   if (resource === "clients") assertClientEmail(body);
-  if (resource === "billVendors") assertVendorEmail(body);
+  if (resource === "billVendors" || resource === "clientContacts") assertChangedEmail(body);
   if (resource === "projects") {
     assertProjectClientExists(ctx.db, body);
     checkProjectManager(ctx, body);
@@ -1273,8 +1284,9 @@ async function updateResource(ctx: OpContext, input: z.infer<typeof UpdateResour
   }
   if (resource === "clients" || resource === "clientContacts")
     assertPortalRestrictionLiftAllowed(ctx, resource, body);
-  if (resource === "clients") assertClientEmail(body);
-  if (resource === "billVendors") assertVendorEmail(body, existingRecord);
+  if (resource === "clients") assertClientEmail(body, existingRecord);
+  if (resource === "billVendors" || resource === "clientContacts")
+    assertChangedEmail(body, existingRecord);
   if (
     (resource === "invoices" || resource === "estimates") &&
     clientIdOf(body) !== null &&

@@ -1990,6 +1990,10 @@ export type SecondaryContact = {
   lastName: string;
   email: string;
   phone: string;
+  /** The form has one Phone box: a stored mobile number it doesn't show is sent back as it was. */
+  mobilePhone?: string;
+  /** The Phone box holds the mobile number, the only one this contact has. */
+  phoneIsMobile?: boolean;
 };
 
 export type ClientValues = {
@@ -2071,18 +2075,37 @@ const emptyClient: ClientValues = {
   lateTouched: { reminders: false, fee: false },
 };
 
-export type ClientFormErrors = { name?: string; email?: string; paymentTermsDays?: string };
+export type ClientFormErrors = {
+  name?: string;
+  email?: string;
+  /** Messages for secondary contacts' emails, by contact id. */
+  contactEmails?: Record<string, string>;
+  paymentTermsDays?: string;
+};
+
+const INVALID_EMAIL = "Enter a valid email address, like jane@example.com.";
 
 /**
  * What's wrong with the client form before it's saved: it needs a name (a person or a company, as
  * in FreshBooks) and, when an email is typed, a valid one. Keys are the fields the message is on.
+ * A contact's email that was already stored is left alone (an import can hold an odd one).
  */
-export function clientFormErrors(v: ClientValues): ClientFormErrors {
+export function clientFormErrors(
+  v: ClientValues,
+  storedContacts: SecondaryContact[] = [],
+): ClientFormErrors {
   const errors: ClientFormErrors = {};
   if (!v.firstName.trim() && !v.lastName.trim() && !v.organization.trim())
     errors.name = "Enter the client's name or company name.";
-  if (v.email.trim() && !isValidEmail(v.email))
-    errors.email = "Enter a valid email address, like jane@example.com.";
+  if (v.email.trim() && !isValidEmail(v.email)) errors.email = INVALID_EMAIL;
+  const badContacts = v.contacts.filter(
+    (c) =>
+      c.email.trim() &&
+      !isValidEmail(c.email) &&
+      !storedContacts.some((s) => s.id === c.id && s.email.trim() === c.email.trim()),
+  );
+  if (badContacts.length > 0)
+    errors.contactEmails = Object.fromEntries(badContacts.map((c) => [c.id, INVALID_EMAIL]));
   if (v.paymentTermsDays.trim() && normalizePaymentTermsDays(v.paymentTermsDays) === null)
     errors.paymentTermsDays =
       "Payment terms must be a whole number of days from 0 (due on receipt) to 365.";
@@ -2104,23 +2127,28 @@ function ClientForm({
 }) {
   const toast = useToast();
   const [f, setF] = useState<ClientValues>(initial);
+  const [storedContacts] = useState(initial.contacts);
   const [errors, setErrors] = useState<ClientFormErrors>({});
   useEffect(() => {
     setErrors((prev) => {
-      if (!prev.name && !prev.email && !prev.paymentTermsDays) return prev;
-      const current = clientFormErrors(f);
+      if (!prev.name && !prev.email && !prev.contactEmails && !prev.paymentTermsDays) return prev;
+      const current = clientFormErrors(f, storedContacts);
       const next: ClientFormErrors = {};
       if (prev.name && current.name) next.name = current.name;
       if (prev.email && current.email) next.email = current.email;
       if (prev.paymentTermsDays && current.paymentTermsDays)
         next.paymentTermsDays = current.paymentTermsDays;
+      const shown = Object.entries(prev.contactEmails ?? {});
+      const still = shown.filter(([id]) => current.contactEmails?.[id]);
+      if (still.length > 0) next.contactEmails = Object.fromEntries(still);
       return next.name === prev.name &&
         next.email === prev.email &&
+        still.length === shown.length &&
         next.paymentTermsDays === prev.paymentTermsDays
         ? prev
         : next;
     });
-  }, [f]);
+  }, [f, storedContacts]);
   const businessTermsDays = useBusinessProfile().paymentTermsDays;
   const set =
     <K extends keyof ClientValues>(k: K) =>
@@ -2157,9 +2185,13 @@ function ClientForm({
       title={title}
       onCancel={onCancel}
       onSave={guardSave(toast, () => {
-        const found = clientFormErrors(f);
+        const found = clientFormErrors(f, storedContacts);
         setErrors(found);
-        const first = found.name ?? found.email ?? found.paymentTermsDays;
+        const first =
+          found.name ??
+          found.email ??
+          (found.contactEmails && INVALID_EMAIL) ??
+          found.paymentTermsDays;
         if (first) {
           focusFirstInvalid();
           throw new FieldProblem(first);
@@ -2277,6 +2309,10 @@ function ClientForm({
                         className="input"
                         type="email"
                         aria-label={`Contact ${idx + 1} email`}
+                        aria-invalid={errors.contactEmails?.[ct.id] ? true : undefined}
+                        aria-describedby={
+                          errors.contactEmails?.[ct.id] ? `${ct.id}-email-error` : undefined
+                        }
                         placeholder="Email address"
                         value={ct.email}
                         onChange={(e) => updateSecondaryContact(idx, { email: e.target.value })}
@@ -2296,6 +2332,16 @@ function ClientForm({
                       >
                         <Trash2 size={14} />
                       </button>
+                      {errors.contactEmails?.[ct.id] ? (
+                        <div
+                          className="field-error"
+                          id={`${ct.id}-email-error`}
+                          role="alert"
+                          style={{ gridColumn: "1 / -1" }}
+                        >
+                          {errors.contactEmails[ct.id]}
+                        </div>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -2459,7 +2505,7 @@ function ClientForm({
   );
 }
 
-function storedSecondaryContacts(rows: unknown): SecondaryContact[] {
+export function storedSecondaryContacts(rows: unknown): SecondaryContact[] {
   if (!Array.isArray(rows)) return [];
   return (rows as Raw[])
     .filter((r) => !r.isPrimary)
@@ -2468,11 +2514,13 @@ function storedSecondaryContacts(rows: unknown): SecondaryContact[] {
       firstName: String(r.firstName ?? ""),
       lastName: String(r.lastName ?? ""),
       email: String(r.email ?? ""),
-      phone: String(r.phone ?? r.mobilePhone ?? ""),
+      phone: String(r.phone || r.mobilePhone || ""),
+      mobilePhone: String(r.mobilePhone ?? ""),
+      phoneIsMobile: !r.phone && Boolean(r.mobilePhone),
     }));
 }
 
-function clientValuesToPayload(v: ClientValues): Record<string, unknown> {
+export function clientValuesToPayload(v: ClientValues): Record<string, unknown> {
   return {
     firstName: v.firstName,
     lastName: v.lastName,
@@ -2500,7 +2548,9 @@ function clientValuesToPayload(v: ClientValues): Record<string, unknown> {
     s_province: v.shippingSameAsBilling ? v.p_province : v.s_province,
     s_code: v.shippingSameAsBilling ? v.p_code : v.s_code,
     s_country: v.shippingSameAsBilling ? v.p_country : v.s_country,
-    contacts: v.contacts,
+    contacts: v.contacts.map(({ phoneIsMobile, ...c }) =>
+      phoneIsMobile ? { ...c, phone: "", mobilePhone: c.phone } : c,
+    ),
     vat_name: v.vatName,
     vat_number: v.vatNumber,
     allow_late_fees: v.allowLateFees,

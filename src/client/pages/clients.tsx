@@ -2697,7 +2697,7 @@ export function ClientDetailPage() {
                           <button
                             type="button"
                             className="btn ghost sm"
-                            aria-label={`Edit ${fullName(c.firstName, c.lastName) || c.email}`}
+                            aria-label={`Edit ${fullName(c.firstName, c.lastName) || c.email || c.phone}`}
                             onClick={() => setEditingContact(c)}
                           >
                             <Edit2 size={14} /> Edit
@@ -2705,10 +2705,10 @@ export function ClientDetailPage() {
                           <button
                             type="button"
                             className="btn ghost sm"
-                            aria-label={`Delete ${fullName(c.firstName, c.lastName) || c.email}`}
+                            aria-label={`Delete ${fullName(c.firstName, c.lastName) || c.email || c.phone}`}
                             disabled={deleteContact.isPending}
                             onClick={async () => {
-                              const label = fullName(c.firstName, c.lastName) || c.email;
+                              const label = fullName(c.firstName, c.lastName) || c.email || c.phone;
                               if (!window.confirm(`Delete the contact ${label}?`)) return;
                               try {
                                 await deleteContact.mutateAsync(c.id);

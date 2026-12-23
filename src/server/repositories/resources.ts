@@ -7947,7 +7947,9 @@ function syncSecondaryContacts(
     const firstName = str(c.firstName ?? c.fname);
     const lastName = str(c.lastName ?? c.lname);
     const email = str(c.email);
-    if (!firstName && !lastName && !email) continue;
+    const phone = str(c.phone ?? c.busPhone);
+    const mobilePhone = str(c.mobilePhone ?? c.mobPhone);
+    if (!firstName && !lastName && !email && !phone && !mobilePhone) continue;
     const given = str(c.sourceId ?? c.id);
     const sourceId = given && storedIds.has(given) ? given : `contact-${crypto.randomUUID()}`;
     const prev = given && storedIds.has(given) ? storedById.get(given) : undefined;
@@ -7975,8 +7977,8 @@ function syncSecondaryContacts(
         firstName,
         lastName,
         email,
-        phone: str(c.phone ?? c.busPhone),
-        mobilePhone: str(c.mobilePhone ?? c.mobPhone),
+        phone,
+        mobilePhone,
         isPrimary: false,
         rawJson: {
           userid: sourceId,
@@ -10208,7 +10210,10 @@ function createTypedResourceImpl(
       const firstName = str(body.firstName ?? body.fname);
       const lastName = str(body.lastName ?? body.lname);
       const email = str(body.email);
-      if (!firstName && !lastName && !email) throw new Error("A contact needs a name or an email");
+      const phone = str(body.phone ?? body.busPhone);
+      const mobilePhone = str(body.mobilePhone ?? body.mobPhone);
+      if (!firstName && !lastName && !email && !phone && !mobilePhone)
+        throw new Error("A contact needs a name, an email or a phone number");
       const portalHolderAuthorized = options.portalHolderAuthorized !== false;
       const portalRestricted = !portalHolderAuthorized && Boolean(normContactEmail(email));
       db.insert(clientContacts)
@@ -10218,8 +10223,8 @@ function createTypedResourceImpl(
           firstName,
           lastName,
           email,
-          phone: str(body.phone ?? body.busPhone),
-          mobilePhone: str(body.mobilePhone ?? body.mobPhone),
+          phone,
+          mobilePhone,
           isPrimary: Boolean(body.isPrimary),
           rawJson: {
             userid: sourceId,
@@ -13309,7 +13314,10 @@ function updateTypedResourceImpl(
       const firstName = pick(["firstName", "fname"], existing.firstName);
       const lastName = pick(["lastName", "lname"], existing.lastName);
       const email = pick(["email"], existing.email);
-      if (!firstName && !lastName && !email) throw new Error("A contact needs a name or an email");
+      const phone = pick(["phone", "busPhone"], existing.phone);
+      const mobilePhone = pick(["mobilePhone", "mobPhone"], existing.mobilePhone);
+      if (!firstName && !lastName && !email && !phone && !mobilePhone)
+        throw new Error("A contact needs a name, an email or a phone number");
       const portalHolderAuthorized = options.portalHolderAuthorized !== false;
       const canLiftPortalRestriction = options.canLiftPortalRestriction === true;
       const emailChanged = normContactEmail(email) !== normContactEmail(existing.email);
@@ -13337,8 +13345,8 @@ function updateTypedResourceImpl(
           firstName,
           lastName,
           email,
-          phone: pick(["phone", "busPhone"], existing.phone),
-          mobilePhone: pick(["mobilePhone", "mobPhone"], existing.mobilePhone),
+          phone,
+          mobilePhone,
           rawJson: nextRaw,
         })
         .where(and(eq(clientContacts.id, rowId), eq(clientContacts.sourceId, sourceId)))
