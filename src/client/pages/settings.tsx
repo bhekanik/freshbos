@@ -29,6 +29,7 @@ import { useBusinessProfile, useToday } from "../lib/business";
 import {
   ApiError,
   apiGet,
+  ensureOk,
   useCreateResource,
   useDeleteResource,
   useResourceList,
@@ -936,8 +937,7 @@ function useSessionUser() {
   return useQuery({
     queryKey: ["settings", "session-user"],
     queryFn: async (): Promise<SessionUserInfo | null> => {
-      const res = await fetch("/api/auth/session", { credentials: "same-origin" });
-      if (!res.ok) return null;
+      const res = await ensureOk(await fetch("/api/auth/session", { credentials: "same-origin" }));
       const data = (await res.json()) as { user?: Record<string, unknown> | null };
       const u = data.user;
       if (!u) return null;

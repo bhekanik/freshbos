@@ -201,25 +201,57 @@ function ArchivedTag({ row }: { row: Record<string, unknown> }) {
   );
 }
 
+/**
+ * Default tab title for the page ("Invoices · BosBooks"). A layout effect, so a page's own
+ * usePageTitle (a normal effect) runs after it and wins. The business profile is read only once
+ * someone is signed in.
+ */
+function useDefaultPageTitle(pathname: string, signedIn: boolean) {
+  const wording = useEstimateWording(signedIn);
+  useLayoutEffect(() => {
+    document.title = formatPageTitle(wording(titleForPath(pathname)));
+  }, [pathname, wording, signedIn]);
+}
+
 export function AppShell() {
   const currentPathname = useRouterState({ select: (s) => s.location.pathname });
-  // Default tab title for the page ("Invoices · BosBooks"). A layout effect, so a page's own
-  // usePageTitle (a normal effect) runs after it and wins.
-  // Signed-out pages don't read the business profile.
-  const wording = useEstimateWording(!isPublicPath(currentPathname));
-  useLayoutEffect(() => {
-    document.title = formatPageTitle(wording(titleForPath(currentPathname)));
-  }, [currentPathname, wording]);
-  if (isPublicPath(currentPathname)) {
-    return <Outlet />;
-  }
+  if (isPublicPath(currentPathname)) return <PublicPage pathname={currentPathname} />;
   return <AuthGate pathname={currentPathname} />;
+}
+
+function PublicPage({ pathname }: { pathname: string }) {
+  useDefaultPageTitle(pathname, false);
+  return <Outlet />;
+}
+
+/** The server didn't answer something the whole app needs. */
+function UnreachableScreen({
+  error,
+  fallback,
+  onRetry,
+}: {
+  error: unknown;
+  fallback: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <h1 className="auth-title">Can't reach the server</h1>
+        <p className="muted">{errorMessage(error, fallback)}</p>
+        <button type="button" className="btn primary" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function AuthGate({ pathname }: { pathname: string }) {
   const session = useSession();
   const navigate = useNavigate();
   const state = session.state;
+  useDefaultPageTitle(pathname, state?.authenticated === true);
 
   // Signed-in users who land on /login go to the dashboard.
   useEffect(() => {
@@ -281,17 +313,11 @@ function AuthGate({ pathname }: { pathname: string }) {
       );
     }
     return (
-      <div className="auth-page">
-        <div className="auth-card">
-          <h1 className="auth-title">Can't reach the server</h1>
-          <p className="muted">
-            {errorMessage(session.error, `${APP_NAME} couldn't load your session.`)}
-          </p>
-          <button type="button" className="btn primary" onClick={() => session.retry()}>
-            Try again
-          </button>
-        </div>
-      </div>
+      <UnreachableScreen
+        error={session.error}
+        fallback={`${APP_NAME} couldn't load your session.`}
+        onRetry={() => session.retry()}
+      />
     );
   }
 
@@ -323,6 +349,15 @@ function AuthenticatedShell({ session, user }: { session: SessionHandle; user: S
         <LogoMark size={40} />
         <p className="muted">Loading…</p>
       </div>
+    );
+  }
+  if (profile.error) {
+    return (
+      <UnreachableScreen
+        error={profile.error}
+        fallback={`${APP_NAME} couldn't load your business settings.`}
+        onRetry={profile.retry}
+      />
     );
   }
   return <AuthenticatedApp session={session} user={user} />;

@@ -9,6 +9,7 @@ import {
   apiGet,
   apiSend,
   emailGreetingName,
+  ensureOk,
   invalidateFinancialViews,
   useCreateResource,
   useExpenses,
@@ -4296,8 +4297,7 @@ function useProjectManagerOptions(): Option[] | null {
   const q = useQuery({
     queryKey: ["team-members", "project-managers"],
     queryFn: async (): Promise<TeamMemberOption[]> => {
-      const res = await fetch("/api/team-members", { credentials: "same-origin" });
-      if (!res.ok) return [];
+      const res = await ensureOk(await fetch("/api/team-members", { credentials: "same-origin" }));
       const json = (await res.json()) as { data?: Array<Record<string, unknown>> };
       return (json.data ?? []).map((m) => ({
         userSourceId: String(m.userSourceId ?? ""),
