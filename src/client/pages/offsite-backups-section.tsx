@@ -118,7 +118,7 @@ const EMPTY: Form = {
   pathPrefix: "freshbos",
   accessKeyId: "",
   secretAccessKey: "",
-  googleFolderName: "Freshbos Backups",
+  googleFolderName: "BosBooks Backups",
   passphrase: "",
   passphraseAgain: "",
   schedule: "daily",
@@ -221,7 +221,7 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
       bucket: c.bucket,
       pathPrefix: c.pathPrefix.replace(/\/$/, ""),
       accessKeyId: c.accessKeyId,
-      googleFolderName: c.googleFolderName || "Freshbos Backups",
+      googleFolderName: c.googleFolderName || "BosBooks Backups",
       schedule: c.schedule,
       keepCopies: c.keepCopies,
     });
@@ -537,7 +537,7 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
                   {c.googleAccountEmail ? ` (${c.googleAccountEmail})` : ""}
                 </div>
                 <div className="muted" style={{ fontSize: 13 }}>
-                  Backup folder: <strong>{c.googleFolderName || "Freshbos Backups"}</strong> —{" "}
+                  Backup folder: <strong>{c.googleFolderName || "BosBooks Backups"}</strong> —{" "}
                   {APP_NAME} only sees the folder and encrypted backup files it creates (
                   <code>drive.file</code> scope).
                 </div>
@@ -597,7 +597,7 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
                   <span>Google Drive folder name</span>
                   <input
                     className="input"
-                    placeholder="Freshbos Backups"
+                    placeholder="BosBooks Backups"
                     value={form.googleFolderName}
                     onChange={(e) => set("googleFolderName", e.target.value)}
                   />
@@ -615,7 +615,7 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
             )}
             {c?.googleConnected ? (
               <label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
-                <span>Subfolder inside {c.googleFolderName || "Freshbos Backups"} (optional)</span>
+                <span>Subfolder inside {c.googleFolderName || "BosBooks Backups"} (optional)</span>
                 <input
                   className="input"
                   placeholder="(none)"
@@ -1266,7 +1266,7 @@ function GoogleAuthDialog({
           "POST",
           {
             ...auth,
-            folderName: folderName.trim() || "Freshbos Backups",
+            folderName: folderName.trim() || "BosBooks Backups",
           },
         );
         window.location.assign(res.authorizeUrl);

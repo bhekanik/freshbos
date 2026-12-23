@@ -201,7 +201,7 @@ function WebhookForm({
           className="input"
           type="url"
           required
-          placeholder="https://hooks.example.com/freshbos"
+          placeholder="https://hooks.example.com/bosbooks"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />

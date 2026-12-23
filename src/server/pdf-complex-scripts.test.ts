@@ -432,7 +432,7 @@ describe("documents without these scripts", () => {
         "cyrillic": "ebad87c8f4f23acf",
         "emoji": "7be67fdc83751c8f",
         "greek": "a4ef7b74a83e30f4",
-        "latin": "166ab9b271055a49",
+        "latin": "36fbf4d613082273",
       }
     `);
     expect(read.filter((path) => path.includes("katagami"))).toEqual([]);

@@ -16,11 +16,11 @@ Either way, your BosBooks must be reachable over HTTPS (a `workers.dev` address 
 | Client                        | Setup                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude (web, Desktop, mobile) | claude.ai → **Customize → Connectors → Add → Add custom connector**, paste the URL, **Add**, then **Connect**. [Details below](#add-freshbos-to-claude-web-and-mobile).                                                                                                                         |
-| Claude Code                   | `claude mcp add --transport http freshbos https://your-freshbos.workers.dev/api/mcp`, then `/mcp` → **Authenticate**.                                                                                                                                                                           |
+| Claude Code                   | `claude mcp add --transport http bosbooks https://your-freshbos.workers.dev/api/mcp`, then `/mcp` → **Authenticate**.                                                                                                                                                                           |
 | ChatGPT                       | chatgpt.com → **Plugins** → **+** → **Add custom MCP server**, paste the URL, choose **OAuth**, **Create as a plugin**, then install it. Business and Enterprise workspaces may need an admin to allow it. ([OpenAI help](https://help.openai.com/en/articles/12584461))                        |
-| Codex CLI                     | `codex mcp add freshbos --url https://your-freshbos.workers.dev/api/mcp`, then `codex mcp login freshbos`. For a token instead, set `bearer_token_env_var = "FRESHBOS_TOKEN"` under `[mcp_servers.freshbos]` in `~/.codex/config.toml`. ([Codex docs](https://developers.openai.com/codex/mcp)) |
-| Cursor                        | Add `{ "mcpServers": { "freshbos": { "url": "https://your-freshbos.workers.dev/api/mcp" } } }` to `~/.cursor/mcp.json`; Cursor asks you to sign in. ([Cursor docs](https://cursor.com/docs/mcp))                                                                                                |
-| VS Code / GitHub Copilot      | **MCP: Add Server** → **HTTP**, or `{ "servers": { "freshbos": { "type": "http", "url": "https://your-freshbos.workers.dev/api/mcp" } } }` in `.vscode/mcp.json`. ([VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration))                                       |
+| Codex CLI                     | `codex mcp add bosbooks --url https://your-freshbos.workers.dev/api/mcp`, then `codex mcp login bosbooks`. For a token instead, set `bearer_token_env_var = "BOSBOOKS_TOKEN"` under `[mcp_servers.bosbooks]` in `~/.codex/config.toml`. ([Codex docs](https://developers.openai.com/codex/mcp)) |
+| Cursor                        | Add `{ "mcpServers": { "bosbooks": { "url": "https://your-freshbos.workers.dev/api/mcp" } } }` to `~/.cursor/mcp.json`; Cursor asks you to sign in. ([Cursor docs](https://cursor.com/docs/mcp))                                                                                                |
+| VS Code / GitHub Copilot      | **MCP: Add Server** → **HTTP**, or `{ "servers": { "bosbooks": { "type": "http", "url": "https://your-freshbos.workers.dev/api/mcp" } } }` in `.vscode/mcp.json`. ([VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration))                                       |
 | Any other MCP client          | The URL alone if it supports MCP sign-in, otherwise a [personal access token](#personal-access-tokens) in an `Authorization: Bearer fbos_...` header.                                                                                                                                           |
 
 ## Things to try
@@ -49,7 +49,7 @@ That's it. The connector then works in Claude Desktop and the Claude mobile apps
 
 **Several businesses:** each business has its own MCP endpoint. Your first business uses `/api/mcp` (not `/api/mcp/<its id>`, which answers 404), and another business uses `/api/mcp/<business id>`. Each OAuth approval grants access to one specific business at a time, named on the sign-in screen; add one connector per business. You can review connected apps per business under **Settings → AI Assistants**. Disconnecting an app in one business leaves your other businesses connected, and reconnecting it to that business later requires approving it again.
 
-Claude Code can sign in the same way: `claude mcp add --transport http freshbos https://your-freshbos.workers.dev/api/mcp`, then run `/mcp` in Claude Code and choose **Authenticate**.
+Claude Code can sign in the same way: `claude mcp add --transport http bosbooks https://your-freshbos.workers.dev/api/mcp`, then run `/mcp` in Claude Code and choose **Authenticate**.
 
 ### How it works
 
@@ -94,7 +94,7 @@ Sign-in for MCP clients uses [Better Auth](https://www.better-auth.com)'s OAuth 
 ```json
 {
   "mcpServers": {
-    "freshbos": {
+    "bosbooks": {
       "url": "https://your-freshbos.workers.dev/api/mcp",
       "headers": {
         "Authorization": "Bearer fbos_YOUR_TOKEN_HERE"
@@ -107,7 +107,7 @@ Sign-in for MCP clients uses [Better Auth](https://www.better-auth.com)'s OAuth 
 ### Claude Code with a token
 
 ```sh
-claude mcp add --transport http freshbos https://your-freshbos.workers.dev/api/mcp \
+claude mcp add --transport http bosbooks https://your-freshbos.workers.dev/api/mcp \
   --header "Authorization: Bearer fbos_YOUR_TOKEN_HERE"
 ```
 
