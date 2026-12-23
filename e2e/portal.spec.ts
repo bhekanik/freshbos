@@ -14,7 +14,9 @@ test("paying several invoices checks each amount and resets on Select all and Ba
   const two = await createInvoice(page, client.sourceId, 30, partial);
   const { page: portal, context } = await clientFromOwnAddress(browser);
   await portal.route("**/api/portal/pay-saved?*", (route) =>
-    route.fulfill({ json: { data: { kind: "card", brand: "visa", last4: "4242" } } }),
+    route.fulfill({
+      json: { methods: [{ id: "visa", kind: "card", brand: "visa", last4: "4242" }] },
+    }),
   );
   await signInToPortal(portal, client.email);
   await portal.getByLabel(`Select invoice ${one.invoiceNumber}`).check();

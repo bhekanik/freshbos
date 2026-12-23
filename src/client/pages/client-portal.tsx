@@ -42,8 +42,9 @@ import {
   payWithSavedMethod,
   savedMethodName,
   usePaymentAction,
-  useSavedMethod,
+  SavedMethodPay,
 } from "./documents/saved-method-pay";
+import type { SavedMethod } from "./documents/saved-method-pay";
 import { DecimalInput } from "../components/decimal-input";
 
 type Money = { currencyCode: string; amount: string };
@@ -886,14 +887,13 @@ function InvoiceTable({
   // The account holder's saved card or bank account pays the selection in one charge (#553, #604),
   // when the server says it can pay these (theirs, payable, a currency the method takes; one
   // currency, so asking about the first is enough).
-  const savedTarget = chosen.length > 0 && !mixed && !invalid ? chosen[0] : null;
-  const savedTakes = useSavedMethod(Boolean(savedTarget), savedTarget?.token, savedVersion);
+  const savedTarget = chosen.length > 0 && !mixed ? chosen[0] : null;
 
-  const payWithSaved = async () => {
-    if (!savedTarget || !savedTakes || !payment.begin("saved")) return;
+  const payWithSaved = async (method: SavedMethod) => {
+    if (!savedTarget || !payment.begin("saved")) return;
     setError(null);
     setNotice(null);
-    const outcome = await payWithSavedMethod(t, savedTakes, {
+    const outcome = await payWithSavedMethod(t, method, {
       invoices: chosen.map((r) => ({ token: r.token, amount: selected[r.token].amount })),
       formatAmount: (amount) => money(amount, savedTarget.currencyCode, locale),
     });
@@ -1007,17 +1007,15 @@ function InvoiceTable({
                             amount: money(fromMinor(totalMinor), currencies[0], locale),
                           })}
                   </button>
-                  {savedTarget && savedTakes ? (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={!!payment.pending}
-                      onClick={payWithSaved}
-                    >
-                      {payment.pending === "saved"
-                        ? t("payingWithSaved", { method: savedMethodName(t, savedTakes) })
-                        : t("payWithSaved", { method: savedMethodName(t, savedTakes) })}
-                    </button>
+                  {savedTarget ? (
+                    <SavedMethodPay
+                      t={t}
+                      token={savedTarget.token}
+                      version={savedVersion}
+                      hidden={invalid}
+                      pending={payment.pending}
+                      onPay={payWithSaved}
+                    />
                   ) : null}
                 </>
               ) : null}

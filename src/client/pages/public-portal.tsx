@@ -57,12 +57,8 @@ import {
 } from "./documents/portal-data";
 import type { Raw } from "./documents/portal-data";
 import { documentDeposit, documentStyle } from "./documents/line-taxes";
-import {
-  payWithSavedMethod,
-  savedMethodName,
-  usePaymentAction,
-  useSavedMethod,
-} from "./documents/saved-method-pay";
+import { payWithSavedMethod, SavedMethodPay, usePaymentAction } from "./documents/saved-method-pay";
+import type { SavedMethod } from "./documents/saved-method-pay";
 import { storedDocumentTotals } from "./documents/totals";
 import { DecimalInput } from "../components/decimal-input";
 import { Field } from "../components/form-bits";
@@ -417,7 +413,6 @@ export function PublicInvoicePortalPage() {
   const [savedVersion, setSavedVersion] = useState(0);
   const payment = usePaymentAction();
   const [savedNotice, setSavedNotice] = useState<{ paid: boolean; message: string } | null>(null);
-  const savedMethod = useSavedMethod(Boolean(token), token, savedVersion);
   useMarkViewed("invoices", token, Boolean(q.data?.data?.invoice));
   // Back from PayPal (?paypal=return&token=<order id>): capture the approved order, then reload.
   const paypalOrder = searchParam("paypal") === "return" ? searchParam("token") : null;
@@ -686,15 +681,9 @@ export function PublicInvoicePortalPage() {
     }
   };
 
-  const canPaySaved =
-    canPayOnline &&
-    !autoBillCard &&
-    payProvider === "stripe" &&
-    Boolean(savedMethod) &&
-    tipToAdd === 0 &&
-    !amountProblem;
-  const payWithSaved = async () => {
-    if (!savedMethod || !payment.begin("saved")) return;
+  const canPaySaved = canPayOnline && !autoBillCard && payProvider === "stripe";
+  const payWithSaved = async (savedMethod: SavedMethod) => {
+    if (!payment.begin("saved")) return;
     setPayError("");
     setSavedNotice(null);
     const outcome = await payWithSavedMethod(t, savedMethod, {
@@ -754,12 +743,15 @@ export function PublicInvoicePortalPage() {
               : t("payAmount", { amount: fmtMoney(charged(chosenAmount), currency) })}
         </button>
       ) : null}
-      {canPaySaved && savedMethod ? (
-        <button type="button" className="btn" disabled={!!payment.pending} onClick={payWithSaved}>
-          {payment.pending === "saved"
-            ? t("payingWithSaved", { method: savedMethodName(t, savedMethod) })
-            : t("payWithSaved", { method: savedMethodName(t, savedMethod) })}
-        </button>
+      {canPaySaved ? (
+        <SavedMethodPay
+          t={t}
+          token={token}
+          version={savedVersion}
+          hidden={tipToAdd !== 0 || !!amountProblem}
+          pending={payment.pending}
+          onPay={payWithSaved}
+        />
       ) : null}
     </>
   );
