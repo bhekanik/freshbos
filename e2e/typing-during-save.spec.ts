@@ -195,6 +195,26 @@ test("a proposal waits for an image in its text before Save and Send", async ({ 
   expect(JSON.stringify(data)).toContain("data-file-id");
 });
 
+test("an invoice waits for a client that is still being added", async ({ page }) => {
+  const client = await createClient(page);
+  await page.goto("/invoices/new");
+  await pickClient(page, client.organization);
+  await page.getByPlaceholder("Item name").first().fill("Consulting");
+  await page.getByRole("button", { name: "Change Client" }).click();
+  await page.getByRole("button", { name: "+ Create New Client" }).click();
+  const added = uniq("Added Client");
+  await page.getByPlaceholder("Business / Organization Name").fill(added);
+  const adding = holdSave(page, "POST", "/api/resources/clients");
+  await page.getByRole("button", { name: "Add Client", exact: true }).click();
+  const route = await adding;
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await route.continue();
+  await save.click();
+  await expect(page).toHaveURL(/\/invoices\/\d+$/);
+  await expect(page.getByRole("main")).toContainText(added);
+});
+
 test("a client form takes no typing while it saves, and is as it was when the save fails", async ({
   page,
 }) => {

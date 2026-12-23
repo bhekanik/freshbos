@@ -1856,7 +1856,7 @@ export function PaperDocumentEditor({
     uploading ||
     (sendDialog && (saving || sendDialog.isSending())) ||
     (savedKey.current !== null && savedKey.current !== currentKey.current);
-  const disabled = busy || uploading || loading || Boolean(saveProblem);
+  const disabled = busy || uploading || inlineClientSaving || loading || Boolean(saveProblem);
   useEffect(() => {
     if (!saveControl) return;
     saveControl.current = {
