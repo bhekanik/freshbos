@@ -47,6 +47,7 @@ import {
   useUpdateResource,
 } from "../lib/api";
 import type { ExpenseRow, GenericRow } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { fetchClientNames, useClientNames } from "../lib/client-picker";
 import { ClientPicker } from "../components/client-picker";
 import { FreeTextCombobox } from "../components/inputs";
@@ -5751,6 +5752,8 @@ export function VendorsPage() {
   const [contactLast, setContactLast] = useState("");
   const [email, setEmail] = useState("");
   const [initialEmail, setInitialEmail] = useState("");
+  /** What the edit form opened with: only what changed is saved over the vendor. */
+  const [openedVendor, setOpenedVendor] = useState<Record<string, unknown>>({});
   const [vendorNameError, setVendorNameError] = useState<string | null>(null);
   const [vendorEmailError, setVendorEmailError] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
@@ -5875,6 +5878,17 @@ export function VendorsPage() {
     setCurrency(String(raw.currency_code ?? v.currencyCode ?? ""));
     setDefaultTax1(String(rec.defaultTax1 ?? raw.default_tax1 ?? ""));
     setDefaultTax2(String(rec.defaultTax2 ?? raw.default_tax2 ?? ""));
+    setOpenedVendor({
+      name: String(v.title ?? raw.vendor_name ?? "").trim(),
+      primary_contact_name: [first, ...rest].filter(Boolean).join(" "),
+      email: storedEmail.trim(),
+      phone: String(raw.phone ?? "").trim(),
+      account_number: String(raw.account_number ?? "").trim(),
+      website: String(raw.website ?? "").trim(),
+      defaultTax1: String(rec.defaultTax1 ?? raw.default_tax1 ?? "") || null,
+      defaultTax2: String(rec.defaultTax2 ?? raw.default_tax2 ?? "") || null,
+      currencyCode: String(raw.currency_code ?? v.currencyCode ?? ""),
+    });
     setActiveVendor(null);
     setShowNewVendorModal(true);
   }
@@ -5895,7 +5909,7 @@ export function VendorsPage() {
       try {
         await updateVendor.mutateAsync({
           sourceId: editingVendorId,
-          body: {
+          body: changedFields(openedVendor, {
             name: trimmedName,
             primary_contact_name: contactName,
             email: trimmedEmail,
@@ -5905,7 +5919,7 @@ export function VendorsPage() {
             defaultTax1: defaultTax1 || null,
             defaultTax2: defaultTax2 || null,
             ...(currency ? { currencyCode: currency } : {}),
-          },
+          }),
         });
       } catch (err) {
         toast(`Could not save the vendor: ${(err as Error).message}`, "error");

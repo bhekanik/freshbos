@@ -2121,19 +2121,21 @@ export function ClientDetailPage() {
                 await updateClient.mutateAsync({
                   sourceId: clientId,
                   body: {
-                    note: effectiveNote,
-                    vat_name: effectiveVatName,
-                    vat_number: effectiveVatNumber,
-                    p_street: effectiveStreet,
-                    p_city: effectiveCity,
-                    p_province: effectiveProvince,
-                    p_code: effectivePostal,
-                    p_country: effectiveCountry,
-                    s_street: effectiveShipStreet,
-                    s_city: effectiveShipCity,
-                    s_province: effectiveShipProvince,
-                    s_code: effectiveShipPostal,
-                    s_country: effectiveShipCountry,
+                    // Only the boxes typed in: the rest can have changed since the page loaded.
+                    note: relNote ?? undefined,
+                    // The name shown by default is saved with a new number.
+                    vat_name: relVatName ?? (relVatNumber ? effectiveVatName : undefined),
+                    vat_number: relVatNumber ?? undefined,
+                    p_street: relStreet ?? undefined,
+                    p_city: relCity ?? undefined,
+                    p_province: relProvince ?? undefined,
+                    p_code: relPostal ?? undefined,
+                    p_country: relCountry ?? undefined,
+                    s_street: relShipStreet ?? undefined,
+                    s_city: relShipCity ?? undefined,
+                    s_province: relShipProvince ?? undefined,
+                    s_code: relShipPostal ?? undefined,
+                    s_country: relShipCountry ?? undefined,
                   },
                 });
                 toast("Saved relationship details", "success");

@@ -11,6 +11,7 @@ import {
   useUpdateResource,
 } from "../lib/api";
 import type { GenericRow } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { ListTable as DataTable, OnboardingBanner, StackedCell } from "../components/kit";
 import type { ListColumn } from "../components/kit";
 import { Loading, useMenuDismiss } from "../components/ui";
@@ -955,6 +956,9 @@ export function JournalEntriesPage() {
   const entryDate = entryDateSel || today;
   const entryCurrency = entryCurrencySel || profile.currency;
 
+  /** The entry's fields as it was opened: only what changed is saved over it. */
+  const [openedEntry, setOpenedEntry] = useState<Record<string, unknown> | null>(null);
+
   const openNewEntry = () => {
     setEditingEntryId(null);
     setEntryName("");
@@ -994,6 +998,13 @@ export function JournalEntriesPage() {
     }));
     while (draft.length < 2) draft.push(emptyLine());
     setDraftLines(draft);
+    setOpenedEntry({
+      name: String(entry.name ?? entry.title ?? "").trim(),
+      userEnteredDate: String(entry.userEnteredDate ?? ""),
+      currencyCode: String(entry.currencyCode ?? ""),
+      description: String(entry.description ?? ""),
+      draft,
+    });
     setShowNewModal(true);
   };
 
@@ -1124,9 +1135,20 @@ export function JournalEntriesPage() {
     };
     try {
       // Editing saves the entry in place: it keeps its number (as in FreshBooks).
-      if (editingEntryId)
-        await updateManualEntry.mutateAsync({ sourceId: editingEntryId, body: entry });
-      else await createManualEntry.mutateAsync(entry);
+      if (editingEntryId) {
+        const { draft, ...opened } = openedEntry ?? {};
+        const { lines: _, ...header } = entry;
+        const changes = changedFields(opened, header);
+        // The lines carry the entry's memo and its currency's decimals, so those send them too.
+        const sendLines =
+          JSON.stringify(draft) !== JSON.stringify(draftLines) ||
+          "description" in changes ||
+          "currencyCode" in changes;
+        await updateManualEntry.mutateAsync({
+          sourceId: editingEntryId,
+          body: { ...changes, ...(sendLines ? { lines } : {}) },
+        });
+      } else await createManualEntry.mutateAsync(entry);
     } catch (err) {
       toast(apiErrorMessage(err, "Could not save the journal entry"), "error");
       return;

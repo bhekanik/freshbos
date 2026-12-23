@@ -26,6 +26,7 @@ import { DataTable, EmptyState, Loading, PageHeader, StatusBadge } from "../comp
 import { apiGet, apiSend, errorMessage, useResource, useResourceList } from "../lib/api";
 import { ClientPicker } from "../components/client-picker";
 import type { GenericRow } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { useCanRequest } from "../lib/can";
 import { refetchAfterMutation } from "../lib/query-cache";
 import { formatDate } from "../lib/format";
@@ -809,6 +810,7 @@ function AgreementEditor({ existing }: { existing: AgreementDetail | null }) {
   const toast = useToast();
   usePageTitle(existing ? `Edit ${existing.agreementNumber}` : "New Agreement");
   const [d, setD] = useState<Draft>(() => (existing ? draftFrom(existing) : EMPTY_DRAFT));
+  const [opened] = useState(() => payload(d));
   const [busy, setBusy] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -884,11 +886,14 @@ function AgreementEditor({ existing }: { existing: AgreementDetail | null }) {
     setError("");
     try {
       const body = payload(d);
+      const changes = changedFields(opened, body);
+      // An amount is checked against its currency's decimals.
+      if ("amount" in changes) changes.currencyCode = body.currencyCode;
       const saved = existing
         ? await apiSend<{ data: AgreementDetail }>(
             `/api/agreements/${encodeURIComponent(existing.sourceId)}`,
             "PUT",
-            body,
+            changes,
           )
         : await apiSend<{ data: AgreementDetail }>("/api/agreements", "POST", {
             ...body,

@@ -28,6 +28,7 @@ import {
   useUpdateResource,
 } from "../lib/api";
 import type { GenericRow, InvoiceRow, Raw } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { useClientNames } from "../lib/client-picker";
 import { ClientPicker } from "../components/client-picker";
 import { NoteField } from "../components/form-bits";
@@ -511,6 +512,8 @@ export function TimeTrackingPage() {
   const [newEnd, setNewEnd] = useState("");
   /** The start/end an edited entry opened with, so an untouched pair doesn't rewrite its duration. */
   const [editStartEnd, setEditStartEnd] = useState("");
+  /** The entry as the edit form opened with it: only what changed is saved over it. */
+  const [openedEntry, setOpenedEntry] = useState<GenericRow | null>(null);
   /** The date of the entry being edited (YYYY-MM-DD); the server keeps its time of day. */
   const [editDate, setEditDate] = useState("");
   const [newBillable, setNewBillable] = useState(Boolean(presetClientId));
@@ -865,6 +868,7 @@ export function TimeTrackingPage() {
     setView("Day");
     setShowInlineNew(false);
     setEditingEntryId(e.sourceId);
+    setOpenedEntry(e);
     setEditingInvoiceId(entryIsOnInvoice(e) ? entryInvoiceId(e) : null);
     setNewClientId(entryClientId(e));
     setNewProjectId(entryProjectId(e));
@@ -950,16 +954,16 @@ export function TimeTrackingPage() {
       : "";
 
   const handleSaveEditedEntry = async () => {
-    const entry = editingEntry;
-    if (!entry) return cancelEditEntry();
+    if (!editingEntry) return cancelEditEntry();
+    const entry = openedEntry ?? editingEntry;
     if (editingInvoiceId) {
       try {
         await updateEntry.mutateAsync({
           sourceId: entry.sourceId,
-          body: {
-            serviceSourceId: newServiceId || null,
-            note: newNote,
-          },
+          body: changedFields(
+            { serviceSourceId: entryServiceId(entry) || null, note: entryNote(entry) },
+            { serviceSourceId: newServiceId || null, note: newNote },
+          ),
         });
       } catch (err) {
         toast(
@@ -996,15 +1000,27 @@ export function TimeTrackingPage() {
       await updateEntry.mutateAsync({
         sourceId: entry.sourceId,
         body: {
-          clientSourceId: effectiveClient || null,
-          projectSourceId: newProjectId || null,
-          serviceSourceId: newServiceId || null,
-          note: newNote,
-          billable: newBillable,
+          ...changedFields(
+            {
+              clientSourceId: entryClientId(entry) || null,
+              projectSourceId: entryProjectId(entry) || null,
+              serviceSourceId: entryServiceId(entry) || null,
+              note: entryNote(entry),
+              billable: entryIsBillable(entry),
+            },
+            {
+              clientSourceId: effectiveClient || null,
+              projectSourceId: newProjectId || null,
+              serviceSourceId: newServiceId || null,
+              note: newNote,
+              billable: newBillable,
+            },
+          ),
           ...(timeLog.canPick && newMemberId && newMemberId !== entryIdentityId(entry)
             ? { identitySourceId: newMemberId }
             : {}),
           ...(newBillable &&
+          newApplyToRetainer !== entryAppliesToRetainer(entry) &&
           retainerFor(
             effectiveClient,
             newProjectId,

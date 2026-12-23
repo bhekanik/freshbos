@@ -1223,7 +1223,10 @@ export interface PaperDocumentEditorProps {
    * Edit Client (#519): saves the chosen client's details and returns them; the document shows the
    * new name and address. Throw to report a failure. Without it there's no Edit Client.
    */
-  onUpdateClient?: (client: EditedClient) => Promise<PaperClientInfo>;
+  onUpdateClient?: (
+    client: EditedClient,
+    changed: Partial<EditedClient>,
+  ) => Promise<PaperClientInfo>;
   /** Create Tax from a line's tax picker (#519): creates the tax and returns it. Throw to report a failure. */
   onCreateTax?: (tax: NewTax) => Promise<TaxOption>;
   /**
@@ -1868,8 +1871,8 @@ export function PaperDocumentEditor({
         <EditClientModal
           client={selectedClient}
           onClose={() => setEditingClient(false)}
-          onSave={async (edited) => {
-            const saved = await onUpdateClient(edited);
+          onSave={async (edited, changed) => {
+            const saved = await onUpdateClient(edited, changed);
             setSelectedClient(saved);
             setEditingClient(false);
           }}
