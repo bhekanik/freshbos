@@ -7947,12 +7947,17 @@ function syncSecondaryContacts(
     const firstName = str(c.firstName ?? c.fname);
     const lastName = str(c.lastName ?? c.lname);
     const email = str(c.email);
-    const phone = str(c.phone ?? c.busPhone);
-    const mobilePhone = str(c.mobilePhone ?? c.mobPhone);
-    if (!firstName && !lastName && !email && !phone && !mobilePhone) continue;
     const given = str(c.sourceId ?? c.id);
-    const sourceId = given && storedIds.has(given) ? given : `contact-${crypto.randomUUID()}`;
     const prev = given && storedIds.has(given) ? storedById.get(given) : undefined;
+    // An older form may send only one phone field. An explicit empty value still clears it.
+    const phone =
+      c.phone === undefined && c.busPhone === undefined ? prev?.phone : str(c.phone ?? c.busPhone);
+    const mobilePhone =
+      c.mobilePhone === undefined && c.mobPhone === undefined
+        ? prev?.mobilePhone
+        : str(c.mobilePhone ?? c.mobPhone);
+    if (!firstName && !lastName && !email && !phone && !mobilePhone) continue;
+    const sourceId = prev?.sourceId ?? `contact-${crypto.randomUUID()}`;
     storedIds.delete(sourceId);
     const prevRaw = isRecord(prev?.rawJson) ? prev.rawJson : {};
     const normalizedEmail = normContactEmail(email);

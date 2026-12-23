@@ -1491,7 +1491,7 @@ export function ClientDetailPage() {
   // Modals
   const [statementOpen, setStatementOpen] = useState(false);
   const [addContactOpen, setAddContactOpen] = useState(false);
-  const [editingContact, setEditingContact] = useState<ContactFields & { id: string }>();
+  const [editingContact, setEditingContact] = useState<ContactRow>();
   const [newCreditOpen, setNewCreditOpen] = useState(false);
   const [newRetainerOpen, setNewRetainerOpen] = useState(false);
 
@@ -1598,14 +1598,7 @@ export function ClientDetailPage() {
 
   // Contacts for this client (primary contact + contacts in raw.contacts + /api/resources/clientContacts)
   const contactsList = (() => {
-    const rows: Array<{
-      id: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      isPrimary: boolean;
-    }> = [];
+    const rows: ContactRow[] = [];
 
     if (client.firstName || client.lastName || client.email) {
       rows.push({
@@ -1630,7 +1623,8 @@ export function ClientDetailPage() {
         firstName: String(row.firstName ?? cr.fname ?? ""),
         lastName: String(row.lastName ?? cr.lname ?? ""),
         email: String(row.email ?? cr.email ?? ""),
-        phone: String(row.phone ?? row.mobilePhone ?? ""),
+        phone: String(row.phone || row.mobilePhone || ""),
+        phoneIsMobile: !row.phone && Boolean(row.mobilePhone),
         isPrimary: false,
       });
     }
@@ -3096,7 +3090,10 @@ export function ClientDetailPage() {
               title: fullName(contact.firstName, contact.lastName) || contact.email,
               ...contact,
             });
-            toast(`Added contact ${fullName(contact.firstName, contact.lastName)}`, "success");
+            toast(
+              `Added contact ${fullName(contact.firstName, contact.lastName) || contact.email || contact.phone}`,
+              "success",
+            );
             setAddContactOpen(false);
           }}
         />
@@ -3114,10 +3111,13 @@ export function ClientDetailPage() {
                 firstName: contact.firstName,
                 lastName: contact.lastName,
                 email: contact.email,
-                phone: contact.phone,
+                [editingContact.phoneIsMobile ? "mobilePhone" : "phone"]: contact.phone,
               },
             });
-            toast(`Updated contact ${fullName(contact.firstName, contact.lastName)}`, "success");
+            toast(
+              `Updated contact ${fullName(contact.firstName, contact.lastName) || contact.email || contact.phone}`,
+              "success",
+            );
             setEditingContact(undefined);
           }}
         />
@@ -3692,6 +3692,7 @@ function ClientStatementModal({ client, onClose }: { client: ClientRow; onClose:
 }
 
 type ContactFields = { firstName: string; lastName: string; email: string; phone: string };
+type ContactRow = ContactFields & { id: string; isPrimary: boolean; phoneIsMobile?: boolean };
 
 /** Adds a contact, or edits one when `initial` is given. */
 function AddContactModal({
@@ -3742,13 +3743,10 @@ function AddContactModal({
           <div className="modal-body">
             <div className="form-grid">
               <div className="field">
-                <label htmlFor={`${id}-first`} className="req">
-                  First Name
-                </label>
+                <label htmlFor={`${id}-first`}>First Name</label>
                 <input
                   id={`${id}-first`}
                   className="input"
-                  required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                 />
@@ -3763,14 +3761,11 @@ function AddContactModal({
                 />
               </div>
               <div className="field full">
-                <label htmlFor={`${id}-email`} className="req">
-                  Email
-                </label>
+                <label htmlFor={`${id}-email`}>Email</label>
                 <input
                   id={`${id}-email`}
                   className="input"
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
