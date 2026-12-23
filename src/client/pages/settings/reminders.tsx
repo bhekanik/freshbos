@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, useSaveSettings } from "../../lib/api";
 import { Loading } from "../../components/ui";
-import { Field, TextField } from "../../components/form-bits";
+import { Field, TextField, useLockWhileSaving } from "../../components/form-bits";
 import { useToast } from "../../components/toast";
 import { LateFeeEditor, ReminderRowsEditor } from "../../components/late-payments";
 import {
@@ -31,6 +31,7 @@ export function RemindersSettings() {
   const toast = useToast();
   const qc = useQueryClient();
   const save = useSaveSettings("reminders");
+  const lock = useLockWhileSaving(save.isPending);
   const q = useQuery({
     queryKey: ["settings", "reminders"],
     queryFn: async () =>
@@ -57,7 +58,7 @@ export function RemindersSettings() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <div {...lock} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <div>
         {heading(
           "Payment Reminders",
