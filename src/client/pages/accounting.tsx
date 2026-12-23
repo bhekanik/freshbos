@@ -1139,11 +1139,7 @@ export function JournalEntriesPage() {
         const { draft, ...opened } = openedEntry ?? {};
         const { lines: _, ...header } = entry;
         const changes = changedFields(opened, header);
-        // The lines carry the entry's memo and its currency's decimals, so those send them too.
-        const sendLines =
-          JSON.stringify(draft) !== JSON.stringify(draftLines) ||
-          "description" in changes ||
-          "currencyCode" in changes;
+        const sendLines = JSON.stringify(draft) !== JSON.stringify(draftLines);
         await updateManualEntry.mutateAsync({
           sourceId: editingEntryId,
           body: { ...changes, ...(sendLines ? { lines } : {}) },

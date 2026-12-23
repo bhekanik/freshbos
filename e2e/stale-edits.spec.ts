@@ -245,7 +245,9 @@ test("editing a trip's purpose keeps a distance corrected elsewhere", async ({ p
   expect(Number(saved.distance)).toBe(21);
 });
 
-test("renaming a journal entry keeps lines corrected elsewhere", async ({ page }) => {
+test("changing a journal entry's name and memo keeps lines corrected elsewhere", async ({
+  page,
+}) => {
   const accounts = await api<{ data: Row[] }>(
     page,
     "GET",
@@ -263,13 +265,19 @@ test("renaming a journal entry keeps lines corrected elsewhere", async ({ page }
   await page.goto("/journal-entries");
   const row = page.getByRole("row").filter({ hasText: entry.name }).first();
   await expect(row).toBeVisible();
-  await change(page, "manualJournalEntries", entry.sourceId, { lines: lines(25) });
+  const corrected = lines(25);
+  await change(page, "manualJournalEntries", entry.sourceId, {
+    lines: [corrected[0], { ...corrected[1], description: "Separate memo" }],
+  });
   await row.click();
   await page.getByLabel(/^Entry Name/).fill(`${entry.name} balances`);
+  await page.getByLabel("Description / Memo").fill("Opening balances");
   await saveDialog(page, "Save Changes", `/manualJournalEntries/${entry.sourceId}`);
   const saved = await read(page, "manualJournalEntries", entry.sourceId);
   expect(saved.name).toBe(`${entry.name} balances`);
   expect(Number(saved.linesJson[0].debit)).toBe(25);
+  expect(saved.linesJson[0].description).toBe("Opening balances");
+  expect(saved.linesJson[1].description).toBe("Separate memo");
 });
 
 test("saving a client's notes keeps an address changed elsewhere", async ({ page }) => {
