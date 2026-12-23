@@ -1408,6 +1408,7 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
     catalogItems,
     availableTaxes,
     clientsList,
+    clientLoading,
     loading: resourcesLoading,
   } = usePaperEditorResources([
     template.data?.data?.clientSourceId,
@@ -1429,7 +1430,12 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
     businessTermsDays;
   const effectiveSettings = settings ?? templateSettingsFrom(tpl, today, termsDays);
 
-  if ((templateId && template.isLoading) || (fromInvoiceId && fromInvoice.isLoading))
+  // Start with the client's terms so its arrival can't reset edits or the unsaved-changes guard.
+  if (
+    clientLoading ||
+    (templateId && template.isLoading) ||
+    (fromInvoiceId && fromInvoice.isLoading)
+  )
     return <Loading />;
   if (templateId && !tpl)
     return (
@@ -1496,8 +1502,7 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
   return (
     <PaperDocumentEditor
       {...editorActions}
-      // Remount once the template, the invoice or the clients arrive, so the editor starts from them.
-      key={`${tpl?.sourceId ?? fromInvoiceId ?? "new"}-${clientsList.length > 0}`}
+      key={tpl?.sourceId ?? fromInvoiceId ?? preselectedClientId ?? "new"}
       type="invoice"
       mode={tpl ? "edit" : "new"}
       heading={
