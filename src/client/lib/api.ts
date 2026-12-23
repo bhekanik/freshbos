@@ -461,6 +461,26 @@ export function invalidateResource(qc: QueryInvalidator, resource: string) {
   void invalidateFinancialViews(qc);
 }
 
+/**
+ * The active invoices with these numbers (an imported file's), read 200 numbers at a time: never
+ * every invoice (#505). `anyStatus`: archived and deleted ones too, whose numbers are taken as well.
+ */
+export async function fetchInvoicesByNumbers(
+  numbers: string[],
+  opts?: { anyStatus?: boolean },
+): Promise<InvoiceRow[]> {
+  const wanted = Array.from(new Set(numbers.map((n) => n.trim()).filter(Boolean)));
+  const out: InvoiceRow[] = [];
+  for (let i = 0; i < wanted.length; i += 200) {
+    const part = wanted.slice(i, i + 200);
+    const res = await apiGet<{ data: { rows: InvoiceRow[] } }>(
+      `/api/invoices/list?numbers=${encodeURIComponent(JSON.stringify(part))}${opts?.anyStatus ? "&anyStatus=1" : ""}`,
+    );
+    out.push(...res.data.rows);
+  }
+  return out;
+}
+
 export function useDeleteResource(resource: string) {
   const qc = useQueryClient();
   return useMutation({
