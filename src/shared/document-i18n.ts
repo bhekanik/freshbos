@@ -2719,7 +2719,7 @@ const NL: Dictionary = {
   signConsent:
     "Ik ga ermee akkoord dit document elektronisch te ondertekenen en accepteer de voorwaarden.",
   submitting: "Bezig met verzenden…",
-  documentChanged: "Dit document is gewijzigd. Controleer het opnieuw voordat je ondertekent.",
+  documentChanged: "Dit document is gewijzigd. Controleer het opnieuw voordat u ondertekent.",
   acceptError:
     "We konden uw acceptatie niet vastleggen. Controleer uw verbinding en probeer het opnieuw.",
   fromBusiness: "{document} {number} van {business}",
