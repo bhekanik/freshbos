@@ -1668,20 +1668,31 @@ type InvoiceImportResult = {
   differing: string[];
 };
 
+function invoiceCsvInput(csvText: string) {
+  const { rows, lines } = parseCsvRecords(csvText);
+  return { csvText, rows, lines, headers: Object.keys(rows[0] ?? {}) };
+}
+
 function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [csvText, setCsvText] = useState("");
+  const [{ csvText, rows, lines, headers }, setCsv] = useState(() => invoiceCsvInput(""));
   const [chosen, setChosen] = useState<Partial<InvoiceCsvMapping>>({});
   const [chosenOrder, setChosenOrder] = useState<DateOrder | "">("");
   const [status, setStatus] = useState<"sent" | "draft">("sent");
   const [withDiffering, setWithDiffering] = useState(false);
   const changeCsv = (text: string) => {
-    // The same header row keeps the columns picked by hand: only a cell was corrected.
-    if (text.split("\n", 1)[0] !== csvText.split("\n", 1)[0]) setChosen({});
+    let next;
+    try {
+      next = invoiceCsvInput(text);
+    } catch (err) {
+      toast(errorMessage(err), "error");
+      next = invoiceCsvInput("");
+    }
+    if (JSON.stringify(next.headers) !== JSON.stringify(headers)) setChosen({});
     setChosenOrder("");
     setWithDiffering(false);
-    setCsvText(text);
+    setCsv(next);
   };
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<InvoiceImportResult | null>(null);
@@ -1694,8 +1705,6 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
     [],
   );
 
-  const { rows, lines } = useMemo(() => parseCsvRecords(csvText), [csvText]);
-  const headers = useMemo(() => Object.keys(rows[0] ?? {}), [rows]);
   const mapping = useMemo(() => ({ ...guessInvoiceColumns(rows), ...chosen }), [rows, chosen]);
   const fileOrder = useMemo(() => invoiceDateOrder(rows, mapping), [rows, mapping]);
   const dateOrder = fileOrder === "ask" ? chosenOrder || null : fileOrder;

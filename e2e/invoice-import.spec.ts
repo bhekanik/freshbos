@@ -93,7 +93,7 @@ test("a replacement CSV needs its own date order and approval for differences", 
   page,
 }) => {
   const csv = (n: string) => `Invoice No,Date,Client,Amount,Total\n${n},01/02/2025,Acme,120,100`;
-  const dialog = await openImport(page, csv(uniq("First")));
+  const dialog = await openImport(page, csv(uniq("First")).replace("\n", "\r\n"));
   const order = dialog.getByLabel("Dates are written");
   await order.selectOption("day");
   await dialog.locator("#invoice-import-notes").selectOption("Client");
@@ -102,8 +102,15 @@ test("a replacement CSV needs its own date order and approval for differences", 
   await expect(order).toHaveValue("");
   await order.selectOption("month");
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
-  // The same header row, so the column picked by hand still holds.
+  // The textarea normalizes the upload's CRLF to LF, but the headers are unchanged.
   await expect(dialog.locator("#invoice-import-notes")).toHaveValue("Client");
+
+  // A blank first line doesn't make two different headers the same.
+  const third = "\n" + csv(uniq("Third"));
+  await dialog.getByLabel("CSV Content").fill(third);
+  await dialog.locator("#invoice-import-notes").selectOption("Client");
+  await dialog.getByLabel("CSV Content").fill(third.replace("Total", "Notes"));
+  await expect(dialog.locator("#invoice-import-notes")).toHaveValue("Notes");
 });
 
 test("all differences are visible even past the usual preview limit", async ({ page }) => {
