@@ -13,12 +13,17 @@ import { businessStorageKey } from "./tab-business";
 
 export function useClosedBanner(id: string) {
   const qc = useQueryClient();
-  const member = qc.getQueryData<SessionState>(SESSION_QUERY_KEY)?.user?.id;
+  const session = qc.getQueryData<SessionState>(SESSION_QUERY_KEY);
+  const member = session?.user?.id;
   const queryKey = ["closed-banners", member];
   const legacyKey = `bosbooks:onboard:${id}`;
   const localKey = businessStorageKey(`${legacyKey}:${member}`);
   const query = useQuery({
     queryKey,
+    // Render the right height on the first frame, even if the next read is slow or fails.
+    initialData: session?.closedBanners,
+    initialDataUpdatedAt: qc.getQueryState(SESSION_QUERY_KEY)?.dataUpdatedAt,
+    gcTime: Infinity,
     queryFn: () => apiGet<{ data: string[] }>("/api/closed-banners").then((r) => r.data),
     staleTime: 5 * 60_000,
     meta: { silentError: true },

@@ -23,6 +23,9 @@ it("keeps each closed block once, next to the dashboard layout", async () => {
   await close("projects-v1");
   await close("clients-page-v2");
   expect(await closed()).toEqual(["clients-page-v2", "projects-v1"]);
+  expect((await app.request("GET", "/api/auth/session")).json.closedBanners).toEqual(
+    await closed(),
+  );
   expect((await app.request("GET", "/api/dashboard/layout")).json.data).toEqual(layout);
   expect((await close("<b>")).status).toBe(400);
 });

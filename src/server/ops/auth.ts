@@ -42,6 +42,7 @@ import type { PersonalProfile } from "../directory/service";
 import { defineOp, OpError } from "./types";
 import type { OpContext } from "./types";
 import { rateLimitIp } from "../client-ip";
+import { readClosed } from "./closed-banners";
 
 const GENERIC_LOGIN_ERROR = "Invalid email/username or password";
 const INVALID_LINK = "This link is invalid or has expired.";
@@ -82,14 +83,16 @@ export const session = defineOp({
       .touchMembership(ctx.session.userSourceId, ctx.session.member.roleLabel)
       .catch(() => null);
     // A profile changed in another business (#729) shows here too.
+    const closedBanners = readClosed(ctx).closed;
     if (profile && applyPersonalProfile(ctx, ctx.session.member, profile)) {
       const fresh = getTeamMemberByUserId(ctx.db, ctx.session.userSourceId)!;
       return {
         ...(await buildSessionPayload(ctx.services, fresh)),
+        closedBanners,
         businessId: await ctx.services.identity.businessId(),
       };
     }
-    return { ...payload, businessId: await ctx.services.identity.businessId() };
+    return { ...payload, closedBanners, businessId: await ctx.services.identity.businessId() };
   },
 });
 

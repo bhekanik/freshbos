@@ -36,6 +36,7 @@ export type SessionState = {
   needsSetup: boolean;
   user: SessionUser | null;
   business: SessionBusiness | null;
+  closedBanners?: string[];
   permissions: SessionPermissions;
   /** Set only on the public demo (docs/demo.md): when the visitor's demo ends, once they have one. */
   demo?: { expiresAt: number | null } | null;
@@ -148,6 +149,7 @@ export async function fetchSession(): Promise<SessionState> {
     needsSetup,
     user,
     business: authenticated ? normalizeBusiness(data.business ?? data.activeBusiness) : null,
+    closedBanners: Array.isArray(data.closedBanners) ? data.closedBanners : undefined,
     permissions,
     demo: normalizeDemo(data.demo),
   };

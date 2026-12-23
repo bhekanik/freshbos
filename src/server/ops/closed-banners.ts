@@ -15,7 +15,7 @@ export const CloseBannerInput = z.object({ id: ClosedIds.element });
 
 const KEY = "closedBanners";
 
-function readClosed(ctx: OpContext) {
+export function readClosed(ctx: OpContext) {
   const row = ctx.db
     .select({ rawJson: users.rawJson })
     .from(users)

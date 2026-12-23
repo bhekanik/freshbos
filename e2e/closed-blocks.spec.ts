@@ -45,9 +45,8 @@ test("an introduction block closed in one browser stays closed in another", asyn
   const { cookies } = await page.context().storageState();
   const other = await browser.newContext({ storageState: { cookies, origins: [] } });
   const second = await other.newPage();
-  const loaded = second.waitForResponse((r) => r.url().endsWith("/api/closed-banners"));
+  await second.route("**/api/closed-banners", (route) => route.abort());
   await second.goto("/retainers");
-  await loaded;
   await expect(second.getByRole("heading", { name: "Retainers", exact: true })).toBeVisible();
   await expect(second.getByRole("region", { name: headline })).toBeHidden();
   // Only that one: another page's block still shows.
