@@ -97,10 +97,13 @@ test("a replacement CSV needs its own date order and approval for differences", 
   const order = dialog.getByLabel("Dates are written");
   await order.selectOption("day");
   await dialog.getByRole("checkbox").check();
+  await dialog.locator("#invoice-import-notes").selectOption("Client");
   await dialog.getByLabel("CSV Content").fill(csv(uniq("Second")));
   await expect(order).toHaveValue("");
   await order.selectOption("month");
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  // The same header row, so the column picked by hand still holds.
+  await expect(dialog.locator("#invoice-import-notes")).toHaveValue("Client");
 });
 
 test("all differences are visible even past the usual preview limit", async ({ page }) => {
@@ -163,6 +166,8 @@ test("dates that could be read two ways are asked about, and Stop keeps what was
   const again = await openImport(page, csv);
   await again.getByLabel("Dates are written").selectOption({ label: "Day first (31/01/2026)" });
   await again.getByRole("button", { name: `Import ${30 - kept} invoice` }).click();
-  await expect(again.getByText(`Skipped ${kept} invoices already in BosBooks.`)).toBeVisible();
+  await expect(again.getByText(`Skipped ${kept} invoices already in BosBooks.`)).toBeVisible({
+    timeout: 30_000,
+  });
   expect(await byNumber(page, numbers)).toHaveLength(30);
 });

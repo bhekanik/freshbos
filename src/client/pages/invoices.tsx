@@ -1677,7 +1677,8 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<"sent" | "draft">("sent");
   const [withDiffering, setWithDiffering] = useState(false);
   const changeCsv = (text: string) => {
-    setChosen({});
+    // The same header row keeps the columns picked by hand: only a cell was corrected.
+    if (text.split("\n", 1)[0] !== csvText.split("\n", 1)[0]) setChosen({});
     setChosenOrder("");
     setWithDiffering(false);
     setCsvText(text);
@@ -1875,28 +1876,30 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
         {result ? (
           <>
             <div className="modal-body">
-              <p style={{ margin: 0 }}>
-                Imported{" "}
-                <strong>
-                  {[
-                    ...(result.sent > 0 || result.drafts === 0
-                      ? [plural(result.sent, "sent invoice")]
-                      : []),
-                    ...(result.drafts > 0 ? [plural(result.drafts, "draft")] : []),
-                  ].join(" and ")}
-                </strong>
-                {result.clients > 0 ? ` and added ${plural(result.clients, "client")}` : ""}.
-                {result.existed.length > 0
-                  ? ` Skipped ${plural(result.existed.length, "invoice")} already in BosBooks.`
-                  : ""}
-              </p>
-              {result.existed.length > 0 ? (
-                <ul style={listStyle}>
-                  {result.existed.map((r) => (
-                    <li key={r}>{r}</li>
-                  ))}
-                </ul>
-              ) : null}
+              <div>
+                <p style={{ margin: 0 }}>
+                  Imported{" "}
+                  <strong>
+                    {[
+                      ...(result.sent > 0 || result.drafts === 0
+                        ? [plural(result.sent, "sent invoice")]
+                        : []),
+                      ...(result.drafts > 0 ? [plural(result.drafts, "draft")] : []),
+                    ].join(" and ")}
+                  </strong>
+                  {result.clients > 0 ? ` and added ${plural(result.clients, "client")}` : ""}.
+                  {result.existed.length > 0
+                    ? ` Skipped ${plural(result.existed.length, "invoice")} already in BosBooks.`
+                    : ""}
+                </p>
+                {result.existed.length > 0 ? (
+                  <ul style={listStyle}>
+                    {result.existed.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
               {result.left > 0 ? (
                 <p style={{ margin: 0 }}>
                   Stopped with {plural(result.left, "invoice")} to go. Import the same file again to
