@@ -183,7 +183,7 @@ export const FRESHBOOKS_EXPENSE_CATEGORIES: readonly StarterMainCategory[] = [
   },
 ];
 
-/** The 13 starter categories earlier versions of Freshbos seeded (kept for import folding). */
+/** The 13 starter categories earlier versions of BosBooks seeded (kept for import folding). */
 export const LEGACY_STARTER_CATEGORY_NAMES: readonly string[] = [
   "Advertising & Marketing",
   "Bank Fees",
@@ -243,7 +243,7 @@ for (const item of FRESHBOOKS_EXPENSE_CATEGORIES) {
   }
 }
 
-/** Visuals for legacy Freshbos starter categories so existing businesses keep crisp colored icons. */
+/** Visuals for legacy BosBooks starter categories so existing businesses keep crisp colored icons. */
 const LEGACY_VISUALS = new Map<string, ExpenseCategoryVisual>([
   [normalizeExpenseCategoryKey("Advertising & Marketing"), { icon: "megaphone", color: "#F7627C" }],
   [normalizeExpenseCategoryKey("Rent"), { icon: "home", color: "#93C641" }],

@@ -1153,7 +1153,7 @@ export async function emailClientSignInLink(
   if (!base)
     throw new OpError(
       503,
-      "Set APP_URL first: the email links to your Freshbos address, and it isn't known yet.",
+      "Set APP_URL first: the email links to your BosBooks address, and it isn't known yet.",
     );
   const config = resolveEmailTransportConfig(ctx.db);
   const transport = createEmailTransport(config);

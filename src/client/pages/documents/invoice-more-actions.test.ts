@@ -54,7 +54,7 @@ describe("invoice More Actions (#1018)", () => {
     ]);
   });
 
-  it("a sent invoice: FreshBooks' items first, then payments, then Freshbos' extras", () => {
+  it("a sent invoice: FreshBooks' items first, then payments, then BosBooks' extras", () => {
     expect(invoiceMoreActions(state({ canChargeCard: true }))).toEqual([
       "print",
       "sendReminder",

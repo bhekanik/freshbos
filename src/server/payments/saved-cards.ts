@@ -5,7 +5,7 @@
  *   (./card-setup.ts, also from the owner's "Request card details" email), or when they pay one of their invoices through Stripe
  *   Checkout while one of their recurring templates has auto-bill on (src/server/ops/public.ts asks
  *   Checkout to save it; the webhook in src/server/ops/stripe.ts stores it). It stays in Stripe:
- *   Freshbos keeps Stripe's customer and payment method IDs, the brand or bank, last 4 and expiry,
+ *   BosBooks keeps Stripe's customer and payment method IDs, the brand or bank, last 4 and expiry,
  *   and for a bank account the mandate it's debited under. A client can have several (#1252), one of
  *   them the default; a newly added one becomes the default unless whoever added it said otherwise.
  * - A recurring template can name the saved method AutoPay charges (recurring_profiles.
@@ -274,7 +274,7 @@ export function storeSavedCard(
 
 /**
  * Takes the method a new one replaced off the client's Stripe customer, as when it's removed, so no
- * old card stays attached in Stripe. A failure leaves it attached but unused by Freshbos, and is
+ * old card stays attached in Stripe. A failure leaves it attached but unused by BosBooks, and is
  * logged. Call it after the transaction that saved the new method.
  */
 export async function detachReplacedMethod(
@@ -381,7 +381,7 @@ export function forgetMandate(
 export function savedCardDto(row: SavedCardRow) {
   const bank = isBankMethodType(row.methodType);
   return {
-    /** Freshbos's id for this saved method (what a recurring template names). */
+    /** BosBooks's id for this saved method (what a recurring template names). */
     id: row.id,
     /** The client's default method: AutoPay charges it unless a template names another. */
     isDefault: Boolean(row.isDefault),
@@ -957,7 +957,7 @@ export async function autoBillInvoice(
     // Still no answer: the charge may have gone through. Keep the pay link off and let the owner check
     // Stripe; payment_intent.succeeded or payment_failed settles it when it arrives. Never retried
     // automatically, so it can't be charged twice.
-    const message = `Stripe didn't answer, so it's not known yet whether ${method === "bank" ? "the account was debited" : "the card was charged"}. Freshbos is confirming it with Stripe; the invoice's pay link is off until then.`;
+    const message = `Stripe didn't answer, so it's not known yet whether ${method === "bank" ? "the account was debited" : "the card was charged"}. BosBooks is confirming it with Stripe; the invoice's pay link is off until then.`;
     setAutoBillState(db, invoiceSourceId, {
       status: "pending",
       stripeHasIt: result.stripeHasIt === true,

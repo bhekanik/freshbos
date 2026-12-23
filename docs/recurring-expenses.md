@@ -46,5 +46,5 @@ icon), in reports, and can be billed to a client. Attach that period's receipt t
   is paused and the reason is shown in the list. Fix it and resume: the missed date is created then.
 - **Moving from FreshBooks.** Recurring expenses (FreshBooks expense profiles) import **Paused**, with
   FreshBooks' next date when it has one, so an expense isn't recorded by both apps. When you're
-  ready, delete it in FreshBooks, then resume it in Freshbos. Expenses FreshBooks created from it stay
+  ready, delete it in FreshBooks, then resume it in BosBooks. Expenses FreshBooks created from it stay
   linked to it. A later re-import never changes the schedule of one you've resumed.

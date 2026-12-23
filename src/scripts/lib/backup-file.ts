@@ -113,7 +113,7 @@ export async function* backupSqlLines(
   stats.fileKeys = [];
   stats.databaseFileKeys = new Set();
   const tables = sortTablesForRestore(listing.tables);
-  yield `-- Freshbos backup of ${options.source} at ${listing.exportedAt}\n`;
+  yield `-- BosBooks backup of ${options.source} at ${listing.exportedAt}\n`;
   yield "-- Restore with: pnpm run restore --file <this file>\n";
   // Clear every table first (children before parents), then insert.
   for (const t of [...tables].reverse()) yield `DELETE FROM ${ident(t.name)};\n`;
@@ -350,7 +350,7 @@ export function parseBackupSql(text: string): ParsedBackup {
   // The backup's tables: every table it clears (in restore order) and every table it fills.
   const names = [...new Set([...[...deleted].reverse(), ...tables.keys()])];
   if (!names.length)
-    throw new BackupFormatError("The file has no tables: is it a Freshbos backup?");
+    throw new BackupFormatError("The file has no tables: is it a BosBooks backup?");
   return {
     tables: sortTablesForRestore(
       names.map((name) => {

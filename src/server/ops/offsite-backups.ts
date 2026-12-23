@@ -533,7 +533,7 @@ export const googleCallback = defineOp({
       if (!refreshToken) {
         throw new OpError(
           400,
-          "Google didn't return a refresh token. Remove Freshbos from your Google Account third-party access settings and connect again.",
+          "Google didn't return a refresh token. Remove BosBooks from your Google Account third-party access settings and connect again.",
         );
       }
       const [accountEmail, folder] = await Promise.all([

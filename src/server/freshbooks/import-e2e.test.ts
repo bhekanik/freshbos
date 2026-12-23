@@ -262,7 +262,7 @@ describe("FreshBooks import end to end", () => {
     expect(count("time_entries")).toBe(5);
     expect(count("recurring_profiles")).toBe(3);
 
-    // Statuses as FreshBooks shows them, in Freshbos' words.
+    // Statuses as FreshBooks shows them, in BosBooks' words.
     const statuses = Object.fromEntries(
       (
         app.sqlite.prepare("SELECT source_id AS id, status FROM invoices").all() as Array<{
@@ -407,7 +407,7 @@ describe("FreshBooks import end to end", () => {
   it("imports amounts and rates with more decimals than a typed one may have, as stored, and runs their templates (#717)", async () => {
     const { app, fb, run } = await setup({ perPage: 50 });
     const data = fb.state.data;
-    // FreshBooks keeps more precision than Freshbos lets anyone type: these must import as they are.
+    // FreshBooks keeps more precision than BosBooks lets anyone type: these must import as they are.
     data.items[0]!.unit_cost = { ...data.items[0]!.unit_cost, amount: "12.34567" };
     data.expenses[0]!.amount = { ...data.expenses[0]!.amount, amount: "77.777" };
     const profileLine = data.invoiceProfiles[0]!.lines[0]!;
@@ -545,7 +545,7 @@ describe("FreshBooks import end to end", () => {
     };
     const expense = (id: string) =>
       app.sqlite.prepare("SELECT amount, date FROM expenses WHERE source_id = ?").get(id);
-    // Corrected in Freshbos before closing the books: one expense in what becomes the closed
+    // Corrected in BosBooks before closing the books: one expense in what becomes the closed
     // period, one after it, and one moved into the closed period that FreshBooks later deletes.
     await edit("91001", { amount: "50.00" });
     await edit("91007", { amount: "30.00" });
@@ -636,7 +636,7 @@ describe("FreshBooks import end to end", () => {
       return rest;
     };
     const closed = asOfLock();
-    // A payment recorded in Freshbos on an imported invoice.
+    // A payment recorded in BosBooks on an imported invoice.
     const local = await app.request("POST", "/api/resources/payments", {
       invoiceSourceId: "73012",
       amount: 50,
@@ -651,7 +651,7 @@ describe("FreshBooks import end to end", () => {
     fb.deleteRecord("otherIncomes", 1502); // open period
     fb.deleteRecord("invoices", 73013); // open period, unpaid
     fb.deleteRecord("payments", 81006); // 2025-03-20: in the closed period
-    fb.deleteRecord("invoices", 73012); // has the payment recorded in Freshbos
+    fb.deleteRecord("invoices", 73012); // has the payment recorded in BosBooks
     fb.deleteRecord("otherIncomes", 1501); // one of several records of a bank transaction
     app.sqlite.exec(
       "INSERT INTO bank_transaction_matches (bank_transaction_source_id, match_type, created_at) VALUES ('tx-1', 'multiple', '2025-06-01')",
@@ -747,7 +747,7 @@ describe("FreshBooks import end to end", () => {
     const { app, run, count } = await setup({ perPage: 50 });
     expect((await run()).status).toBe("completed");
 
-    // Lines land on the Freshbos account with the same number (Cash 1000), else the same name
+    // Lines land on the BosBooks account with the same number (Cash 1000), else the same name
     // (Equipment); a missing account (Depreciation Expense) or sub-account is added to the chart.
     const lines = app.sqlite
       .prepare(

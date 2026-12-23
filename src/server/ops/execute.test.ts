@@ -66,7 +66,7 @@ describe("executeOp", () => {
       undefined,
       meta("GET", "/api/setup/status"),
     );
-    expect(status).toMatchObject({ ok: true, data: { needsSetup: true, appName: "Freshbos" } });
+    expect(status).toMatchObject({ ok: true, data: { needsSetup: true, appName: "BosBooks" } });
 
     const done = await executeOp(deps, "setup.complete", setupInput, meta("POST", "/api/setup"));
     expect(done.ok).toBe(true);

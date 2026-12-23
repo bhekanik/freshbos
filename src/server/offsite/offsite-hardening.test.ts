@@ -309,7 +309,7 @@ describe("capped reads", () => {
 });
 
 describe("backup file header", () => {
-  it("refuses a chunk size bigger than Freshbos writes, before deriving the key", async () => {
+  it("refuses a chunk size bigger than BosBooks writes, before deriving the key", async () => {
     const header = new Uint8Array(HEADER_BYTES);
     header.set(new TextEncoder().encode("FBOSENC1"));
     new DataView(header.buffer).setUint32(8, 1000);

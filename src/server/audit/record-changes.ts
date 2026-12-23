@@ -447,7 +447,7 @@ export type RecordHistoryEntry = {
   timeZone: string;
   type: string;
   action: AuditAction;
-  /** Who did it: a team member's name, or "System" for Freshbos itself (webhooks, schedules). */
+  /** Who did it: a team member's name, or "System" for BosBooks itself (webhooks, schedules). */
   actor: string;
   changes: AuditFieldChange[];
   /** The change in one line, as the Audit Log report shows it. */
@@ -509,7 +509,7 @@ type RecordEventFn = (type: string, source: string, payload: Record<string, unkn
 export const AUTOMATIC_AUDIT_PREFIX = "audit.";
 
 /**
- * The audit trail for changes Freshbos makes by itself: a Stripe or PayPal payment, a recurring
+ * The audit trail for changes BosBooks makes by itself: a Stripe or PayPal payment, a recurring
  * invoice or expense, a late fee, a retainer invoice. Call `watch` before changing an existing
  * record and `created` after making one; `record` then writes one `audit.<resource>.<action>`
  * event per record that changed, with `actor` ("System", "Stripe", ...) as who did it. These

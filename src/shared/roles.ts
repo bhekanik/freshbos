@@ -33,7 +33,7 @@ export type ModuleKey =
  *   other business is that business's to manage).
  * - canCreateBusiness: they may create a business from this one. Owners only, unless an owner gives
  *   it to someone.
- * - canManageBilling: reserved. Freshbos is self-hosted, with no subscription or plan to manage, so
+ * - canManageBilling: reserved. BosBooks is self-hosted, with no subscription or plan to manage, so
  *   it gates nothing and Team Members doesn't show it. It stays in the data so saved permissions and
  *   the roles API keep their shape.
  */

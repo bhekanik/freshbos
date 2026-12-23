@@ -908,7 +908,7 @@ describe("PayPal", () => {
     expect(paypal.posts("/v1/notifications/verify-webhook-signature")).toHaveLength(before);
   });
 
-  it("refunds a PayPal payment from Freshbos and syncs a refund made in PayPal", async () => {
+  it("refunds a PayPal payment from BosBooks and syncs a refund made in PayPal", async () => {
     const s = await setup();
     const paypal = fakePayPal();
     const inv = s.sentInvoice(100);
@@ -1014,7 +1014,7 @@ describe("PayPal", () => {
     expect(paypal.orders.get("ORDER1")!.refunds).toHaveLength(1);
     expect(s.payments(inv)[0].amount).toBe("60.00");
 
-    // Once more after it's recorded: answered from Freshbos, without asking PayPal again.
+    // Once more after it's recorded: answered from BosBooks, without asking PayPal again.
     const again = await s.t.request("POST", path, { requestId: "req-lost-paypal-1" });
     expect(again.json).toMatchObject({ replayed: true, refund: { id: "REF1" } });
     expect(paypal.posts(/\/refund$/)).toHaveLength(1);
@@ -1127,7 +1127,7 @@ describe("PayPal", () => {
   });
 });
 
-// PayPal takes HUF and TWD in whole units while Freshbos keeps cents (#535): the same rules as
+// PayPal takes HUF and TWD in whole units while BosBooks keeps cents (#535): the same rules as
 // Stripe's charge steps (#523). A full balance is charged rounded up, the excess booked as Card
 // Rounding income; a tip takes the rounding; a partial amount between whole units is refused.
 describe("PayPal whole-unit currencies (HUF, TWD)", () => {

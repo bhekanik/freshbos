@@ -29,7 +29,7 @@ describe("refund request ids", () => {
     expect(pendingRefundRequest("pay-1", store)).toBeNull();
   });
 
-  it("treats a lost or proxy-mangled response as unknown, and Freshbos' answers as final", () => {
+  it("treats a lost or proxy-mangled response as unknown, and BosBooks' answers as final", () => {
     expect(refundOutcomeUnknown(new TypeError("Failed to fetch"))).toBe(true);
     expect(refundOutcomeUnknown(new ApiError(502, "Bad gateway", "<html>502</html>"))).toBe(true);
     expect(refundOutcomeUnknown(new ApiError(502, "x", { ok: false, uncertain: true }))).toBe(true);

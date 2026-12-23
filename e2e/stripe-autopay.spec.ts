@@ -102,7 +102,7 @@ test("AutoPay: the card saved with a Checkout payment pays the next recurring in
   expect(unpaid.outstanding).toBe("90.00");
   expect(unpaid.paymentStatus).not.toBe("paid");
 
-  // A refund made in the Stripe dashboard reaches Freshbos through charge.refunded.
+  // A refund made in the Stripe dashboard reaches BosBooks through charge.refunded.
   await mockControl(page, "refunds", { payment_intent: firstIntent.id, amount: 2000 });
   await expect.poll(async () => (await invoiceRow(page, first.sourceId)).outstanding).toBe("20.00");
   expect((await onlyPayment(page, first.sourceId)).amount).toBe("100.00");
@@ -241,7 +241,7 @@ test("a Checkout paid while the webhook was down is recorded when the client com
   await page.waitForTimeout(500);
   expect((await invoiceRow(page, invoice.sourceId)).outstanding).toBe("75.00");
 
-  // Back on the invoice (Checkout's success page, or opening it again): Freshbos reads the session
+  // Back on the invoice (Checkout's success page, or opening it again): BosBooks reads the session
   // from Stripe, finds it paid and records it, once (#830), so there's nothing left to pay.
   await checkout.page.goto(checkout.shareUrl);
   await expect

@@ -163,7 +163,7 @@ test("a refund with no answer is sent again as the same refund, also after a ref
   const amount = dialog.getByLabel("Amount (USD)");
   await amount.fill("100");
   await refund.click();
-  await expect(page.getByText("Freshbos couldn't confirm the refund with Stripe")).toBeVisible();
+  await expect(page.getByText("BosBooks couldn't confirm the refund with Stripe")).toBeVisible();
 
   // A misplaced separator stops the next try before it is sent, and says why.
   await amount.fill("1,00.00");

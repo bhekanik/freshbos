@@ -1,7 +1,7 @@
-# The Freshbos website
+# The BosBooks website
 
 `website/` holds the project's public website: a landing page and a feature list, with a
-**Try the demo** button. It's separate from the app. You don't need it to run Freshbos, and
+**Try the demo** button. It's separate from the app. You don't need it to run BosBooks, and
 deploying the app (`pnpm run deploy`) never deploys it.
 
 It's plain HTML and CSS with no JavaScript and no build step, served by its own small
@@ -82,6 +82,6 @@ Check every screenshot for real names, emails and amounts before you commit it.
 
 ## Wording
 
-The brand is **Freshbos**. Mention FreshBooks only as the import source and the parity target,
-and never suggest Freshbos is affiliated with it: any page that names FreshBooks also says it
+The brand is **BosBooks**. Mention FreshBooks only as the import source and the parity target,
+and never suggest BosBooks is affiliated with it: any page that names FreshBooks also says it
 isn't (the test checks).

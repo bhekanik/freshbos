@@ -163,7 +163,7 @@ export async function runAutoBillRetriesStep(
     }
     return autoBillRetriesPendingAt(deps.db, now.getTime());
   } catch (err) {
-    console.error("[Freshbos] Automatic payment retries failed", err);
+    console.error("[BosBooks] Automatic payment retries failed", err);
     return null;
   }
 }

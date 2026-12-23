@@ -675,7 +675,7 @@ describe("Settings → Backups: download and upload", { timeout: 30_000 }, () =>
     );
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toMatch(
-      /attachment; filename="freshbos-backup-/,
+      /attachment; filename="bosbooks-backup-/,
     );
     const downloaded = await res.text();
     expect(downloaded).toContain("O''Brien & Co; Ltd");

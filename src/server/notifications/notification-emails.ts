@@ -1418,7 +1418,7 @@ function creditMessages(ctx: Context, p: Record<string, unknown>): QueuedEmail[]
 }
 
 /**
- * A refund: of an online payment (made in Freshbos or in Stripe; Settings → Notifications → "A
+ * A refund: of an online payment (made in BosBooks or in Stripe; Settings → Notifications → "A
  * refund is made"), or of a credit when "Email the client" was ticked.
  */
 function refundMessages(ctx: Context, type: string, p: Record<string, unknown>): QueuedEmail[] {
@@ -2069,7 +2069,7 @@ function autoBillFailureMessages(
               ? [
                   `The automatic ${bank ? "debit" : "charge"} for invoice ${number} (${money}) is being confirmed with Stripe. Stripe didn't answer, so it's not known yet whether ${bank ? "the account was debited" : "the card was charged"}; it may well have gone through.`,
                   "",
-                  "Freshbos checks with Stripe again shortly and records the payment if it went through. Until then the invoice's pay link is off and it isn't charged again. You can also check the payment in Stripe, then use Check with Stripe in Charge Card on the invoice.",
+                  "BosBooks checks with Stripe again shortly and records the payment if it went through. Until then the invoice's pay link is off and it isn't charged again. You can also check the payment in Stripe, then use Check with Stripe in Charge Card on the invoice.",
                   ...(link ? ["", `View the invoice: ${link}`] : []),
                 ]
               : [
@@ -2396,7 +2396,7 @@ function paymentMessages(ctx: Context, type: string, p: Record<string, unknown>)
     ? db.select().from(payments).where(eq(payments.sourceId, paymentId)).get()
     : undefined;
   if (!online) {
-    // A payment recorded in Freshbos: the client is emailed only when "Send client a payment
+    // A payment recorded in BosBooks: the client is emailed only when "Send client a payment
     // notification email" was ticked, and the owner, who recorded it, isn't emailed.
     const raw = isRecord(payment?.rawJson) ? payment.rawJson : {};
     if (!payment || !(payment.sendClientNotification || raw.send_client_notification === true))

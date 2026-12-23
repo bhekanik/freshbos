@@ -19,7 +19,7 @@ export type StripeConfig = {
   apiBase?: string | null;
   /**
    * The business that makes Stripe objects with this config (its Durable Object name). Put in the
-   * metadata of every object Freshbos creates, so a business sharing the Stripe account with another
+   * metadata of every object BosBooks creates, so a business sharing the Stripe account with another
    * never records the other's payments (#826).
    */
   business?: string | null;
@@ -68,7 +68,7 @@ export { fromStripeAmount, toStripeAmount } from "../shared/gateway-amounts";
 /**
  * The Checkout page language for a client's document locale (shared/document-i18n.ts): Stripe's
  * `locale` (https://docs.stripe.com/api/checkout/sessions/create#create_checkout_session-locale), with
- * the regional variants Stripe has (en-GB, es-419, fr-CA, pt-BR). Every Freshbos document language is
+ * the regional variants Stripe has (en-GB, es-419, fr-CA, pt-BR). Every BosBooks document language is
  * a Stripe Checkout language; anything else is left to Stripe ("auto", the browser's language).
  */
 export function stripeCheckoutLocale(
@@ -868,7 +868,7 @@ export async function createStripeCustomer(
 
 /**
  * A card PaymentIntent that staff confirm in the browser with Stripe Elements (the virtual terminal):
- * the card goes from Stripe's field to Stripe, never through Freshbos. Returns its client secret.
+ * the card goes from Stripe's field to Stripe, never through BosBooks. Returns its client secret.
  */
 export async function createCardPaymentIntent(
   config: StripeConfig,
@@ -1187,9 +1187,9 @@ export type StripeRefund = {
   reason: string | null;
   /** Unix seconds. */
   created: number | null;
-  /** The refund form's request id, when Freshbos made the refund (kept in the refund's metadata). */
+  /** The refund form's request id, when BosBooks made the refund (kept in the refund's metadata). */
   requestId?: string | null;
-  /** The payment Freshbos made the refund for (metadata), which a shared charge's refund goes to. */
+  /** The payment BosBooks made the refund for (metadata), which a shared charge's refund goes to. */
   paymentSourceId?: string | null;
 };
 
@@ -1201,7 +1201,7 @@ export function isStripeRefundId(id: unknown): id is string {
   return typeof id === "string" && (id.startsWith("re_") || id.startsWith("pyr_"));
 }
 
-/** A Stripe Refund object (from the API or a webhook) in Freshbos' terms; null when it isn't one. */
+/** A Stripe Refund object (from the API or a webhook) in BosBooks' terms; null when it isn't one. */
 export function parseStripeRefund(obj: unknown): StripeRefund | null {
   if (!obj || typeof obj !== "object") return null;
   const r = obj as Record<string, any>;

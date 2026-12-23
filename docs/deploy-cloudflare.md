@@ -1,6 +1,8 @@
-# Deploying Freshbos to Cloudflare
+# Deploying BosBooks to Cloudflare
 
-Freshbos runs only on Cloudflare Workers. One Worker serves the web app and the
+> BosBooks was called Freshbos until v0.8.26. The Worker is still named `freshbos` (and the bucket `freshbos-receipts`), so existing installs keep working with nothing to do.
+
+BosBooks runs only on Cloudflare Workers. One Worker serves the web app and the
 API (TanStack Start), data lives in a SQLite-backed Durable Object, and
 uploaded files live in R2. The quick version is in the
 [README](../README.md#install); this page has the
@@ -42,10 +44,10 @@ details.
 
 ## New or free Cloudflare account: turn on R2 first
 
-Freshbos runs on Cloudflare's free Workers plan. The one thing to do first is
-turn on **R2**, Cloudflare's file storage, which Freshbos uses for uploaded files:
+BosBooks runs on Cloudflare's free Workers plan. The one thing to do first is
+turn on **R2**, Cloudflare's file storage, which BosBooks uses for uploaded files:
 receipts, logos and invoice attachments. Cloudflare asks for a payment method
-to turn on R2, even though small use like Freshbos's stays inside its free
+to turn on R2, even though small use like BosBooks's stays inside its free
 allowance. Without this, the first deploy stops with
 `R2 bucket 'freshbos-receipts' not found` (code 10085).
 
@@ -79,7 +81,7 @@ Each upload is one write and each view is one read, so a single business never
 gets near the 1 million / 10 million free operations.
 
 **Don't want to add a card?** Remove the `FILES` binding from
-`cloudflare.config.ts` in your copy and push. Freshbos then keeps uploads in
+`cloudflare.config.ts` in your copy and push. BosBooks then keeps uploads in
 its database instead, which is included in the free plan. You can add R2 later
 and existing files keep working (see [Configuration](#configuration)).
 
@@ -166,7 +168,7 @@ Pages → your Worker → Settings → Domains & Routes), then set `APP_URL` to 
 
 ## Optional: rate-limit `/api/mcp` at Cloudflare
 
-Freshbos already limits `/api/mcp` itself: 120 messages a minute per member,
+BosBooks already limits `/api/mcp` itself: 120 messages a minute per member,
 and 30 requests a minute per IP address with no token or a bad one. Those
 requests still reach the Worker. To turn floods away before they do, and you
 have the Worker on a custom domain (a zone in your account), add a rate-limiting
@@ -218,7 +220,7 @@ webhook doesn't send them twice. Links in them need `APP_URL`.
 
 ## Moving an existing database to the Worker
 
-Import from FreshBooks (or keep any local Freshbos SQLite database) on your
+Import from FreshBooks (or keep any local BosBooks SQLite database) on your
 computer, then copy it into the Durable Object:
 
 ```sh
@@ -239,7 +241,7 @@ done (`pnpm exec cf workers secrets delete ADMIN_SEED_TOKEN`). Treat everything 
 your password again (and, if two-factor is on, a code from your authenticator app
 or one of your backup codes, which is then used up):
 
-- **Restore points.** Freshbos saves one before every update that changes the
+- **Restore points.** BosBooks saves one before every update that changes the
   database, and before a backup file is restored. They use Cloudflare's
   [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)
   for the database Durable Object, so they take no space and no secret, and
@@ -258,7 +260,7 @@ or one of your backup codes, which is then used up):
   - Cloudflare finds the nearest point it has, so the result is _about_ the
     moment you picked. Times within a few minutes of the 30-day edge are
     refused, since the history may expire before the restore runs.
-  - If Freshbos was updated since that moment, the update's database changes
+  - If BosBooks was updated since that moment, the update's database changes
     run again on the restored data when it restarts.
   - Not available in local development.
 - **Download backup.** The same `database.sql` as `pnpm run backup` below,
@@ -340,7 +342,7 @@ R2 objects are durable but not versioned unless you turn that on.
 
 The simplest way: **Settings → Backups → Off-site backups** copies the books and the files,
 encrypted, to an S3-compatible bucket outside your Cloudflare account (R2 in another account,
-Backblaze B2, AWS S3) every day or week, from Freshbos itself. See
+Backblaze B2, AWS S3) every day or week, from BosBooks itself. See
 [offsite-backups.md](offsite-backups.md).
 
 Or run `pnpm run backup` on a schedule with `BACKUP_TOKEN`, so the job can't
@@ -379,7 +381,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Node and the dependencies, the same way Freshbos's own CI sets them up.
+      # Node and the dependencies, the same way BosBooks's own CI sets them up.
       - uses: voidzero-dev/setup-vp@v1.23.1
         with:
           node-version: 24

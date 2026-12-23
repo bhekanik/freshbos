@@ -18,7 +18,7 @@ export type MoneyInput = string | number | bigint | null | undefined;
 const DECIMAL_RE = /^([+-])?(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
 
 /**
- * The decimals Freshbos keeps for an amount in a currency, from the one currency table
+ * The decimals BosBooks keeps for an amount in a currency, from the one currency table
  * (src/shared/currencies.ts): 0 for whole-unit currencies (JPY, UGX, and MGA, which Stripe charges in
  * whole units), 3 for three-decimal ones (KWD, BHD, JOD, OMR, TND, IQD, LYD: #460), else 2 (also for
  * an unknown code). The one currency-precision rule for input, storage, document totals, emails,
@@ -59,7 +59,7 @@ export function roundMoney(value: number, currencyCode?: string | null): number 
 }
 
 /**
- * An amount in thousandths, whatever its currency: exact for every amount Freshbos stores (2 or 3
+ * An amount in thousandths, whatever its currency: exact for every amount BosBooks stores (2 or 3
  * decimals, #460). For code that only adds, compares and writes back amounts (refunds, portal lists);
  * write the result with fromThousandths. Anything that multiplies or divides (tax, percents) rounds
  * in the currency's own units instead (currencyMinor, roundMinorToCurrency).

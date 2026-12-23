@@ -187,7 +187,7 @@ export async function runCheckoutReconcileStep(
     }
     return checkoutReconcilePendingAt(db, now);
   } catch (err) {
-    console.error("[Freshbos] Reconciling Stripe Checkouts failed", err);
+    console.error("[BosBooks] Reconciling Stripe Checkouts failed", err);
     return null;
   }
 }
@@ -221,6 +221,6 @@ export async function healStripeCheckoutOnView(
     updateRemembered(ctx.db, invoiceSourceId, sessionId, { viewed_check_at: now });
     await settlePriorCheckout(ctx, stripe, sessionId);
   } catch (err) {
-    console.error("[Freshbos] Checking a Stripe Checkout on an invoice view failed", err);
+    console.error("[BosBooks] Checking a Stripe Checkout on an invoice view failed", err);
   }
 }

@@ -185,7 +185,7 @@ function readProjectParam(): string | null {
 }
 
 /**
- * Before sign-in the client isn't known: the browser's language when Freshbos writes it, else the
+ * Before sign-in the client isn't known: the browser's language when BosBooks writes it, else the
  * business's. Once signed in, the dashboard uses the client's own language.
  */
 function signedOutTranslator(business?: Raw): Translate {
@@ -760,7 +760,7 @@ function readCheckoutResult(): "success" | "cancelled" | null {
 }
 
 /** Amounts in minor units, so sums are exact. */
-// Exact for every amount Freshbos keeps (KWD has 3 decimals).
+// Exact for every amount BosBooks keeps (KWD has 3 decimals).
 const toMinor = (v: string) => toThousandths(v || "0");
 const fromMinor = (m: number) => fromThousandths(m);
 

@@ -1797,7 +1797,7 @@ function warnPlaceholders(chars: ReadonlySet<string>): void {
     .map((cp) => `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`);
   const more = codes.length > 10 ? ` and ${codes.length - 10} more` : "";
   console.warn(
-    `[Freshbos] The PDF fonts can't draw ${codes.slice(0, 10).join(", ")}${more}: printed as "?"`,
+    `[BosBooks] The PDF fonts can't draw ${codes.slice(0, 10).join(", ")}${more}: printed as "?"`,
   );
 }
 
@@ -2624,7 +2624,7 @@ class PdfDocumentBuilder {
       '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">',
       `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlEscape(title)}</rdf:li></rdf:Alt></dc:title>`,
       `<dc:language><rdf:Bag><rdf:li>${xmlEscape(lang)}</rdf:li></rdf:Bag></dc:language>`,
-      "<pdf:Producer>Freshbos</pdf:Producer>",
+      "<pdf:Producer>BosBooks</pdf:Producer>",
       "<pdfuaid:part>1</pdfuaid:part>",
       "</rdf:Description>",
       "</rdf:RDF>",
@@ -2638,7 +2638,7 @@ class PdfDocumentBuilder {
       `<< /Type /Metadata /Subtype /XML /Length ${xmpBytes.length} >>\nstream\n${xmpBytes}\nendstream`,
     );
     const metadataId = objects.length;
-    objects.push(`<< /Title ${pdfTextString(title)} /Producer (Freshbos) >>`);
+    objects.push(`<< /Title ${pdfTextString(title)} /Producer (BosBooks) >>`);
     const infoId = objects.length;
 
     objects[0] = `<< /Type /Catalog /Pages 2 0 R /Lang ${pdfTextString(lang)} /MarkInfo << /Marked true >> /StructTreeRoot ${structRootId} 0 R /ViewerPreferences << /DisplayDocTitle true >> /Metadata ${metadataId} 0 R >>`;

@@ -1,4 +1,4 @@
-// Apps page (/apps): the integrations Freshbos actually has, with their real configured status.
+// Apps page (/apps): the integrations BosBooks actually has, with their real configured status.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";

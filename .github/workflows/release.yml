@@ -23,4 +23,4 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Freshbos ${GITHUB_REF_NAME#v}"
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "BosBooks ${GITHUB_REF_NAME#v}"

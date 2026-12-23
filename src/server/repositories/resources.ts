@@ -7030,7 +7030,7 @@ function checkedBillPayment(
 
 /**
  * Bills → Payments to review (#257): link a stored payment that pays no bill to the bill it was
- * for. The person picks the bill; Freshbos never guesses it. The same checks as a new payment
+ * for. The person picks the bill; BosBooks never guesses it. The same checks as a new payment
  * (checkedBillPayment): a posted bill in the payment's currency that still owes at least the
  * payment. The payment takes the bill's vendor, and both bills' paid amounts and status follow.
  */

@@ -2,7 +2,7 @@
  * Charge card (the virtual terminal, FreshBooks Advanced Payments): an owner or admin enters the
  * client's card in Stripe's Payment Element and charges it on the invoice, optionally saving it for
  * AutoPay. The card is typed into Stripe's own field (an iframe from js.stripe.com) and goes to
- * Stripe directly; Freshbos only makes the PaymentIntent and records the payment. When the client has
+ * Stripe directly; BosBooks only makes the PaymentIntent and records the payment. When the client has
  * a card or bank account on file (AutoPay), it's the default choice and is charged off-session, like
  * FreshBooks' Charge Card with a saved card.
  */
@@ -40,7 +40,7 @@ type ChargeInfo = {
 };
 
 type SavedMethodInfo = {
-  /** Freshbos's id for the saved method (older servers sent none). */
+  /** BosBooks's id for the saved method (older servers sent none). */
   id?: string;
   isDefault?: boolean;
   kind: "card" | "bank";
@@ -139,7 +139,7 @@ export const ANOTHER_PAYMENT_STARTED =
 
 /**
  * Why a typed card wasn't charged, from the PaymentIntent's status and the invoice's balance that
- * Freshbos read back: canceled means something else took over the invoice (#558, #632), which Stripe
+ * BosBooks read back: canceled means something else took over the invoice (#558, #632), which Stripe
  * reports as a raw "unexpected state" error. Paid only when nothing is left to pay (#659): the
  * client may have opened Checkout without paying.
  */
@@ -195,13 +195,13 @@ export function pendingCheckMessage(outcome: string): string {
   }
 }
 
-/** Shown when it isn't known whether a typed card was charged (Freshbos couldn't read it back). */
+/** Shown when it isn't known whether a typed card was charged (BosBooks couldn't read it back). */
 export const TYPED_CHARGE_UNKNOWN =
   "It's not known yet whether the card was charged. Check the invoice's payments before charging again; charging again with this form won't charge the card twice.";
 
 /**
  * What became of a typed card after Stripe.js reported an error, from the PaymentIntent's status
- * Freshbos read back: it may have gone through all the same (#659), and then the modal closes as
+ * BosBooks read back: it may have gone through all the same (#659), and then the modal closes as
  * charged instead of showing the error.
  */
 export function typedChargeOutcome(
@@ -487,7 +487,7 @@ export function ChargeCardModal({
   };
 
   /**
-   * A charge left pending because Stripe's answer was lost (#659): Freshbos asks Stripe now. It is
+   * A charge left pending because Stripe's answer was lost (#659): BosBooks asks Stripe now. It is
    * recorded if it went through, keeps waiting while a bank debit clears, or is cleared.
    */
   const [checking, setChecking] = useState(false);
@@ -540,7 +540,7 @@ export function ChargeCardModal({
         { amount: amount.trim() || info.outstanding, saveCard, requestId },
       );
       // Stripe.js can report an error (or throw) for a charge that went through: the PaymentIntent is
-      // read back from Freshbos before any error is shown, so it's never charged again (#659).
+      // read back from BosBooks before any error is shown, so it's never charged again (#659).
       let result: Awaited<ReturnType<typeof s.stripe.confirmPayment>>;
       try {
         result = await s.stripe.confirmPayment({
@@ -746,7 +746,7 @@ export function ChargeCardModal({
             <>
               <p className="muted" style={{ margin: "8px 0 0" }}>
                 Enter the card your client gave you. It goes straight to Stripe in Stripe's secure
-                field; Freshbos never sees the card number.
+                field; BosBooks never sees the card number.
               </p>
               <div ref={mountRef} style={{ margin: "12px 0", minHeight: 120 }} />
             </>

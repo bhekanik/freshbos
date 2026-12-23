@@ -164,7 +164,7 @@ function validatePlan(sqlite: SqliteDatabase, plan: RestorePlan): void {
   if (problems.length)
     throw new OpError(
       400,
-      `This backup can't be restored here (nothing was changed): ${problems.slice(0, 10).join("; ")}${problems.length > 10 ? `; and ${problems.length - 10} more` : ""}. If it comes from a newer Freshbos, update this one first.`,
+      `This backup can't be restored here (nothing was changed): ${problems.slice(0, 10).join("; ")}${problems.length > 10 ? `; and ${problems.length - 10} more` : ""}. If it comes from a newer BosBooks, update this one first.`,
       { problems },
     );
 }
@@ -293,7 +293,7 @@ export function runRestore(sqlite: SqliteDatabase, input: RestoreInput) {
           )
           .run().changes;
       }
-      // A backup from an older Freshbos rolls schema_migrations back with its data: migrate it now,
+      // A backup from an older BosBooks rolls schema_migrations back with its data: migrate it now,
       // in the same transaction, so no request ever reads or writes the restored rows in an old
       // shape (a later start-up would otherwise migrate rows saved since, a second time). Migrations
       // are safe to re-run on the current schema; if one fails, the whole restore rolls back.
@@ -360,7 +360,7 @@ export function createStreamingRestore(sqlite: SqliteDatabase) {
       if (!known.has(table)) {
         throw new OpError(
           400,
-          `This backup can't be restored here (nothing was changed): table '${table}' doesn't exist here. If it comes from a newer Freshbos, update this one first.`,
+          `This backup can't be restored here (nothing was changed): table '${table}' doesn't exist here. If it comes from a newer BosBooks, update this one first.`,
         );
       }
       entry = {
@@ -414,7 +414,7 @@ export function createStreamingRestore(sqlite: SqliteDatabase) {
         if (!validCols.has(c)) {
           throw new OpError(
             400,
-            `This backup can't be restored here (nothing was changed): column '${stmt.table}.${c}' doesn't exist here. If it comes from a newer Freshbos, update this one first.`,
+            `This backup can't be restored here (nothing was changed): column '${stmt.table}.${c}' doesn't exist here. If it comes from a newer BosBooks, update this one first.`,
           );
         }
       }
@@ -462,7 +462,7 @@ export function createStreamingRestore(sqlite: SqliteDatabase) {
       for (const entry of staged.values()) flushEntry(entry);
       const names = [...new Set([...[...deletedOrder].reverse(), ...staged.keys()])];
       if (!names.length) {
-        throw new OpError(400, "The backup file has no tables: is it a Freshbos backup?");
+        throw new OpError(400, "The backup file has no tables: is it a BosBooks backup?");
       }
       const plan: RestorePlan = sortTablesForRestore(
         names.map((name) => {

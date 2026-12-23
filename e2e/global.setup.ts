@@ -9,7 +9,7 @@ setup("first-run setup, sign out and sign in", async ({ page }) => {
   await page.goto("/");
   const status = await api<{ needsSetup: boolean }>(page, "GET", "/api/setup/status");
   if (status.needsSetup) {
-    await expect(page.getByRole("heading", { name: "Welcome to Freshbos" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome to BosBooks" })).toBeVisible();
     await page.getByLabel("Business name *").fill(OWNER.business);
     await page.getByLabel("Country *").selectOption({ label: "United States" });
     await page.getByLabel("Base currency *").selectOption("USD");

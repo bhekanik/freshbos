@@ -36,7 +36,7 @@ type Call = {
   stripeVersion: string | null;
 };
 
-/** A stand-in for the parts of Stripe's API that Freshbos calls. */
+/** A stand-in for the parts of Stripe's API that BosBooks calls. */
 function fakeStripe(
   opts: { charge?: "succeed" | "decline" | "authenticate" | "lost-once" | "unreachable" } = {},
 ) {
@@ -697,7 +697,7 @@ describe("auto-bill on recurring invoices", () => {
       checkoutEnabled: false,
     });
     expect(s.events("invoice.autobill_failed")[0].message).toContain(
-      "Freshbos is confirming it with Stripe",
+      "BosBooks is confirming it with Stripe",
     );
     expect(s.events("invoice.autobill_failed")[0].unknown).toBe(true);
   });

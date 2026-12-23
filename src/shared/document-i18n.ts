@@ -7579,7 +7579,7 @@ export function quoteWording(text: string): string {
 
 /**
  * The language and formatting locale of a document sent to a client: the client's language when it
- * is one Freshbos can write, otherwise the business's. Dates and numbers keep the business locale when
+ * is one BosBooks can write, otherwise the business's. Dates and numbers keep the business locale when
  * the client shares its language; otherwise they follow the client's language in the client's country
  * (or the business's country), e.g. a French client in Canada gets "fr-CA".
  */

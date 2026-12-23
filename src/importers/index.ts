@@ -109,7 +109,7 @@ function importedLineTaxes(line: JsonRecord, decimals: number, discountMinor = 0
  * on the discounted amounts (a $100 line with a 10% discount and 5% tax carries $4.50 of tax), so
  * the line taxes are worked out on line amount − share. The discount is FreshBooks' own
  * discount_total when given, else discount_value percent of the subtotal; it is spread like
- * Freshbos spreads its own discounts (src/shared/document-math.ts).
+ * BosBooks spreads its own discounts (src/shared/document-math.ts).
  */
 function importedLineDiscounts(raw: JsonRecord, lines: unknown[]): number[] {
   const decimals = moneyDecimals(money(raw.amount).code);
@@ -207,9 +207,9 @@ export function importDomainRecord(ctx: ImportContext, endpointId: string, raw: 
 }
 
 /**
- * FreshBooks' v3_status values that Freshbos names differently (https://www.freshbooks.com/api/invoices):
+ * FreshBooks' v3_status values that BosBooks names differently (https://www.freshbooks.com/api/invoices):
  * auto-paid and successful card charges are Paid, a paid or partly paid deposit leaves the invoice
- * Partial, and "created" is a draft. Freshbos keeps draft/sent/viewed/partial/paid/overdue.
+ * Partial, and "created" is a draft. BosBooks keeps draft/sent/viewed/partial/paid/overdue.
  */
 const INVOICE_V3_ALIASES: Record<string, string> = {
   "auto-paid": "paid",
@@ -267,7 +267,7 @@ export function normalizeInvoiceStatus(raw: JsonRecord): string {
 /**
  * FreshBooks estimate statuses (https://www.freshbooks.com/api/estimates): ui_status created, draft,
  * sent, viewed, replied, accepted, invoiced; numeric 1 Draft, 2 Sent, 3 Viewed, 4 Replied, 5
- * Accepted, 6 Invoiced. Freshbos has no "replied": a client who replied has seen it (Viewed).
+ * Accepted, 6 Invoiced. BosBooks has no "replied": a client who replied has seen it (Viewed).
  */
 const ESTIMATE_STATUSES = new Set(["draft", "sent", "viewed", "accepted", "invoiced", "declined"]);
 const ESTIMATE_ALIASES: Record<string, string> = { created: "draft", replied: "viewed" };
@@ -302,7 +302,7 @@ function importUser(ctx: ImportContext, raw: JsonRecord) {
   // The FreshBooks login comes in as a team member like any other imported person: Invited, not
   // invited yet, never Owner, within what the member running the import may give
   // (importedMemberAccess). Its FreshBooks role is kept with the FreshBooks data only. A login
-  // already here keeps everything Freshbos decided about it.
+  // already here keeps everything BosBooks decided about it.
   const isNew = !ctx.sqlite
     .prepare("SELECT 1 FROM users WHERE source_id = ? LIMIT 1")
     .get(userSourceId);
@@ -434,7 +434,7 @@ function importedRoleOf(ctx: ImportContext, u: JsonRecord): unknown {
 }
 
 /**
- * Keys Freshbos keeps on a member's user row (team role, status, access, password state). FreshBooks'
+ * Keys BosBooks keeps on a member's user row (team role, status, access, password state). FreshBooks'
  * copy never sets them: a re-import doesn't undo what was decided here.
  */
 const ACCOUNT_KEYS = [
@@ -598,7 +598,7 @@ function importBusinessMembership(
     )
     .get(userSourceId, businessSourceId) as { id: number } | undefined;
   if (existing) {
-    // The member's role, status and access here are Freshbos's: a re-import leaves them alone.
+    // The member's role, status and access here are BosBooks's: a re-import leaves them alone.
     ctx.sqlite
       .prepare(
         "UPDATE memberships SET account_source_id = COALESCE(account_source_id, ?) WHERE id = ?",
@@ -908,7 +908,7 @@ function importInvoice(ctx: ImportContext, raw: JsonRecord) {
       invoiceNumber: stringOrNull(raw.invoice_number ?? raw.number),
       status: normalizedStatus,
       displayStatus: stringOrNull(raw.display_status),
-      // Freshbos' own status words (FreshBooks' original stays in raw_json).
+      // BosBooks' own status words (FreshBooks' original stays in raw_json).
       v3Status: normalizedStatus,
       paymentStatus: stringOrNull(raw.payment_status),
       description: stringOrNull(raw.description),
@@ -1115,10 +1115,10 @@ function importRecurringProfile(ctx: ImportContext, raw: JsonRecord) {
       ON CONFLICT(source_id) DO UPDATE SET
         client_source_id = excluded.client_source_id,
         profile_number = excluded.profile_number,
-        -- A re-import never changes the status the owner set in Freshbos (e.g. Active after pausing in FreshBooks).
+        -- A re-import never changes the status the owner set in BosBooks (e.g. Active after pausing in FreshBooks).
         status = recurring_profiles.status,
         create_date = excluded.create_date,
-        -- Once the owner runs the template in Freshbos, Freshbos owns its schedule.
+        -- Once the owner runs the template in BosBooks, BosBooks owns its schedule.
         next_date = CASE WHEN lower(coalesce(recurring_profiles.status, '')) = 'active' THEN recurring_profiles.next_date ELSE excluded.next_date END,
         frequency = excluded.frequency,
         occurrences = excluded.occurrences,
@@ -1144,7 +1144,7 @@ function importRecurringProfile(ctx: ImportContext, raw: JsonRecord) {
       sourceId: profileSourceId,
       clientSourceId: stringOrNull(raw.customerid ?? raw.clientid),
       profileNumber: stringOrNull(raw.profileid ?? raw.id),
-      // Running FreshBooks templates import Paused: Freshbos issues (and emails) invoices on its own
+      // Running FreshBooks templates import Paused: BosBooks issues (and emails) invoices on its own
       // schedule, so a template only starts here when the owner turns it on, after stopping it in
       // FreshBooks. Otherwise both apps would bill the client.
       status: booleanToInteger(raw.disable) === 1 ? "disabled" : "paused",
@@ -1155,7 +1155,7 @@ function importRecurringProfile(ctx: ImportContext, raw: JsonRecord) {
       nextDate: stringOrNull(raw.next_issue_date ?? raw.next_generation_date),
       frequency: stringOrNull(raw.frequency),
       occurrences: numberOrNull(raw.occurrences_to_date),
-      // FreshBooks calls it numberRecurring (0 = no end, like Freshbos); older payloads number_of_invoices.
+      // FreshBooks calls it numberRecurring (0 = no end, like BosBooks); older payloads number_of_invoices.
       totalOccurrences: numberOrNull(raw.numberRecurring ?? raw.number_of_invoices),
       sendEmail: booleanToInteger(raw.send_email),
       includePdf: booleanToInteger(raw.include_pdf ?? true),
@@ -1839,7 +1839,7 @@ function importTimeEntry(ctx: ImportContext, raw: JsonRecord) {
 }
 
 /**
- * Links an imported Overpayment credit to the invoice it came from (the same model Freshbos uses
+ * Links an imported Overpayment credit to the invoice it came from (the same model BosBooks uses
  * for its own overpayments). Payments and credits import in any order, so both sides call this.
  * Imported credits are marked `overpayment_source: "freshbooks"`: they keep FreshBooks' figures.
  */
@@ -1991,7 +1991,7 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
 
 /**
  * FreshBooks' API names other-income categories by key (`online_sales`); its screens, and the
- * Freshbos form, use the labels. Unknown keys are spelled out ("gift_cards" → "Gift Cards").
+ * BosBooks form, use the labels. Unknown keys are spelled out ("gift_cards" → "Gift Cards").
  * https://www.freshbooks.com/api/other-income
  */
 const OTHER_INCOME_CATEGORY_LABELS: Record<string, string> = {

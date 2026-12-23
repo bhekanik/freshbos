@@ -1,5 +1,5 @@
 /**
- * Back up a running Freshbos Worker (or `vp dev`): every database table and every uploaded file.
+ * Back up a running BosBooks Worker (or `vp dev`): every database table and every uploaded file.
  *
  *   BACKUP_TOKEN=... pnpm run backup [--url https://books.example.com] [--dest ./backups]
  *

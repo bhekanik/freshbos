@@ -250,7 +250,7 @@ describe("Charge card (virtual terminal)", () => {
     expect(create.params.get("payment_method_types[]")).toBe("card");
     expect(create.params.get("setup_future_usage")).toBeNull();
     expect(create.params.get("metadata[freshbos_kind]")).toBe("virtual_terminal");
-    // No card details ever pass through Freshbos.
+    // No card details ever pass through BosBooks.
     for (const c of stripe.calls) expect([...c.params.keys()].join()).not.toMatch(/card\[|number/);
     expect(create.key).toBe(`freshbos-vt-${s.inv}-req-abcdefgh-6000-0`);
     // The same form submitted again gets the same PaymentIntent (the idempotency key).

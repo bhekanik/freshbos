@@ -3,7 +3,7 @@
  * and Arabic run right to left, and Devanagari and Thai stack vowel signs and tone marks on a letter.
  *
  * - HarfBuzz (harfbuzzjs, MIT) turns such text into glyphs and positions, following the rules in the
- *   font's own GSUB, GPOS and GDEF tables. Freshbos calls the package's harfbuzz.wasm directly: its
+ *   font's own GSUB, GPOS and GDEF tables. BosBooks calls the package's harfbuzz.wasm directly: its
  *   JavaScript entry point fetches the WASM file itself, which Workers don't allow, and would add
  *   24 KB to the Worker for a dozen calls.
  * - bidi-js (MIT) gives the order a line of mixed directions is drawn in (UAX #9).

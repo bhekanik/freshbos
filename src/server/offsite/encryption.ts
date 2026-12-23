@@ -325,11 +325,11 @@ export async function* decryptChunks(
     return readU32(four, 0);
   };
   if (!(await fill(HEADER_BYTES)))
-    throw new BackupDecryptError("This isn't an encrypted Freshbos backup file (it's too short).");
+    throw new BackupDecryptError("This isn't an encrypted BosBooks backup file (it's too short).");
   header = take(HEADER_BYTES);
   const v2 = MAGIC.every((b, i) => header![i] === b);
   if (!v2 && !MAGIC_V1.every((b, i) => header![i] === b))
-    throw new BackupDecryptError("This isn't an encrypted Freshbos backup file.");
+    throw new BackupDecryptError("This isn't an encrypted BosBooks backup file.");
   if (v2) {
     if (!(await fill(2))) throw new BackupDecryptError("This backup file's header is damaged.");
     const lengthBytes = take(2);
@@ -358,7 +358,7 @@ export async function* decryptChunks(
   const salt = header.slice(MAGIC.length + 4, MAGIC.length + 20);
   prefix = header.slice(MAGIC.length + 20, MAGIC.length + 28);
   chunkBytes = readU32(header, MAGIC.length + 28);
-  // Read before anything is authenticated: no bigger than the chunks Freshbos writes.
+  // Read before anything is authenticated: no bigger than the chunks BosBooks writes.
   if (
     chunkBytes < 1 ||
     chunkBytes > CHUNK_BYTES ||

@@ -630,7 +630,7 @@ export async function chargeSavedMethod(
       await ctx.services.scheduleAlarm?.(Date.now() + SAVED_CHARGE_FIRST_CHECK_MS);
       throw new OpError(
         502,
-        "Stripe couldn't be reached, so it's not known yet whether the client was charged. Freshbos checks with Stripe again shortly; or check the payment in Stripe, then use Check with Stripe in Charge Card.",
+        "Stripe couldn't be reached, so it's not known yet whether the client was charged. BosBooks checks with Stripe again shortly; or check the payment in Stripe, then use Check with Stripe in Charge Card.",
       );
     }
     const data = { card: label, amount: amountText };

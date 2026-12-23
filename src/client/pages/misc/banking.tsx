@@ -382,7 +382,7 @@ export function BankingPage() {
 
   /**
    * "New accounts available" (#340): one notice per Plaid login. Add accounts opens Plaid Link in
-   * update mode with account selection, so the user shares the new accounts with Freshbos, then
+   * update mode with account selection, so the user shares the new accounts with BosBooks, then
    * fetches the login's accounts again and opens Choose accounts with the shared ones ticked.
    */
   const newAccountLogins = useMemo(() => {
@@ -1210,7 +1210,7 @@ const accountLabel = (c: BankConnection) =>
     .join(" · ");
 
 /**
- * Before Plaid Link's account selection (#351): an account Freshbos imports that is unticked there
+ * Before Plaid Link's account selection (#351): an account BosBooks imports that is unticked there
  * is no longer shared, so it stops syncing.
  */
 function KeepAccountsTickedModal({

@@ -110,7 +110,7 @@ export async function sendTestError(): Promise<string | null> {
   if (!Sentry.isEnabled()) return null;
   const eventId = Sentry.captureException(
     // A new message each time, so the SDK never drops a repeat as a duplicate.
-    new Error(`Freshbos test error (server, ${new Date().toISOString()}). Error tracking works.`),
+    new Error(`BosBooks test error (server, ${new Date().toISOString()}). Error tracking works.`),
     { tags: { test: "true" } },
   );
   await Sentry.flush(5000);

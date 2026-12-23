@@ -94,7 +94,7 @@ test("two visitors never see each other's demo, and Start over deletes it", asyn
   await other.close();
 
   await page.getByRole("button", { name: "Start over" }).click();
-  await expect(page.getByRole("heading", { name: "Try Freshbos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Try BosBooks" })).toBeVisible();
   const gone = await page.request.get("/api/resources/invoices", {
     headers: { "X-Freshbos-Business": mine },
   });

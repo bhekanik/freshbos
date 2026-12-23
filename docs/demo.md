@@ -1,8 +1,8 @@
 # The public demo
 
-Demo mode is a public copy of Freshbos that anyone can try without signing up. Every visitor gets a
+Demo mode is a public copy of BosBooks that anyone can try without signing up. Every visitor gets a
 business of their own, filled with made-up clients, invoices and expenses, and it deletes itself a few
-hours later. You don't need any of this to run Freshbos for yourself.
+hours later. You don't need any of this to run BosBooks for yourself.
 
 **Never turn on `DEMO_MODE` on an install with real books.** It runs as a second Worker, named
 `freshbos-demo`, with its own Durable Objects and its own R2 bucket (`freshbos-demo-files`), so it has no

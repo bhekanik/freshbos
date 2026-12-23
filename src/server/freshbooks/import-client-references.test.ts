@@ -1,6 +1,6 @@
 /**
  * The FreshBooks import never files records under a client (or against an invoice) created in
- * Freshbos that happens to share FreshBooks' id, and doesn't undo the contacts kept here:
+ * BosBooks that happens to share FreshBooks' id, and doesn't undo the contacts kept here:
  * - A FreshBooks client skipped because a local client has its id takes its invoices, estimates,
  *   payments, time and contacts with it: none land on the local client.
  * - In the default mode, a client imported earlier keeps its contacts as they are here: a removed
@@ -70,10 +70,10 @@ async function setup() {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-describe("a FreshBooks id that a record created in Freshbos already has", () => {
+describe("a FreshBooks id that a record created in BosBooks already has", () => {
   it("nothing of the skipped client is filed under the local one", async () => {
     const { app, data, run, contactsOf, count } = await setup();
-    // Created in Freshbos with the id FreshBooks gives another client, with its own primary contact.
+    // Created in BosBooks with the id FreshBooks gives another client, with its own primary contact.
     app.sqlite
       .prepare(
         "INSERT INTO clients (source_id, organization, email, currency_code, raw_json) VALUES ('6101', 'Hooli', 'hooli@example.com', 'USD', '{}')",
@@ -119,7 +119,7 @@ describe("a FreshBooks id that a record created in Freshbos already has", () => 
   });
 });
 
-describe("a FreshBooks project id that a project created in Freshbos already has", () => {
+describe("a FreshBooks project id that a project created in BosBooks already has", () => {
   it("its time and expenses aren't filed under the local project", async () => {
     const { app, data, run, count } = await setup();
     const time = data.timeEntries.find((e) => e.project_id)!;

@@ -1,4 +1,4 @@
-// Typed API client + React Query hooks for the Freshbos UI.
+// Typed API client + React Query hooks for the BosBooks UI.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CLIENT_REQUEST_ID_KEY, EXPECTED_VERSION_KEY } from "../../shared/record-version";

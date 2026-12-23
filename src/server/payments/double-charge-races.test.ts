@@ -664,7 +664,7 @@ describe("Charge Card with a typed card and the client's own payment (#558)", ()
     const s = await setup();
     const stripe = fakeStripe();
     const typed = await s.charge("a1", { requestId: "req-typed003" });
-    // Confirmed in Stripe, but the browser closed before it told Freshbos.
+    // Confirmed in Stripe, but the browser closed before it told BosBooks.
     expect(stripe.confirmTyped(typed.json.data.paymentIntentId)).toBe(true);
     const co = await s.shareCheckout(s.tokens.a1);
     expect(co.status).toBe(409);

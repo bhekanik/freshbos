@@ -1,4 +1,4 @@
-// Cloudflare config for Freshbos, read by the `cf` CLI and the Cloudflare Vite plugin.
+// Cloudflare config for BosBooks, read by the `cf` CLI and the Cloudflare Vite plugin.
 // See README.md and docs/deploy-cloudflare.md.
 //
 // One Worker serves everything: the web app (TanStack Start) and the API (Start server routes

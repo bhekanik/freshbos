@@ -1084,7 +1084,7 @@ async function createResource(ctx: OpContext, input: z.infer<typeof CreateResour
   const sendClientInvite = resource === "projects" && takeSendClientInvite(body, ctx);
   // Duplicate Project (#615): the copy keeps the source's settings, team and team rates.
   const duplicateOf = resource === "projects" ? takeDuplicateOf(ctx, body) : null;
-  // Only Freshbos' own Stripe and PayPal code records a payment as online. One sent through the
+  // Only BosBooks' own Stripe and PayPal code records a payment as online. One sent through the
   // API or MCP with a gateway had no charge behind it, so it could never be edited, deleted or
   // refunded (#360): it is recorded by hand instead.
   if (resource === "payments") {

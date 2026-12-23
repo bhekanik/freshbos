@@ -171,7 +171,7 @@ const DEFAULT_SETTINGS: Record<string, Section> = {
     clientPaymentReceipt: true,
     /** Email the client when an automatic payment fails, and when it will be tried again. */
     clientPaymentFailed: true,
-    /** Email the client when an online payment is refunded (from Freshbos or in Stripe). */
+    /** Email the client when an online payment is refunded (from BosBooks or in Stripe). */
     clientRefund: true,
     latePayment: true,
     weeklySummary: false,

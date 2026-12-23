@@ -566,7 +566,7 @@ describe("Add a payment method in the client account", () => {
     expect(s.events().some((e) => e.type === "clients.card_setup_failed")).toBe(true);
   });
 
-  it("ignores setups Freshbos didn't start", async () => {
+  it("ignores setups BosBooks didn't start", async () => {
     const s = await setup();
     const stripe = fakeStripe();
     const res = await s.webhook({

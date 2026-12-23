@@ -1,12 +1,12 @@
 /**
  * Text that people outside the business type (a client's name, a portal invitee's name, an
- * uploaded file's name) and that Freshbos puts into an email sent from the business's address.
+ * uploaded file's name) and that BosBooks puts into an email sent from the business's address.
  * Such text must not read as the business's own words or carry a link: see emailSafeName.
  */
 
 import { ALLOWED_UPLOAD_TYPES, PROJECT_DOCUMENT_TYPES } from "../file-storage";
 
-/** File extensions of the types Freshbos accepts for upload (".jpeg" as well as ".jpg"). */
+/** File extensions of the types BosBooks accepts for upload (".jpeg" as well as ".jpg"). */
 const UPLOAD_EXTENSIONS = new Set([
   ...Object.values(ALLOWED_UPLOAD_TYPES),
   ...Object.values(PROJECT_DOCUMENT_TYPES),
@@ -223,7 +223,7 @@ export function emailSafeName(value: string | null | undefined, max = 120): stri
 
 /**
  * An uploaded file's name, made safe like emailSafeName. Its last extension is allowed only when it
- * is one Freshbos accepts for upload ("report.pdf"); the rest is checked as a name, so
+ * is one BosBooks accepts for upload ("report.pdf"); the rest is checked as a name, so
  * "pay-acme.com.pdf", "pay-acme.co" and "update at pay-acme.finance" are refused.
  */
 export function emailSafeFileName(value: string | null | undefined, max = 120): string | null {
@@ -236,7 +236,7 @@ export function emailSafeFileName(value: string | null | undefined, max = 120): 
     .slice(0, max)
     .trim();
   if (!line) return null;
-  // Only an extension Freshbos accepts for upload counts as one: ".finance" or ".co" doesn't.
+  // Only an extension BosBooks accepts for upload counts as one: ".finance" or ".co" doesn't.
   const ext = /\.[A-Za-z0-9]{1,10}$/.exec(line);
   const isUploadExtension = ext !== null && UPLOAD_EXTENSIONS.has(ext[0].toLowerCase());
   const stem = isUploadExtension ? line.slice(0, ext.index) : line;

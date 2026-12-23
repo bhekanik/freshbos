@@ -1,4 +1,4 @@
-// Cloudflare config for the Freshbos website (website/public), read by the `cf` CLI.
+// Cloudflare config for the BosBooks website (website/public), read by the `cf` CLI.
 // See docs/website.md. It's a Worker with static assets only: no Worker code, no bindings.
 // Deploy from the repository root with `pnpm run deploy:website`.
 import { defineConfig } from "cf/config";

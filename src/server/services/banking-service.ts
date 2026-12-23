@@ -1058,7 +1058,7 @@ export function createExpenseFromBankTx(
   assertDateUnlocked(db, opts.date, "expense");
   // The line gets this expense: a dead one-way transfer link would outlive it (and block a restore).
   dropOneWayTransfer(db, opts.txSourceId);
-  // "local-" ids mark records created in Freshbos; FreshBooks imports never touch them.
+  // "local-" ids mark records created in BosBooks; FreshBooks imports never touch them.
   const expId = `local-bank-${crypto.randomUUID()}`;
   const nowFb = new Date().toISOString().replace("T", " ").slice(0, 19);
   // In the transaction currency's decimals: a KWD line keeps its fils (#460).
@@ -2922,7 +2922,7 @@ export async function createPlaidLinkToken(
     ...(daysRequested ? { transactions: { days_requested: daysRequested } } : {}),
     country_codes: plaidCountryCodes(defaults),
     language: "en",
-    // Plaid tells Freshbos about new transactions and sign-in problems (#285). Ignored in update mode.
+    // Plaid tells BosBooks about new transactions and sign-in problems (#285). Ignored in update mode.
     ...(plaidWebhookUrl(db) ? { webhook: plaidWebhookUrl(db) } : {}),
   });
   return { ok: true, env, updateMode: Boolean(accessToken), ...data };
@@ -2978,7 +2978,7 @@ export type PlaidItemAccount = {
   mask: string | null;
   type: string | null;
   subtype: string | null;
-  /** The bank account in Freshbos it is imported into, or null when it isn't. */
+  /** The bank account in BosBooks it is imported into, or null when it isn't. */
   connectionSourceId: string | null;
   /** Already in the books before this connect (a reconnect): it keeps its history. */
   reused?: boolean;
@@ -3350,8 +3350,8 @@ export async function refreshPlaidItemAccounts(
 }
 
 /**
- * Plaid Link update mode with account selection (#340) lets the user untick an account Freshbos
- * already imports, which takes Freshbos's access to it away (#351). After Link, each imported
+ * Plaid Link update mode with account selection (#340) lets the user untick an account BosBooks
+ * already imports, which takes BosBooks's access to it away (#351). After Link, each imported
  * account on the login that Plaid no longer returns is marked `removedAtBank`; one that is shared
  * again is cleared. Banking then offers Disconnect (keep history) or Add it back.
  */

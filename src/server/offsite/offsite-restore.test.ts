@@ -943,7 +943,7 @@ describe("first-run setup off-site restore (#941)", () => {
 describe("parseBackupSqlStream", () => {
   it("matches parseBackupSql across arbitrary tiny byte chunks with quotes, comments, newlines, UTF-8, and hex", async () => {
     const sql = [
-      "-- Freshbos backup with -- dashes; and 'quotes'\n",
+      "-- BosBooks backup with -- dashes; and 'quotes'\n",
       'DELETE FROM "notes";\n',
       `INSERT OR REPLACE INTO "notes" ("id", "body", "amount", "blob") VALUES (1, 'hello; ''world''\n-- not a comment; café ☕', -42.5, X'deadbeef');\n`,
       `INSERT OR REPLACE INTO "notes" ("id", "body", "amount", "blob") VALUES (2, NULL, 0, X'');\n`,

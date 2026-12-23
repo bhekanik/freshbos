@@ -475,7 +475,7 @@ export function recordPortalInvoicesPayment(
   else if (charged === args.amountMinor)
     allocations.forEach((a, i) => (a.amountMinor = charges[i]));
   else {
-    // Never happens for a Checkout Freshbos made; record what each invoice was charged, and say so.
+    // Never happens for a Checkout BosBooks made; record what each invoice was charged, and say so.
     services.recordEvent("stripe.portal_amount_mismatch", "stripe-webhook", {
       checkoutSessionId: sessionId,
       charged: formatCurrencyMinor(args.amountMinor, currency),

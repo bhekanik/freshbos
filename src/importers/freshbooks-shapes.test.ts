@@ -76,7 +76,7 @@ describe("ids", () => {
 });
 
 describe("statuses", () => {
-  it("maps FreshBooks invoice v3_status and numeric statuses onto Freshbos' statuses", () => {
+  it("maps FreshBooks invoice v3_status and numeric statuses onto BosBooks' statuses", () => {
     const s = (raw: Record<string, unknown>) => normalizeInvoiceStatus(raw);
     expect(s({ v3_status: "autopaid" })).toBe("paid");
     expect(s({ v3_status: "auto-paid" })).toBe("paid");
@@ -108,7 +108,7 @@ describe("starter expense categories", () => {
     insert.run("2", "Meals & Entertainment");
     insert.run("3", "Travel");
     insert.run("4", "My own category");
-    // An expense made in Freshbos before the import, in a starter category.
+    // An expense made in BosBooks before the import, in a starter category.
     c.sqlite
       .prepare(
         "INSERT INTO expenses (source_id, category_source_id, amount, currency_code, date, raw_json) VALUES ('900', '2', '10.00', 'USD', '2025-01-01', '{}')",

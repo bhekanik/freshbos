@@ -141,7 +141,7 @@ function orderInvoiceMinor(note: OrderNote): number {
   return typeof note.amountMinor === "number" ? note.amountMinor : note.chargeMinor - note.tipMinor;
 }
 
-/** The order the client was last sent to PayPal with: the only one Freshbos captures. */
+/** The order the client was last sent to PayPal with: the only one BosBooks captures. */
 function currentOrder(inv: Pick<InvoiceRow, "rawJson">): OrderNote | null {
   const list = paypalOrdersOf(inv);
   return list.length ? list[list.length - 1] : null;
@@ -710,7 +710,7 @@ export async function healPayPalOrderOnView(
     updateOrderNote(ctx, invoiceSourceId, note.id, { viewed_check_at: now });
     await reconcilePayPalOrder(ctx, paypal, invoiceSourceId, now);
   } catch (err) {
-    console.error("[Freshbos] Checking a PayPal order on an invoice view failed", err);
+    console.error("[BosBooks] Checking a PayPal order on an invoice view failed", err);
   }
 }
 
@@ -758,7 +758,7 @@ export async function runPayPalReconcileStep(
     }
     return paypalReconcilePendingAt(db, now);
   } catch (err) {
-    console.error("[Freshbos] Reconciling PayPal orders failed", err);
+    console.error("[BosBooks] Reconciling PayPal orders failed", err);
     return null;
   }
 }

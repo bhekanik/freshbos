@@ -1,15 +1,15 @@
 # Connect your AI assistant (MCP)
 
-Freshbos includes a built-in **Streamable HTTP** MCP server at `/api/mcp`. Connect an AI assistant (Claude, ChatGPT, Codex, Cursor, VS Code or any MCP client) to your Freshbos to ask questions about your books, run reports, draft invoices, log expenses and track time.
+BosBooks includes a built-in **Streamable HTTP** MCP server at `/api/mcp`. Connect an AI assistant (Claude, ChatGPT, Codex, Cursor, VS Code or any MCP client) to your BosBooks to ask questions about your books, run reports, draft invoices, log expenses and track time.
 
-In Freshbos, open **AI Assistants** in the sidebar (`/settings/mcp`). It shows your MCP URL with a copy button, setup steps for each client filled in with that URL, and example prompts. Every team member can open it; the assistant acts as that member, with their role's permissions.
+In BosBooks, open **AI Assistants** in the sidebar (`/settings/mcp`). It shows your MCP URL with a copy button, setup steps for each client filled in with that URL, and example prompts. Every team member can open it; the assistant acts as that member, with their role's permissions.
 
 There are two ways to authenticate:
 
-- **Sign in with OAuth**: Claude, Claude Code, ChatGPT, Codex, Cursor, VS Code and other clients that support MCP authorization. You approve the app in Freshbos; there is no token to copy.
+- **Sign in with OAuth**: Claude, Claude Code, ChatGPT, Codex, Cursor, VS Code and other clients that support MCP authorization. You approve the app in BosBooks; there is no token to copy.
 - **Personal access token** (`fbos_...`): for scripts and clients without OAuth.
 
-Either way, your Freshbos must be reachable over HTTPS (a `workers.dev` address or your custom domain). In the examples below, replace `https://your-freshbos.workers.dev` with your address.
+Either way, your BosBooks must be reachable over HTTPS (a `workers.dev` address or your custom domain). In the examples below, replace `https://your-freshbos.workers.dev` with your address.
 
 ## Quick setup by client
 
@@ -36,13 +36,13 @@ Once connected, ask in plain language:
 - "Categorize last month's uncategorized expenses." (needs write access)
 - "Log 2 hours on the Website Redesign project for today." (needs write access)
 
-## Add Freshbos to Claude (web and mobile)
+## Add BosBooks to Claude (web and mobile)
 
-Claude connects to your server from Anthropic's infrastructure, so your Freshbos must be reachable on the public internet over HTTPS.
+Claude connects to your server from Anthropic's infrastructure, so your BosBooks must be reachable on the public internet over HTTPS.
 
-1. In Claude on the web, open **Customize → Connectors** (claude.ai/customize/connectors), select **Add**, then **Add custom connector**. On a Team or Enterprise plan, an Owner adds it under **Organization settings → Connectors** instead, and each member then connects with their own Freshbos account.
-2. Enter your MCP endpoint, for example `https://your-freshbos.workers.dev/api/mcp`, and a name such as `Freshbos`. Keep the sign-in settings Claude detects (**OAuth**, with Claude's own OAuth client). Click **Add**.
-3. Click **Connect**. Claude opens Freshbos; sign in if you aren't already.
+1. In Claude on the web, open **Customize → Connectors** (claude.ai/customize/connectors), select **Add**, then **Add custom connector**. On a Team or Enterprise plan, an Owner adds it under **Organization settings → Connectors** instead, and each member then connects with their own BosBooks account.
+2. Enter your MCP endpoint, for example `https://your-freshbos.workers.dev/api/mcp`, and a name such as `BosBooks`. Keep the sign-in settings Claude detects (**OAuth**, with Claude's own OAuth client). Click **Add**.
+3. Click **Connect**. Claude opens BosBooks; sign in if you aren't already.
 4. On the consent screen, check the app name and the host it sends you back to (`claude.ai`), tick **Read-only** if you only want Claude to look things up and run reports, and click **Allow**.
 
 That's it. The connector then works in Claude Desktop and the Claude mobile apps too (connectors are added on the web). You'll find the connection under **AI Assistants → Connected apps**, where you can disconnect it at any time.
@@ -53,7 +53,7 @@ Claude Code can sign in the same way: `claude mcp add --transport http freshbos 
 
 ### How it works
 
-Sign-in for MCP clients uses [Better Auth](https://www.better-auth.com)'s OAuth 2.1 provider (`@better-auth/mcp`), running inside the same Durable Object and SQLite database as the rest of Freshbos (no extra binding):
+Sign-in for MCP clients uses [Better Auth](https://www.better-auth.com)'s OAuth 2.1 provider (`@better-auth/mcp`), running inside the same Durable Object and SQLite database as the rest of BosBooks (no extra binding):
 
 - An unauthenticated request to `/api/mcp` gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/api/mcp"` ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)).
 - The issuer is `https://<host>/api/auth`. Its metadata is at `/.well-known/oauth-authorization-server/api/auth` ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)), and the endpoints are `/api/auth/oauth2/authorize`, `/api/auth/oauth2/token`, `/api/auth/oauth2/register` and `/api/auth/oauth2/revoke`. The sign-in and consent page is `/oauth/consent`.
@@ -72,7 +72,7 @@ Sign-in for MCP clients uses [Better Auth](https://www.better-auth.com)'s OAuth 
 
 ## Personal access tokens
 
-1. Sign in to Freshbos and open **AI Assistants** in the sidebar (`/settings/mcp`).
+1. Sign in to BosBooks and open **AI Assistants** in the sidebar (`/settings/mcp`).
 2. Create a **Personal Access Token** (`fbos_...`).
    - Optionally check **Read-only** if you only want the assistant to query data and run reports without creating, editing, or deleting records.
    - Optionally set an expiry in days.
@@ -126,7 +126,7 @@ curl -sS -X POST https://your-freshbos.workers.dev/api/mcp \
 
 - `get_business_profile` — business name, currency, address, timezone, tax settings
 - `get_dashboard_summary` — outstanding invoices, P&L by month, spending by category, unbilled time
-- `run_report` — run any Freshbos report (`profit-loss`, `balance-sheet`, `cash-flow`, `tax-summary`, `trial-balance`, `general-ledger`, `account-balances`, `expense-report`, `revenue-by-client`, `invoice-details`, `payments-collected`, `accounts-aging`, `accounts-payable-aging`, `item-sales`, `time-entry-details`, `project-profitability`, `team-utilization`, `retainer-summary`, `recurring-revenue`, `bank-reconciliation`, `audit-log`, etc.)
+- `run_report` — run any BosBooks report (`profit-loss`, `balance-sheet`, `cash-flow`, `tax-summary`, `trial-balance`, `general-ledger`, `account-balances`, `expense-report`, `revenue-by-client`, `invoice-details`, `payments-collected`, `accounts-aging`, `accounts-payable-aging`, `item-sales`, `time-entry-details`, `project-profitability`, `team-utilization`, `retainer-summary`, `recurring-revenue`, `bank-reconciliation`, `audit-log`, etc.)
 
 ### Clients
 

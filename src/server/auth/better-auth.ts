@@ -8,7 +8,7 @@
  * in the Durable Object on the existing Drizzle client (src/server/auth/handler.ts), so Better Auth
  * reads and writes the same SQLite database as every op. No new binding. Tables: migration 17.
  *
- * Better Auth only says who someone is. What they may do stays with Freshbos: `executeOp` and
+ * Better Auth only says who someone is. What they may do stays with BosBooks: `executeOp` and
  * `checkApiEndpointPermission` apply the member's role, module permissions and own-records scoping.
  */
 // `better-auth/minimal` leaves out the Kysely database layer (~190 KB of the Worker upload, #335): we
@@ -127,7 +127,7 @@ export function guardedMetadataFetch(fetcher: Fetcher, ownOrigin: string): Fetch
 /**
  * A Client ID Metadata Document without `dpop_bound_access_tokens`: /api/mcp takes Bearer tokens
  * only, and Better Auth would demand a DPoP proof at the token endpoint for a client whose document
- * sets it, a proof Freshbos strips (#510, #522). Anything else is passed on as fetched.
+ * sets it, a proof BosBooks strips (#510, #522). Anything else is passed on as fetched.
  */
 function withoutDpopFlag(body: Uint8Array<ArrayBuffer>, response: Response): Response {
   const init = { status: response.status, headers: response.headers };
@@ -203,7 +203,7 @@ export function createFreshbosAuth(deps: AuthDeps) {
         consentPage: CONSENT_PAGE,
         resource: `${deps.origin}/api/mcp`,
         resources: deps.businessMcpResources ?? [],
-        // Every resource here is a Freshbos MCP endpoint: an app may ask for any of them, and the
+        // Every resource here is a BosBooks MCP endpoint: an app may ask for any of them, and the
         // member approves (and is a member of) the business it is for. Without this, an app
         // registered before a business existed couldn't connect to it.
         enforcePerClientResources: false,

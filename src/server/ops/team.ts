@@ -336,7 +336,7 @@ function asBadRequest<T>(fn: () => T): T {
 /**
  * Creates a one-time invitation link and emails it when email is configured. Used for both new and
  * existing logins so the API answer, email copy and copy-link fallback never reveal whether the
- * address already has a Freshbos login (#954). The link is returned to the inviter when it couldn't
+ * address already has a BosBooks login (#954). The link is returned to the inviter when it couldn't
  * be emailed (or in dev), only if the inviter already has everything the member will.
  */
 async function deliverInvite(

@@ -1,6 +1,6 @@
 import { api, create, expect, test, today, uniq } from "./helpers";
 
-/** A 1×1 PNG receipt, unique per call (Freshbos flags the same receipt file twice as a duplicate). */
+/** A 1×1 PNG receipt, unique per call (BosBooks flags the same receipt file twice as a duplicate). */
 function receiptPng(): Buffer {
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",

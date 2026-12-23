@@ -92,7 +92,7 @@ export function settingsOf(services: Pick<AppServices, "db">): Record<string, an
 /** Stripe is configured through Worker secrets, or the Payments section in Settings. */
 /**
  * The business this database is (its Durable Object name: "primary" for business #1): put on every
- * Stripe object and PayPal order Freshbos makes, so two businesses sharing one Stripe or PayPal
+ * Stripe object and PayPal order BosBooks makes, so two businesses sharing one Stripe or PayPal
  * account never record each other's payments (#826).
  */
 export function businessTagOf(services: {
@@ -702,7 +702,7 @@ export function checkoutFailure(
 ): OpError {
   const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
   ctx.services.recordEvent("stripe.checkout_failed", "public-portal", { ...where, message });
-  console.warn("[Freshbos] Stripe Checkout couldn't be started:", message);
+  console.warn("[BosBooks] Stripe Checkout couldn't be started:", message);
   // Below Stripe's smallest charge (in the currency, or once converted to the account's): a larger
   // amount works, trying again later never will (#764).
   if (isRecord(err) && (err as { code?: unknown }).code === "amount_too_small") {

@@ -606,7 +606,7 @@ async function loadCjkFont(key: FallbackFontKey, now: number): Promise<TrueTypeF
     cjkFailedAt.set(key, now);
     const script = isShapedKey(key) ? SHAPED_NAMES[key] : "CJK";
     console.warn(
-      `[Freshbos] The PDF font ${FALLBACK_PATHS[key]} couldn't be loaded, so ${key === "emoji" ? "emoji are left out" : `${script} text prints as "?"`}`,
+      `[BosBooks] The PDF font ${FALLBACK_PATHS[key]} couldn't be loaded, so ${key === "emoji" ? "emoji are left out" : `${script} text prints as "?"`}`,
       err instanceof Error ? err.message : err,
     );
     return null;

@@ -146,8 +146,8 @@ describe("scrubEvent", () => {
 
 describe("scrubText and scrubUrl", () => {
   it("leaves version numbers, ordinary words and short numbers alone", () => {
-    expect(scrubText("Freshbos 0.5.2 failed after 3 tries")).toBe(
-      "Freshbos 0.5.2 failed after 3 tries",
+    expect(scrubText("BosBooks 0.5.2 failed after 3 tries")).toBe(
+      "BosBooks 0.5.2 failed after 3 tries",
     );
   });
 

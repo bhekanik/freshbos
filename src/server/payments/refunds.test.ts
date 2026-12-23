@@ -647,7 +647,7 @@ describe("refunding a Stripe payment", () => {
   it("records refunds made in the Stripe dashboard, once", async () => {
     const s = await setup();
     const stripe = fakeStripe();
-    // A Checkout payment: Freshbos can't tell a card from a bank account.
+    // A Checkout payment: BosBooks can't tell a card from a bank account.
     expect((await s.t.request("GET", s.refundPath)).json.method).toBeNull();
     stripe.dashboardRefund(4000);
     expect((await s.chargeRefunded("evt_dash")).status).toBe(200);
@@ -706,7 +706,7 @@ describe("refunding a Stripe payment", () => {
     expect(s.invoice().paymentStatus).toBe("paid");
   });
 
-  it("ignores refunds of charges Freshbos didn't record", async () => {
+  it("ignores refunds of charges BosBooks didn't record", async () => {
     const s = await setup();
     fakeStripe();
     const res = await s.webhook({
@@ -763,7 +763,7 @@ describe("refunding a Stripe payment", () => {
 });
 
 describe("refunding a bank debit (Canadian pre-authorized debit) through Stripe (#363)", () => {
-  it("records a pyr_ refund made from Freshbos", async () => {
+  it("records a pyr_ refund made from BosBooks", async () => {
     const s = await setup();
     const stripe = fakeStripe({ idPrefix: "pyr_", refundStatus: "pending" });
     const res = await s.refund({ amount: "30.00", requestId: "req-bank-1" });
@@ -846,10 +846,10 @@ describe("refunding a bank debit (Canadian pre-authorized debit) through Stripe 
     ]);
   });
 
-  it("picks up a bank refund Stripe made before Freshbos could read it, on the next sync", async () => {
+  it("picks up a bank refund Stripe made before BosBooks could read it, on the next sync", async () => {
     const s = await setup();
     const stripe = fakeStripe({ idPrefix: "pyr_" });
-    // Refunded in Stripe while Freshbos dropped pyr_ refunds: its webhook was acknowledged, nothing recorded.
+    // Refunded in Stripe while BosBooks dropped pyr_ refunds: its webhook was acknowledged, nothing recorded.
     stripe.dashboardRefund(10000);
     expect(s.payment().amount).toBe("100.00");
 

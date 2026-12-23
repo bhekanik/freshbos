@@ -1,6 +1,6 @@
 /**
  * Staff sign-in on Better Auth: passwords from before the move keep working, sessions are Better
- * Auth sessions, roles and statuses are still Freshbos's, and two-factor authentication (TOTP and
+ * Auth sessions, roles and statuses are still BosBooks's, and two-factor authentication (TOTP and
  * backup codes) guards sign-in.
  */
 import { createHash, createHmac } from "node:crypto";

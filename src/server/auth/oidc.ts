@@ -83,7 +83,7 @@ export type OidcNetOpts = {
   fetch?: OidcFetcher;
   /** Development-only escape hatch (`ENVIRONMENT=development` + `OIDC_ALLOW_LOCALHOST=1`). */
   allowLocalhost?: boolean;
-  /** Freshbos's own public origin (never allowed as an IdP target). */
+  /** BosBooks's own public origin (never allowed as an IdP target). */
   ownOrigin?: string;
 };
 
@@ -127,7 +127,7 @@ export function stripTrailingSlash(url: string): string {
  * Validates any OIDC URL (issuer, authorization, token, JWKS, userinfo) against SSRF:
  * - https only (http loopback allowed only when `allowLocalhost` is explicitly enabled in dev)
  * - no embedded credentials
- * - not Freshbos's own origin
+ * - not BosBooks's own origin
  * - public hostname / IP only (`publicHostProblem` blocks loopback, RFC1918, link-local, internal)
  */
 export function checkOidcUrl(
@@ -150,7 +150,7 @@ export function checkOidcUrl(
     return { ok: false, error: "Issuer URL cannot contain query parameters or a fragment." };
   }
   if (opts.ownOrigin && url.origin === opts.ownOrigin) {
-    return { ok: false, error: "OIDC URL cannot point to this Freshbos server." };
+    return { ok: false, error: "OIDC URL cannot point to this BosBooks server." };
   }
   const loopbackAllowed = Boolean(opts.allowLocalhost) && isLoopbackHost(url.hostname);
   if (loopbackAllowed) {
@@ -532,7 +532,7 @@ export async function verifyIdToken(
     throw new Error("ID token could not be decoded.");
   }
 
-  // No extension Freshbos understands is ever critical (RFC 7515 §4.1.11): refuse any.
+  // No extension BosBooks understands is ever critical (RFC 7515 §4.1.11): refuse any.
   if (header.crit !== undefined) throw new Error("ID token uses unsupported critical headers.");
   const alg = typeof header.alg === "string" ? header.alg : "";
   const spec = Object.hasOwn(ALG_SPECS, alg) ? ALG_SPECS[alg] : undefined;

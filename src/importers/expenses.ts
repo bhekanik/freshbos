@@ -413,7 +413,7 @@ export function importExpenseCategory(ctx: ImportContext, raw: JsonRecord) {
       visibilityState: numberOrNull(raw.vis_state),
       rawJson: JSON.stringify(raw),
     });
-  // FreshBooks' Uncategorized Expenses is the one Uncategorized category (#430): one Freshbos
+  // FreshBooks' Uncategorized Expenses is the one Uncategorized category (#430): one BosBooks
   // made (a bank import's) merges into it rather than staying a second. Locked periods are safe:
   // a category that posts elsewhere is left alone (src/db/merge-uncategorized.ts).
   if (
@@ -549,11 +549,11 @@ function importExpenseAttachment(ctx: ImportContext, expenseSourceId: string, ra
 }
 
 /**
- * A FreshBooks expense profile (recurring expense) as a Freshbos recurring expense
+ * A FreshBooks expense profile (recurring expense) as a BosBooks recurring expense
  * (src/server/recurring/recurring-expenses.ts). Its id is the profile id, which FreshBooks also puts
  * on each expense it created (profileid → expenses.profile_source_id), so they stay linked.
  *
- * Imports Paused, like recurring invoice templates: Freshbos creates expenses on its own schedule, so
+ * Imports Paused, like recurring invoice templates: BosBooks creates expenses on its own schedule, so
  * a profile only runs here once the owner turns it on, after stopping it in FreshBooks. A re-import
  * never changes the status, schedule or count of a template the owner has set running.
  *
@@ -621,7 +621,7 @@ export function importExpenseProfile(ctx: ImportContext, raw: JsonRecord, keepEx
         @templateJson, 1, @now, @now, @rawJson
       )
       ON CONFLICT(source_id) DO UPDATE SET
-        -- A template the owner set running in Freshbos keeps its own schedule and count.
+        -- A template the owner set running in BosBooks keeps its own schedule and count.
         frequency = CASE WHEN recurring_expenses.status = 'paused' THEN excluded.frequency ELSE recurring_expenses.frequency END,
         next_date = CASE WHEN recurring_expenses.status = 'paused' THEN excluded.next_date ELSE recurring_expenses.next_date END,
         end_date = CASE WHEN recurring_expenses.status = 'paused' THEN excluded.end_date ELSE recurring_expenses.end_date END,

@@ -203,7 +203,7 @@ function ArchivedTag({ row }: { row: Record<string, unknown> }) {
 
 export function AppShell() {
   const currentPathname = useRouterState({ select: (s) => s.location.pathname });
-  // Default tab title for the page ("Invoices · Freshbos"). A layout effect, so a page's own
+  // Default tab title for the page ("Invoices · BosBooks"). A layout effect, so a page's own
   // usePageTitle (a normal effect) runs after it and wins.
   // Signed-out pages don't read the business profile.
   const wording = useEstimateWording(!isPublicPath(currentPathname));

@@ -28,7 +28,7 @@ type LatestRelease = {
 let releaseCache: { at: number; release: LatestRelease | null } | null = null;
 const RELEASE_TTL_MS = 12 * 60 * 60 * 1000;
 
-/** The newest published Freshbos release on GitHub (cached 12h; null when unreachable). */
+/** The newest published BosBooks release on GitHub (cached 12h; null when unreachable). */
 async function latestRelease(
   fetchImpl: (input: string, init?: RequestInit) => Promise<Response>,
 ): Promise<LatestRelease | null> {

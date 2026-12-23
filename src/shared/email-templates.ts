@@ -1,5 +1,5 @@
 /**
- * Email templates for every email Freshbos sends to clients (Settings → Email → Email templates),
+ * Email templates for every email BosBooks sends to clients (Settings → Email → Email templates),
  * as in FreshBooks (Settings → Emails & Templates,
  * https://support.freshbooks.com/hc/en-us/articles/360044800411): each type has its own subject and
  * message with merge fields, and here also its own signature and reply-to address.

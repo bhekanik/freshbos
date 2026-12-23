@@ -118,7 +118,7 @@ for (const [unit, tax] of [
   });
 }
 
-// Freshbos's own cases for #174: when the source total isn't explained by one tax rounded per line
+// BosBooks's own cases for #174: when the source total isn't explained by one tax rounded per line
 // or on the combined base, the tax stays what the rates charge and the difference is its own line.
 function importLines(gross: number, lines: Array<{ unit: number; tax: string; rate: string }>) {
   importDomainRecord(

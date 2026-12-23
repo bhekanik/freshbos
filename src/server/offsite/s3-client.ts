@@ -360,7 +360,7 @@ export function createS3Client(
     },
     async testConnection(prefix: string): Promise<void> {
       const key = `${prefix}.freshbos-connection-test`;
-      await this.putObject(key, new TextEncoder().encode("Freshbos connection test\n"));
+      await this.putObject(key, new TextEncoder().encode("BosBooks connection test\n"));
       await this.listObjects(prefix, { maxKeys: 1 });
       await this.deleteObject(key);
     },

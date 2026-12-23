@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * End-to-end smoke test against a running Freshbos (`pnpm run dev`, `pnpm run preview`, or a deploy
+ * End-to-end smoke test against a running BosBooks (`pnpm run dev`, `pnpm run preview`, or a deploy
  * you are willing to set up). It needs an EMPTY database: it runs first-run setup.
  *
  *   pnpm run smoke http://localhost:5173
