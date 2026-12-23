@@ -119,7 +119,6 @@ describe("invoice More Actions (#1018)", () => {
     expect(items).toEqual([
       "print",
       "downloadPdf",
-      "shareLink",
       "separator",
       "auditLog",
       "separator",

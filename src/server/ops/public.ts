@@ -141,7 +141,7 @@ import {
   currencyUnsupportedMessage,
   stripeCanCharge,
 } from "../payments/stripe-currencies";
-import { canSeeClient, mayHoldClientLink } from "./record-scope";
+import { assertVisible, canSeeClient, mayHoldClientLink } from "./record-scope";
 import {
   FIRST_CHECK_MS,
   isCheckoutRecorded,
@@ -236,22 +236,23 @@ export const shareLink = defineOp({
   },
 });
 
-/**
- * The document's attachments as the client sees them: names and sizes, with a download URL that
- * only works with the share token.
- */
+/** Where a client's page finds its document's files: under the share token, the only thing that opens them. */
+const publicDocumentUrl = (kind: AttachmentDocumentKind, token: string) =>
+  `/api/public/${kind}s/${encodeURIComponent(token)}`;
+
+/** The document's attachments as the client sees them: names and sizes, with a download URL under `base`. */
 function publicAttachments(
   ctx: Pick<OpContext, "db">,
   kind: AttachmentDocumentKind,
   sourceId: string,
-  token: string,
+  base: string,
 ) {
   return listDocumentAttachments(ctx.db, kind, sourceId).map((a) => ({
     id: a.fileSourceId,
     filename: a.filename,
     mediaType: a.mediaType,
     byteLength: a.byteLength,
-    url: `/api/public/${kind}s/${encodeURIComponent(token)}/attachments/${encodeURIComponent(a.fileSourceId)}`,
+    url: `${base}/attachments/${encodeURIComponent(a.fileSourceId)}`,
   }));
 }
 
@@ -317,7 +318,6 @@ export const getInvoice = defineOp({
   input: TokenInput,
   run: async (ctx, { token }) => {
     publicRateLimit(ctx, "doc");
-    const { db } = ctx;
     const found = findInvoiceByToken(ctx, token);
     if (!found) {
       // Paid while it was being deleted: the money is the client's credit. Say so, not "not found".
@@ -335,153 +335,186 @@ export const getInvoice = defineOp({
     await healStripeCheckoutOnView(ctx, getStripeCheckoutConfig(ctx), found.sourceId);
     const inv = findInvoiceByToken(ctx, token);
     if (!inv) throw new OpError(404, "Invoice not found");
-    const lines = db
-      .select()
-      .from(invoiceLines)
-      .where(eq(invoiceLines.invoiceSourceId, inv.sourceId))
-      .orderBy(asc(invoiceLines.position), asc(invoiceLines.id))
-      .all();
     // A portal member limited to invoices and estimates opens invoices by their limited link (the
     // portal's list gives them no other): it has no payment records. Decided by the token, not a
     // cookie, which this route never receives from the portal.
-    const hidePayments = isLimitedInvoiceToken(ctx.sqlite, token);
-    const invPayments = hidePayments
-      ? []
-      : db
-          .select()
-          .from(payments)
-          .where(
-            and(
-              eq(payments.invoiceSourceId, inv.sourceId),
-              sql`${payments.visibilityState} IS NOT 1`,
-            ),
-          )
-          .orderBy(asc(payments.id))
-          .all();
-    const payable = isInvoicePayable(inv);
-    const invoiceCurrency = (inv.currencyCode || getBusinessProfile(db).currency).toUpperCase();
-    // Only providers that can take this currency are offered (Stripe's account list, #461; PayPal's
-    // currencies). When none can, there's no Pay button, and the client is told why.
-    const providersFor = onlinePaymentProviders(ctx, invoiceCurrency);
-    const currencyUnsupported = payable && providersFor.currencyUnsupported;
-    const stripeAvailable = payable && providersFor.stripe;
-    const paypalAvailable = payable && providersFor.paypal;
-    const onlinePaymentAvailable = stripeAvailable || paypalAvailable;
-    const choices = invoicePaymentChoices(ctx, inv);
-    const schedule = invoiceSchedule(db, inv);
+    const page = invoicePageData(ctx, inv, publicDocumentUrl("invoice", token), {
+      hidePayments: isLimitedInvoiceToken(ctx.sqlite, token),
+    });
     return {
       ok: true as const,
-      data: {
-        token,
-        invoice: {
-          token,
-          invoiceNumber: inv.invoiceNumber ?? "",
-          status: inv.v3Status ?? inv.displayStatus ?? inv.status ?? "",
-          paymentStatus: inv.paymentStatus ?? "",
-          createDate: inv.createDate ?? "",
-          dueDate: inv.dueDate ?? "",
-          datePaid: inv.datePaid ?? null,
-          currencyCode: inv.currencyCode ?? getBusinessProfile(db).currency,
-          description: inv.description ?? "",
-          notes: inv.notes ?? "",
-          terms: inv.terms ?? "",
-          poNumber: inv.poNumber ?? "",
-          discountValue: inv.discountValue ?? "0",
-          discountTotal: inv.discountTotal ?? "0",
-          ...publicDeposit(inv.rawJson, inv),
-          amount: inv.amount ?? "0",
-          paidAmount: inv.paidAmount ?? "0",
-          outstanding: formatCurrencyMinor(invoiceOutstandingMinor(inv), inv.currencyCode),
-          // The style it's shown with: the editor's choice for this document over Settings → Brand Appearance.
-          style: {
-            ...resolveDocumentStyle(inv.rawJson, documentBrandFrom(settingsOf(ctx))),
-            styleOverride: true,
-          },
-          ...billTo(inv, documentClient(db, inv)),
-        },
-        lines: lines.map(lineDto),
-        totals: totalsFor(lines, inv.discountTotal, inv.amount, inv.currencyCode),
-        ...(hidePayments
-          ? {}
-          : {
-              payments: invPayments.map((p) => ({
-                date: p.date ?? "",
-                amount: p.amount ?? "0",
-                type: p.type ?? "",
-                currencyCode: p.currencyCode ?? "",
-              })),
-            }),
-        // A Stripe Checkout the client finished whose payment isn't recorded yet (webhook on its
-        // way, or a bank debit clearing): back from Stripe, the page says "being processed" only then.
-        checkoutPending: stripeCheckoutPending(ctx, inv.rawJson),
-        business: publicBusiness(ctx),
-        onlinePayment: {
-          available: onlinePaymentAvailable,
-          provider: stripeAvailable
-            ? ("stripe" as const)
-            : paypalAvailable
-              ? ("paypal" as const)
-              : null,
-          // The client chooses between them when both are on (FreshBooks: card or PayPal).
-          providers: [
-            ...(stripeAvailable ? (["stripe"] as const) : []),
-            ...(paypalAvailable ? (["paypal"] as const) : []),
-          ],
-          // Why card payment isn't offered when it otherwise would be.
-          cardUnavailable: currencyUnsupported
-            ? {
-                code: CURRENCY_UNSUPPORTED,
-                currency: invoiceCurrency,
-                message: currencyUnsupportedMessage(invoiceCurrency),
-              }
-            : null,
-        },
-        checkoutEnabled: onlinePaymentAvailable,
-        // Settings → Payment Options (tips; partial payments with this invoice's own override), and what the
-        // client may pay: the deposit still due, the balance, or (partial payments on) an amount between.
-        paymentOptions: {
-          ...invoicePaymentOptions(ctx),
-          allowPartialPayments: choices.allowPartial,
-          minimum: formatCurrencyMinor(choices.minimumMinor, inv.currencyCode),
-          outstanding: formatCurrencyMinor(choices.outstandingMinor, inv.currencyCode),
-          deposit: publicDepositStatus(choices),
-          // Stripe charges a three-decimal currency (KWD) to 2 decimals: say so when the balance has a third.
-          cardChargeNote: cardChargeNote(choices.outstandingMinor, inv.currencyCode),
-          // PayPal takes HUF and TWD in whole units (#535): the same note for paying with PayPal.
-          paypalChargeNote: paypalAvailable
-            ? cardChargeNote(choices.outstandingMinor, inv.currencyCode, "paypal")
-            : null,
-          // A payment schedule's next installment (FreshBooks: the client pays it, or the whole balance).
-          installment: choices.installment
-            ? {
-                position: choices.installment.position,
-                count: choices.installment.count,
-                dueDate: choices.installment.dueDate,
-                due: formatCurrencyMinor(choices.installment.dueMinor, inv.currencyCode),
-              }
-            : null,
-          // The installments still owed on, from the next: the client may tick several to pay at once.
-          openInstallments: choices.openInstallments.map((i) => ({
-            position: i.position,
-            dueDate: i.dueDate,
-            due: formatCurrencyMinor(i.dueMinor, inv.currencyCode),
-          })),
-        },
-        // The installments and how far each is paid, for the "Payment Schedule" table.
-        paymentSchedule: schedule ? publicSchedule(schedule.installments, inv.currencyCode) : null,
-        // "Visa ending 4242" while the saved card is being charged (auto-bill), so the portal can say so.
-        autoBillCharging: savedChargePending(inv)?.card ?? null,
-        // "bank" while a saved bank account is debited: it takes days to clear.
-        autoBillMethod: savedChargePending(inv)?.method ?? null,
-        paymentInstructions: paymentInstructions(ctx, inv.terms),
-        pdfUrl: `/api/public/invoices/${encodeURIComponent(token)}/pdf`,
-        // The client's language and locale: the portal shows the document the way the PDF does.
-        documentLocale: clientDocumentLocale(db, inv.clientSourceId),
-        attachments: publicAttachments(ctx, "invoice", inv.sourceId, token),
-      },
+      data: { ...page, token, invoice: { ...page.invoice, token } },
     };
   },
 });
+
+export const ClientViewInput = z.object({ sourceId: z.string().min(1).max(200) });
+
+/**
+ * GET /api/invoices/:sourceId/client-view: the invoice as its client sees it, for members who may
+ * read it but not hold its link (mayHoldClientLink), such as an Accountant (#1223). It only reads:
+ * no share token is made or handed over, no payment is captured and the invoice isn't marked
+ * viewed. Its PDF and attachments are the signed-in ones.
+ */
+export const invoiceClientView = defineOp({
+  access: "session",
+  input: ClientViewInput,
+  run: (ctx, { sourceId }) => {
+    const inv = ctx.db.select().from(invoices).where(eq(invoices.sourceId, sourceId)).get();
+    // 1 = deleted: its client can't open it either.
+    if (!inv || inv.visibilityState === 1) throw new OpError(404, "Invoice not found");
+    assertVisible(ctx, "invoices", inv);
+    const base = `/api/invoices/${encodeURIComponent(inv.sourceId)}`;
+    const page = invoicePageData(ctx, inv, base);
+    return { ok: true as const, data: { ...page, pdfUrl: `${base}/pdf?download=1` } };
+  },
+});
+
+/** What the client's invoice page shows. `base`: the address its PDF and attachments are under. */
+function invoicePageData(
+  ctx: OpContext,
+  inv: InvoiceRow,
+  base: string,
+  { hidePayments = false }: { hidePayments?: boolean } = {},
+) {
+  const { db } = ctx;
+  const lines = db
+    .select()
+    .from(invoiceLines)
+    .where(eq(invoiceLines.invoiceSourceId, inv.sourceId))
+    .orderBy(asc(invoiceLines.position), asc(invoiceLines.id))
+    .all();
+  const invPayments = hidePayments
+    ? []
+    : db
+        .select()
+        .from(payments)
+        .where(
+          and(
+            eq(payments.invoiceSourceId, inv.sourceId),
+            sql`${payments.visibilityState} IS NOT 1`,
+          ),
+        )
+        .orderBy(asc(payments.id))
+        .all();
+  const payable = isInvoicePayable(inv);
+  const invoiceCurrency = (inv.currencyCode || getBusinessProfile(db).currency).toUpperCase();
+  // Only providers that can take this currency are offered (Stripe's account list, #461; PayPal's
+  // currencies). When none can, there's no Pay button, and the client is told why.
+  const providersFor = onlinePaymentProviders(ctx, invoiceCurrency);
+  const currencyUnsupported = payable && providersFor.currencyUnsupported;
+  const stripeAvailable = payable && providersFor.stripe;
+  const paypalAvailable = payable && providersFor.paypal;
+  const onlinePaymentAvailable = stripeAvailable || paypalAvailable;
+  const choices = invoicePaymentChoices(ctx, inv);
+  const schedule = invoiceSchedule(db, inv);
+  return {
+    invoice: {
+      invoiceNumber: inv.invoiceNumber ?? "",
+      status: inv.v3Status ?? inv.displayStatus ?? inv.status ?? "",
+      paymentStatus: inv.paymentStatus ?? "",
+      createDate: inv.createDate ?? "",
+      dueDate: inv.dueDate ?? "",
+      datePaid: inv.datePaid ?? null,
+      currencyCode: inv.currencyCode ?? getBusinessProfile(db).currency,
+      description: inv.description ?? "",
+      notes: inv.notes ?? "",
+      terms: inv.terms ?? "",
+      poNumber: inv.poNumber ?? "",
+      discountValue: inv.discountValue ?? "0",
+      discountTotal: inv.discountTotal ?? "0",
+      ...publicDeposit(inv.rawJson, inv),
+      amount: inv.amount ?? "0",
+      paidAmount: inv.paidAmount ?? "0",
+      outstanding: formatCurrencyMinor(invoiceOutstandingMinor(inv), inv.currencyCode),
+      // The style it's shown with: the editor's choice for this document over Settings → Brand Appearance.
+      style: {
+        ...resolveDocumentStyle(inv.rawJson, documentBrandFrom(settingsOf(ctx))),
+        styleOverride: true,
+      },
+      ...billTo(inv, documentClient(db, inv)),
+    },
+    lines: lines.map(lineDto),
+    totals: totalsFor(lines, inv.discountTotal, inv.amount, inv.currencyCode),
+    ...(hidePayments
+      ? {}
+      : {
+          payments: invPayments.map((p) => ({
+            date: p.date ?? "",
+            amount: p.amount ?? "0",
+            type: p.type ?? "",
+            currencyCode: p.currencyCode ?? "",
+          })),
+        }),
+    // A Stripe Checkout the client finished whose payment isn't recorded yet (webhook on its
+    // way, or a bank debit clearing): back from Stripe, the page says "being processed" only then.
+    checkoutPending: stripeCheckoutPending(ctx, inv.rawJson),
+    business: publicBusiness(ctx),
+    onlinePayment: {
+      available: onlinePaymentAvailable,
+      provider: stripeAvailable
+        ? ("stripe" as const)
+        : paypalAvailable
+          ? ("paypal" as const)
+          : null,
+      // The client chooses between them when both are on (FreshBooks: card or PayPal).
+      providers: [
+        ...(stripeAvailable ? (["stripe"] as const) : []),
+        ...(paypalAvailable ? (["paypal"] as const) : []),
+      ],
+      // Why card payment isn't offered when it otherwise would be.
+      cardUnavailable: currencyUnsupported
+        ? {
+            code: CURRENCY_UNSUPPORTED,
+            currency: invoiceCurrency,
+            message: currencyUnsupportedMessage(invoiceCurrency),
+          }
+        : null,
+    },
+    checkoutEnabled: onlinePaymentAvailable,
+    // Settings → Payment Options (tips; partial payments with this invoice's own override), and what the
+    // client may pay: the deposit still due, the balance, or (partial payments on) an amount between.
+    paymentOptions: {
+      ...invoicePaymentOptions(ctx),
+      allowPartialPayments: choices.allowPartial,
+      minimum: formatCurrencyMinor(choices.minimumMinor, inv.currencyCode),
+      outstanding: formatCurrencyMinor(choices.outstandingMinor, inv.currencyCode),
+      deposit: publicDepositStatus(choices),
+      // Stripe charges a three-decimal currency (KWD) to 2 decimals: say so when the balance has a third.
+      cardChargeNote: cardChargeNote(choices.outstandingMinor, inv.currencyCode),
+      // PayPal takes HUF and TWD in whole units (#535): the same note for paying with PayPal.
+      paypalChargeNote: paypalAvailable
+        ? cardChargeNote(choices.outstandingMinor, inv.currencyCode, "paypal")
+        : null,
+      // A payment schedule's next installment (FreshBooks: the client pays it, or the whole balance).
+      installment: choices.installment
+        ? {
+            position: choices.installment.position,
+            count: choices.installment.count,
+            dueDate: choices.installment.dueDate,
+            due: formatCurrencyMinor(choices.installment.dueMinor, inv.currencyCode),
+          }
+        : null,
+      // The installments still owed on, from the next: the client may tick several to pay at once.
+      openInstallments: choices.openInstallments.map((i) => ({
+        position: i.position,
+        dueDate: i.dueDate,
+        due: formatCurrencyMinor(i.dueMinor, inv.currencyCode),
+      })),
+    },
+    // The installments and how far each is paid, for the "Payment Schedule" table.
+    paymentSchedule: schedule ? publicSchedule(schedule.installments, inv.currencyCode) : null,
+    // "Visa ending 4242" while the saved card is being charged (auto-bill), so the portal can say so.
+    autoBillCharging: savedChargePending(inv)?.card ?? null,
+    // "bank" while a saved bank account is debited: it takes days to clear.
+    autoBillMethod: savedChargePending(inv)?.method ?? null,
+    paymentInstructions: paymentInstructions(ctx, inv.terms),
+    pdfUrl: `${base}/pdf`,
+    // The client's language and locale: the portal shows the document the way the PDF does.
+    documentLocale: clientDocumentLocale(db, inv.clientSourceId),
+    attachments: publicAttachments(ctx, "invoice", inv.sourceId, base),
+  };
+}
 
 export const invoicePdf = defineOp({
   access: "public",
@@ -1104,7 +1137,12 @@ export const getEstimate = defineOp({
         deposit,
         pdfUrl: `/api/public/estimates/${encodeURIComponent(token)}/pdf`,
         documentLocale: clientDocumentLocale(db, est.clientSourceId),
-        attachments: publicAttachments(ctx, "estimate", est.sourceId, token),
+        attachments: publicAttachments(
+          ctx,
+          "estimate",
+          est.sourceId,
+          publicDocumentUrl("estimate", token),
+        ),
       },
     };
   },

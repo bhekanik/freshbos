@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { tabUrl } from "../lib/tab-business";
+import { tabBusiness, tabUrl } from "../lib/tab-business";
 import { LinkedAgreements } from "../components/linked-agreements";
 import { paymentHistoryEntries } from "../lib/payment-history";
 import type { PaymentForHistory } from "../lib/payment-history";
@@ -530,6 +530,7 @@ export function InvoicesPage() {
       }
     }, "Couldn't duplicate the invoice");
 
+  const canCreateInvoice = useCanRequest()("POST", "/api/resources/invoices");
   const shareRowLink = async (inv: InvoiceRow) => {
     try {
       const link = await fetchShareLink("invoices", inv.sourceId);
@@ -571,6 +572,8 @@ export function InvoicesPage() {
     {
       label: "Share via Link",
       icon: <Link2 size={14} />,
+      // Others get no client link (mayHoldClientLink on the server).
+      isVisible: () => canCreateInvoice,
       onClick: (inv) => void shareRowLink(inv),
     },
   ];
@@ -2320,6 +2323,14 @@ export function InvoiceDetailPage() {
   };
 
   const openClientPortal = async () => {
+    // Read-only Invoices access gets no client link (mayHoldClientLink on the server), but a preview
+    // of the client's page. A new tab doesn't inherit this one's business, so the address names it.
+    if (!canCreateInvoice) {
+      const business = tabBusiness();
+      const url = `/invoices/${encodeURIComponent(inv.sourceId)}/client-view`;
+      window.open(business ? `${url}?business=${business}` : url, "_blank", "noopener");
+      return;
+    }
     try {
       window.open(await fetchShareLink("invoices", inv.sourceId), "_blank", "noopener");
     } catch (err) {

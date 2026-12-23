@@ -308,6 +308,8 @@ function AuthGate({ pathname }: { pathname: string }) {
   if (pathname === "/oauth/consent") return <Outlet />;
   // The timer's pop-out window stands alone too.
   if (pathname === "/timer") return <Outlet />;
+  // And an invoice as its client sees it: the client's page has no app navigation.
+  if (/^\/invoices\/[^/]+\/client-view\/?$/.test(pathname)) return <Outlet />;
 
   return <AuthenticatedShell session={session} user={state.user} />;
 }

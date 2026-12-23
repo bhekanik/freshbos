@@ -49,6 +49,7 @@ export const routeConfig = rootRoute("__root.tsx", [
   route("/estimates/$estimateId", "app/estimates.$estimateId.tsx"),
   route("/invoices", "app/invoices.tsx"),
   route("/invoices/$invoiceId", "app/invoices.$invoiceId.tsx"),
+  route("/invoices/$invoiceId/client-view", "app/invoices.$invoiceId.client-view.tsx"),
   route("/recurring-templates", "app/recurring-templates.tsx"),
   route(
     "/recurring-expenses/$recurringExpenseId/edit",

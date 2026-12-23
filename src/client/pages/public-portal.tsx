@@ -389,13 +389,27 @@ export function depositBannerKey(
 }
 
 export function PublicInvoicePortalPage() {
-  const token = useToken("invoiceId");
+  return <InvoicePortal token={useToken("invoiceId")} />;
+}
+
+/**
+ * /invoices/:id/client-view: the same page for a signed-in member who may read the invoice but not
+ * hold its client link (#1223). It has no token, so nothing on it can pay, comment or mark it viewed.
+ */
+export function InvoiceClientViewPage() {
+  return <InvoicePortal token="" previewOf={useToken("invoiceId")} />;
+}
+
+function InvoicePortal({ token, previewOf }: { token: string; previewOf?: string }) {
+  const preview = Boolean(previewOf);
   const q = useQuery({
-    enabled: Boolean(token),
-    queryKey: ["public-invoice", token],
+    enabled: Boolean(token || previewOf),
+    queryKey: previewOf ? ["invoice-client-view", previewOf] : ["public-invoice", token],
     queryFn: () =>
       publicGet<{ data?: PublicInvoicePayload }>(
-        `/api/public/invoices/${encodeURIComponent(token)}`,
+        previewOf
+          ? `/api/invoices/${encodeURIComponent(previewOf)}/client-view`
+          : `/api/public/invoices/${encodeURIComponent(token)}`,
       ),
     retry: false,
   });
@@ -434,7 +448,7 @@ export function PublicInvoicePortalPage() {
     staleTime: Infinity,
   });
 
-  if (!token) return <PortalMessage title="Invoice not found" />;
+  if (!token && !preview) return <PortalMessage title="Invoice not found" />;
   if (q.isLoading) return <Loading />;
   // Paid while the invoice was being withdrawn: the money is the client's credit, not lost.
   const paidAsCredit =
@@ -459,7 +473,9 @@ export function PublicInvoicePortalPage() {
   if (q.isError || !q.data?.data?.invoice) {
     return (
       <PortalMessage title={errorTitle(q.error, "Invoice")}>
-        This link may have expired or been revoked. Contact the sender for a new link.
+        {preview
+          ? "It may have been deleted, or you don't have access to it."
+          : "This link may have expired or been revoked. Contact the sender for a new link."}
       </PortalMessage>
     );
   }
@@ -558,7 +574,8 @@ export function PublicInvoicePortalPage() {
   const payableWhole = Number(formatCurrencyMinor(wholeMinor, currency));
   const wholePartOnline =
     balanceBlocked && allowPartial && wholeMinor > 0 && payableWhole >= minimum - 1e-9;
-  const canPayOnline = onlineOffered && (!balanceBlocked || wholePartOnline);
+  const clientPaysOnline = onlineOffered && (!balanceBlocked || wholePartOnline);
+  const canPayOnline = clientPaysOnline && !preview;
   // The most that can be paid online: the balance, or its whole units.
   const maxPayable = wholePartOnline ? payableWhole : outstanding;
   // Rounded to the cent once, the way the server reads it: the button shows what is charged.
@@ -767,6 +784,11 @@ export function PublicInvoicePortalPage() {
       title={`Invoice ${number}${company.name ? ` from ${company.name}` : ""}`}
     >
       <div className="no-print" style={{ marginBottom: 14, display: "grid", gap: 10 }}>
+        {preview ? (
+          <div className="muted" style={{ fontSize: 13.5 }}>
+            Preview of what your client sees, without the payment and comment controls.
+          </div>
+        ) : null}
         {returnedFromCheckout && status !== "Paid" ? (
           <DocumentStatusBanner
             status={checkoutReceived ? "paid" : "sent"}
@@ -825,7 +847,7 @@ export function PublicInvoicePortalPage() {
                     amount: fmtMoney(num(deposit.amount), currency),
                     remaining: fmtMoney(outstanding, currency),
                   })
-                : t(depositBannerKey(canPayOnline, deposit.status), {
+                : t(depositBannerKey(clientPaysOnline, deposit.status), {
                     amount: fmtMoney(depositDue, currency),
                     deposit: fmtMoney(num(deposit.amount), currency),
                     total: fmtMoney(outstanding, currency),
@@ -937,7 +959,7 @@ export function PublicInvoicePortalPage() {
           />
         ) : null}
         {paypalError ? <DocumentStatusBanner status="overdue" message={paypalError} /> : null}
-        {onlineOffered && !autoBillCard && providers.length > 1 ? (
+        {onlineOffered && !preview && !autoBillCard && providers.length > 1 ? (
           <div
             className="card pad"
             role="radiogroup"
@@ -1029,7 +1051,7 @@ export function PublicInvoicePortalPage() {
             )}
           />
         ) : null}
-        {outstanding > 0 && !canPayOnline && !autoBillCard ? (
+        {outstanding > 0 && !clientPaysOnline && !autoBillCard ? (
           <div className="card pad" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
             <strong>{t("howToPay")}</strong>
             <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>
@@ -1042,13 +1064,15 @@ export function PublicInvoicePortalPage() {
 
       <PaperDocumentSheet data={docData} documentLocale={documentLocale} />
       <PortalAttachments attachments={payload.attachments} t={t} />
-      <ClientComments
-        t={t}
-        locale={documentLocale?.locale}
-        business={company.name || t("theSender")}
-        listUrl={`/api/public/invoices/${encodeURIComponent(token)}/comments`}
-        postUrl={`/api/public/invoices/${encodeURIComponent(token)}/comments`}
-      />
+      {preview ? null : (
+        <ClientComments
+          t={t}
+          locale={documentLocale?.locale}
+          business={company.name || t("theSender")}
+          listUrl={`/api/public/invoices/${encodeURIComponent(token)}/comments`}
+          postUrl={`/api/public/invoices/${encodeURIComponent(token)}/comments`}
+        />
+      )}
     </PortalShell>
   );
 }
