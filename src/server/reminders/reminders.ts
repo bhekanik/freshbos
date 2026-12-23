@@ -301,38 +301,38 @@ function stepsFor(
     normalizeLateFee(inv.lateFeeJson),
     openInstallments(db, inv, today),
   );
-  // Freeze the schedule at the first affected step, including its grace window. Keep the
-  // original claim dates so resuming after a long debit can't repeat an earlier charge.
+  // Freeze the due date's schedule at its first affected step, including its grace window. Another
+  // installment's steps stay on their days. Keep the original claim dates so resuming after a long
+  // debit can't repeat an earlier charge.
   const raw = isRecord(inv.rawJson) ? inv.rawJson : {};
-  const pause =
-    isRecord(raw.collection_pause) && raw.collection_pause.due === inv.dueDate
-      ? raw.collection_pause
-      : {};
+  const saved = isRecord(raw.collection_pause) ? raw.collection_pause : {};
+  const pause = steps.some((p) => p.due === saved.due) ? saved : {};
+  const oldest = addDaysIso(today, -GRACE_DAYS);
   const since = typeof pause.since === "string" ? pause.since : null;
-  const pending = paymentInProgress(inv);
+  const from = typeof pause.from === "string" ? pause.from : oldest;
   const days = Number(pause.days || 0) + (since ? Math.max(0, daysBetween(since, today)) : 0);
-  const from = typeof pause.from === "string" ? pause.from : addDaysIso(today, -GRACE_DAYS);
   if (days) {
-    for (const p of steps) if (p.date >= from) p.date = addDaysIso(p.date, days);
+    for (const p of steps)
+      if (p.due === pause.due && p.date >= from) p.date = addDaysIso(p.date, days);
   }
+  const pending = paymentInProgress(inv);
   if (claimed && pending !== Boolean(since)) {
     const first = steps
       .filter(
         (p) =>
-          p.date >= from &&
+          p.date >= (p.due === pause.due ? from : oldest) &&
           p.date <= today &&
           !claimed.has(key(inv.sourceId, p.kind, p.step, p.claimDate)),
       )
-      .map((p) => p.date)
-      .sort()[0];
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
     if (pending && !first) return steps;
+    const next = !pending
+      ? { ...pause, days, since: null }
+      : first.due === pause.due
+        ? { ...pause, days, since: first.date }
+        : { due: first.due, from: oldest, days: 0, since: first.date };
     db.update(invoices)
-      .set({
-        rawJson: {
-          ...raw,
-          collection_pause: { due: inv.dueDate, from, days, since: pending ? first : null },
-        },
-      })
+      .set({ rawJson: { ...raw, collection_pause: next } })
       .where(eq(invoices.sourceId, inv.sourceId))
       .run();
   }

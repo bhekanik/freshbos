@@ -173,6 +173,42 @@ describe("payments in progress", () => {
     expect(s.runs()).toHaveLength(2);
   });
 
+  it("keeps the other installments' reminders on their own days", async () => {
+    const s = setup();
+    const second = addIsoDays(s.today, 30);
+    const i = s.invoice({
+      dueDate: s.today,
+      lateReminders: [ON(0)],
+      paymentSchedule: {
+        mode: "percent",
+        installments: [
+          { dueDate: s.today, value: "50" },
+          { dueDate: second, value: "50" },
+        ],
+      },
+    });
+    const setState = (status: string) =>
+      s.t.db
+        .update(schema.invoices)
+        .set({ rawJson: { ...s.inv(i.sourceId).rawJson, autobill: { status } } })
+        .where(eq(schema.invoices.sourceId, i.sourceId))
+        .run();
+    setState("pending");
+    await s.step(s.today);
+    // The first installment's debit clears five days later.
+    setState("paid");
+    createTypedResource(s.t.db, "payments", {
+      invoiceSourceId: i.sourceId,
+      amount: 500,
+      date: s.today,
+      type: "Check",
+    });
+    await s.step(addIsoDays(s.today, 5));
+    expect(s.sends).toHaveLength(0);
+    await s.step(second);
+    expect(s.sends).toHaveLength(1);
+  });
+
   it("never adds a fee after the whole debit clears", async () => {
     const s = setup();
     const i = s.invoice({
