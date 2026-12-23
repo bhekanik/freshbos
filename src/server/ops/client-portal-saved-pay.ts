@@ -307,6 +307,7 @@ async function payMany(
           state: {
             status: "pending" as const,
             requestId,
+            paymentMethodId: card.paymentMethodId,
             card: label,
             method,
             amount: formatCurrencyMinor(a.amountMinor, currency),

@@ -536,14 +536,15 @@ export async function chargeSavedMethod(
   // What Stripe charges (KWD 24.696 → 24.700): what staff see and what the debit's state says.
   const { amountMinor, chargeText: amountText } = chargeAmountMinor(inv, amount, currency);
   const prior = cardChargeStateOf(inv);
-  // A retried request continues its own charge only for the same amount: Stripe's key carries the
-  // amount, so another amount would be a second charge while the first may have gone through (#895).
-  const sameRequest = isSameSavedCharge(inv, { requestId, amount: amountText });
+  // A retried request continues its own charge only for the same amount and card: another one could be
+  // a second charge while the first may have gone through (#895, isSameSavedCharge).
+  const { paymentMethodId } = card;
+  const sameRequest = isSameSavedCharge(inv, { requestId, amount: amountText, paymentMethodId });
   const busy = () =>
     prior?.status === "pending" && prior.requestId === requestId && !sameRequest
       ? new OpError(
           409,
-          `The charge of ${prior.amount} from this form isn't settled yet, so another amount can't be charged. Use Check with Stripe in Charge Card first, or charge ${prior.amount} again.`,
+          `The charge of ${prior.amount} to ${prior.card} from this form isn't settled yet, so another amount or card can't be charged. Use Check with Stripe in Charge Card first, or charge ${prior.amount} to ${prior.card} again.`,
           { code: "payment_in_progress" },
         )
       : new OpError(
@@ -558,6 +559,7 @@ export async function chargeSavedMethod(
   const state = {
     status: "pending" as const,
     requestId,
+    paymentMethodId,
     card: label,
     method,
     amount: amountText,
