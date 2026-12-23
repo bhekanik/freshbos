@@ -36,7 +36,14 @@ import {
   useUpdateResource,
 } from "../lib/api";
 import { LoadError, Loading } from "../components/ui";
-import { DecimalField, Field, Modal, TextField, focusFirstInvalid } from "../components/form-bits";
+import {
+  DecimalField,
+  Field,
+  Modal,
+  TextField,
+  focusFirstInvalid,
+  useLockWhileSaving,
+} from "../components/form-bits";
 import { DatePicker, MoneyInput, Select, Toggle } from "../components/inputs";
 import { checkedHourlyRate } from "../../shared/money";
 import { PaymentTermsField } from "../components/payment-terms-field";
@@ -1362,6 +1369,10 @@ export function SettingsDetailPage() {
   const { data: allSettings, isLoading, isError } = useNormalizedSettings();
   const { data: sessionUser } = useSessionUser();
   const save = useSaveSettings(section);
+  // From sending the form until the saved settings are loaded back into it.
+  const [reloading, setReloading] = useState(false);
+  const saving = save.isPending || reloading;
+  const lock = useLockWhileSaving(saving);
   // Payment gateway keys and email sending transport decide where payments and sign-in links go:
   // only an owner can change them (src/server/ops/settings.ts).
   const sessionState = useSession().state;
@@ -1593,9 +1604,11 @@ export function SettingsDetailPage() {
   };
   const afterSaved = async () => {
     loadedSectionRef.current = null; // re-sync the form (and secret flags) from the saved server state
+    setReloading(true);
     await qc.invalidateQueries({ queryKey: ["settings"] });
     await qc.invalidateQueries({ queryKey: ["business-profile"] });
     await qc.invalidateQueries({ queryKey: ["auth-session"] });
+    setReloading(false);
     // Saving can add expenses for fees already paid: lists and reports are read again.
     if (feeExpensesOn) void qc.invalidateQueries();
     setFeeExpensesToggle(null);
@@ -3350,9 +3363,9 @@ export function SettingsDetailPage() {
                 minWidth: 130,
               }}
               onClick={doSave}
-              disabled={save.isPending || isError || !allSettings}
+              disabled={saving || isError || !allSettings}
             >
-              {save.isPending ? "Saving…" : "Save Changes"}
+              {saving ? "Saving…" : "Save Changes"}
             </button>
           </div>
         ) : null}
@@ -3369,6 +3382,7 @@ export function SettingsDetailPage() {
 
         <section
           className="card pad settings-detail-body"
+          {...lock}
           style={{
             background: "var(--surface)",
             border: "1px solid var(--border)",
