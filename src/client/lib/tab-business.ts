@@ -16,6 +16,9 @@ const SWITCH = "switchBusiness";
 const LEGACY_KEY = "freshbos.business";
 const LEGACY_COOKIE = "freshbos_business";
 
+// Another history entry can change sessionStorage before this page even gets pagehide.
+let pageBusiness: string | null = null;
+
 function cookieBusiness(): string | null {
   const match =
     /(?:^|;\s*)bosbooks_business=([^;]+)/.exec(document.cookie) ??
@@ -35,6 +38,7 @@ function writeCookie(businessId: string | null): void {
 /** The tab's business id, or null (the install's first business). */
 export function tabBusiness(): string | null {
   if (typeof window === "undefined") return null;
+  if (pageBusiness) return pageBusiness;
   try {
     let stored = window.sessionStorage.getItem(KEY);
     if (stored === null) {
@@ -59,6 +63,8 @@ export function businessStorageKey(key: string): string {
 
 /** Makes `businessId` this tab's business from now on (no reload), e.g. right after signing in. */
 export function setTabBusiness(businessId: string): void {
+  if (!ID.test(businessId)) return;
+  if (installed) pageBusiness = businessId;
   try {
     window.sessionStorage.setItem(KEY, businessId);
   } catch {
@@ -139,11 +145,9 @@ export function installTabBusiness(): void {
   } catch {
     // No sessionStorage: requests follow the cookie.
   }
-  // Back after a switch can bring this page back as it was left: its saves are still its business's.
-  let left: string | null = null;
-  window.addEventListener("pagehide", () => (left = tabBusiness()));
+  pageBusiness = tabBusiness();
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted && left) setTabBusiness(left);
+    if (e.persisted && pageBusiness) setTabBusiness(pageBusiness);
   });
   // Links, downloads and print windows opened anywhere in the app name the tab's business too.
   const anchorClick = HTMLAnchorElement.prototype.click;

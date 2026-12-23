@@ -223,7 +223,7 @@ test("staying when a link opens another business keeps the tab in the first", as
   await owner.context.close();
 });
 
-test("a page brought back by the Back button saves in the business it shows", async ({
+test("Back and Forward restore the business the page shows before saving", async ({
   page: inviter,
   browser,
 }) => {
@@ -232,11 +232,19 @@ test("a page brought back by the Back button saves in the business it shows", as
   const { page } = await tabThatStays(owner);
   const company = uniq("Alpha Client");
   await typeClient(page, company);
-  // Test browsers never keep a page for Back, so this is what one that does tells the page: it was
-  // left, the tab went to the other business, and the page is on screen again.
+  // The test browser disables the back/forward cache. Simulate both event orders.
   await page.evaluate((other) => {
     window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     window.sessionStorage.setItem("bosbooks.business", other);
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  }, beta);
+  expect(await page.evaluate(() => sessionStorage.getItem("bosbooks.business"))).toBe(
+    owner.home.id,
+  );
+  // On a history traversal the other page can restore its business before this one's pagehide.
+  await page.evaluate((other) => {
+    window.sessionStorage.setItem("bosbooks.business", other);
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   }, beta);
   await expectSavedAtHome(owner, page, beta, company);
