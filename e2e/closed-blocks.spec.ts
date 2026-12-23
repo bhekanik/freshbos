@@ -1,6 +1,49 @@
 import { expect, OWNER_STATE, test, uniq } from "./helpers";
 import { apiIn, createBusiness, primaryBusinessId } from "./business-helpers";
 
+test("an older save arriving last keeps the second block closed", async ({ page }) => {
+  let received!: () => void;
+  let release!: () => void;
+  const first = new Promise<void>((done) => (received = done));
+  const released = new Promise<void>((done) => (release = done));
+  await page.route("**/api/closed-banners", async (route) => {
+    if (
+      route.request().method() !== "POST" ||
+      route.request().postDataJSON().id !== "clients-page-v2"
+    )
+      return route.continue();
+    const response = await route.fetch();
+    received();
+    await released;
+    await route.fulfill({ response });
+  });
+  await page.goto("/clients");
+  const dismiss = page.getByRole("button", { name: "Dismiss banner" });
+  await dismiss.click();
+  await first;
+  await page.keyboard.press("g");
+  await page.keyboard.press("e");
+  await expect(page).toHaveURL(/\/estimates/);
+  const saved = () =>
+    page.waitForResponse(
+      (r) => r.url().endsWith("/api/closed-banners") && r.request().method() === "POST",
+    );
+  const second = saved();
+  await dismiss.click();
+  expect((await (await second).json()).data).toContain("fb-onboard-estimates");
+  const older = saved();
+  release();
+  await (await older).finished();
+  await page.keyboard.press("g");
+  await page.keyboard.press("c");
+  await expect(page).toHaveURL(/\/clients/);
+  await page.keyboard.press("g");
+  await page.keyboard.press("e");
+  await expect(page).toHaveURL(/\/estimates/);
+  await expect(page.getByRole("heading", { name: "Estimates", exact: true })).toBeVisible();
+  await expect(dismiss).toBeHidden();
+});
+
 test("an interrupted dismissal cannot move to another business in this browser", async ({
   page,
 }) => {

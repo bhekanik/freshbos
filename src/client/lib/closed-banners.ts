@@ -38,7 +38,8 @@ export function useClosedBanner(id: string) {
     },
     onSuccess: (r) => {
       removeStorage(localKey);
-      return writeQueryData(qc, queryKey, r.data);
+      // Saves only add IDs. An older reply can arrive after the next page's dismissal.
+      qc.setQueryData<string[]>(queryKey, (ids = []) => [...new Set([...ids, ...r.data])]);
     },
   });
 
