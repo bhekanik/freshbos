@@ -105,6 +105,33 @@ test("the client's invoice page works at 390px wide", async ({ page, browser }) 
   await context.close();
 });
 
+test("an invoice line of a million fits a 320px phone, for the owner and the client", async ({
+  page,
+  browser,
+}) => {
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 1234567.89);
+  const { url } = await api(page, "GET", `/api/invoices/${invoice.sourceId}/share-link`);
+  const viewport = { width: 320, height: 800 };
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const clientPage = await context.newPage();
+  await page.setViewportSize(viewport);
+  await page.goto(`/invoices/${invoice.sourceId}`);
+  await clientPage.goto(url);
+  for (const shown of [page, clientPage]) {
+    const cells = shown.locator(".ui-paper-lines-table tbody tr").first().getByRole("cell");
+    await expect(cells).toHaveText(["Consulting", "$1,234,567.89", "1", "$1,234,567.89"]);
+    await expectOnScreen(shown, cells.last());
+    await expectNoSideScroll(shown);
+  }
+  await context.close();
+});
+
 test("an open expense fits a phone: its details, then the receipt, with Save in reach", async ({
   page,
 }) => {
