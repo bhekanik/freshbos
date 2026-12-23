@@ -294,7 +294,10 @@ export function FormShell({
   unsavedMessage?: string;
 }) {
   const unsaved = useUnsavedChanges(unsavedValues);
-  const lock = useLockWhileSaving(Boolean(saving));
+  // Mutation status can arrive a render after the click, leaving time for another keystroke.
+  const [submitting, setSubmitting] = useState(false);
+  const busy = saving || submitting;
+  const lock = useLockWhileSaving(busy);
   const guarded = unsavedValues !== undefined;
   return (
     <div
@@ -313,10 +316,13 @@ export function FormShell({
             {extraActions}
             <button
               className="btn primary"
-              onClick={() => void unsaved.whileSaving(onSave)}
-              disabled={saving}
+              onClick={() => {
+                setSubmitting(true);
+                void unsaved.whileSaving(onSave).finally(() => setSubmitting(false));
+              }}
+              disabled={busy}
             >
-              {saving ? "Saving…" : saveLabel}
+              {busy ? "Saving…" : saveLabel}
             </button>
           </>
         }
