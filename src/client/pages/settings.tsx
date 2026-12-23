@@ -1440,7 +1440,7 @@ export function SettingsDetailPage() {
     unsaved.reset();
     const data = (allSettings as unknown as Record<string, Record<string, unknown>>)[section];
     setForm(data ? { ...data } : {});
-  }, [allSettings, section]);
+  }, [allSettings, section, reloading]);
 
   const taxes = useMemo(() => {
     return (taxesRaw ?? []).map((t) => ({
@@ -1603,12 +1603,22 @@ export function SettingsDetailPage() {
     }
   };
   const afterSaved = async () => {
-    loadedSectionRef.current = null; // re-sync the form (and secret flags) from the saved server state
     setReloading(true);
-    await qc.invalidateQueries({ queryKey: ["settings"] });
-    await qc.invalidateQueries({ queryKey: ["business-profile"] });
-    await qc.invalidateQueries({ queryKey: ["auth-session"] });
-    setReloading(false);
+    try {
+      await qc.invalidateQueries({ queryKey: ["settings"] });
+      await qc.invalidateQueries({ queryKey: ["business-profile"] });
+      await qc.invalidateQueries({ queryKey: ["auth-session"] });
+      // A failed or paused reload must not replace later edits when the connection returns.
+      const result = qc.getQueryState(["settings"]);
+      if (
+        result?.status === "success" &&
+        result.fetchStatus === "idle" &&
+        loadedSectionRef.current === section
+      )
+        loadedSectionRef.current = null;
+    } finally {
+      setReloading(false);
+    }
     // Saving can add expenses for fees already paid: lists and reports are read again.
     if (feeExpensesOn) void qc.invalidateQueries();
     setFeeExpensesToggle(null);
