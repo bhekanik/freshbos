@@ -2372,6 +2372,7 @@ export function InvoiceDetailPage() {
   const daysOverdue = st === "Overdue" ? daysPastDue(inv.dueDate || inv.createDate, today) : 0;
   // Deleted (visibilityState 1): shown read-only with Restore, as FreshBooks does.
   const isDeleted = Number(inv.visibilityState ?? 0) === 1;
+  const clearing = Boolean(inv.paymentPending) && st !== "Paid";
   const bannerLabel = isDeleted
     ? "Deleted"
     : st === "Paid"
@@ -2387,7 +2388,7 @@ export function InvoiceDetailPage() {
               : "Sent";
   const bannerMessage = isDeleted
     ? "This invoice has been deleted. It isn't in your lists or reports until you restore it."
-    : inv.paymentPending
+    : clearing
       ? "A payment is being processed. Reminders and late fees are paused."
       : st === "Overdue" && daysOverdue > 0
         ? `This invoice is overdue by ${daysOverdue} ${daysOverdue === 1 ? "day" : "days"}.`
@@ -3017,7 +3018,10 @@ export function InvoiceDetailPage() {
                 onAction={restore}
               />
             ) : (
-              <DocumentStatusBanner status={bannerLabel} message={bannerMessage} />
+              <DocumentStatusBanner
+                status={clearing ? "Sent" : bannerLabel}
+                message={bannerMessage}
+              />
             )}
           </div>
           <button
