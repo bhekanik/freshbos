@@ -2535,6 +2535,7 @@ export function TeamMembersPage() {
         onQuickAdd={canInvite ? () => setModalState({ mode: "create" }) : undefined}
         quickAddTitle="Invite Team Member"
         onRowClick={editMember}
+        selectable={canEditTeam || canDeleteTeam}
         searchPlaceholder="Search members"
         filterPredicate={(m, q) =>
           m.fullName.toLowerCase().includes(q) ||
