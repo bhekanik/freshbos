@@ -391,7 +391,8 @@ describe("saving a card at Checkout", () => {
       data: { brand: "visa", last4: "4242", expMonth: 4, expYear: 2030 },
       autoBill: { enabled: true, stripeReady: true },
     });
-    expect(JSON.stringify(card.json)).not.toMatch(/pm_1|cus_1/);
+    // Whole Stripe ids only: a saved method's own id (cpm_ and random hex) can contain "pm_1".
+    expect(JSON.stringify(card.json)).not.toMatch(/"(pm_1|cus_1)"/);
 
     // With a card on file, a share link (whoever holds it) pays without replacing it.
     const next = s.sentInvoice(20);
