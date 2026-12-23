@@ -3710,6 +3710,7 @@ function AddContactModal({
   const [email, setEmail] = useState(initial?.email ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   // Each input is named by its label (screen readers, and getByLabelText in tests).
   const id = useId();
 
@@ -3728,8 +3729,11 @@ function AddContactModal({
           onSubmit={async (e) => {
             e.preventDefault();
             setSaving(true);
+            setError("");
             try {
               await onSave({ firstName, lastName, email, phone, isPrimary: false });
+            } catch (err) {
+              setError(errorMessage(err, "Couldn't save contact"));
             } finally {
               setSaving(false);
             }
@@ -3783,6 +3787,11 @@ function AddContactModal({
               </div>
             </div>
           </div>
+          {error && (
+            <div className="field-error" role="alert">
+              {error}
+            </div>
+          )}
           <div className="modal-foot">
             <button type="button" className="btn" onClick={onClose}>
               Cancel
