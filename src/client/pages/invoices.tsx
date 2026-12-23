@@ -1679,6 +1679,12 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
   const [chosenOrder, setChosenOrder] = useState<DateOrder | "">("");
   const [status, setStatus] = useState<"sent" | "draft">("sent");
   const [withDiffering, setWithDiffering] = useState(false);
+  const changeCsv = (text: string) => {
+    setChosen({});
+    setChosenOrder("");
+    setWithDiffering(false);
+    setCsvText(text);
+  };
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<InvoiceImportResult | null>(null);
   // Stop, or leaving the page: the invoice being saved is finished, and no other is started.
@@ -1953,12 +1959,7 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                   onFile={(file) => {
                     if (!file) return;
                     readFileText(file)
-                      .then((text) => {
-                        setChosen({});
-                        setChosenOrder("");
-                        setWithDiffering(false);
-                        setCsvText(text);
-                      })
+                      .then(changeCsv)
                       .catch(() => toast("Couldn't read that file", "error"));
                   }}
                 />
@@ -1973,7 +1974,7 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                   placeholder={
                     "invoice number,issue date,due date,client,description,quantity,rate,currency\nINV-001,2026-01-01,2026-01-31,Acme Inc.,Consulting services,8,150.00,USD"
                   }
-                  onChange={(e) => setCsvText(e.target.value)}
+                  onChange={(e) => changeCsv(e.target.value)}
                   style={{ fontFamily: "var(--mono)", fontSize: 12 }}
                 />
               </div>
@@ -1998,7 +1999,10 @@ function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
                           id={`invoice-import-${c.key}`}
                           className="select"
                           value={mapping[c.key]}
-                          onChange={(e) => setChosen((m) => ({ ...m, [c.key]: e.target.value }))}
+                          onChange={(e) => {
+                            setWithDiffering(false);
+                            setChosen((m) => ({ ...m, [c.key]: e.target.value }));
+                          }}
                         >
                           <option value="">— None —</option>
                           {headers.map((h) => (

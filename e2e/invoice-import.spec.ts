@@ -87,6 +87,20 @@ ${c},${newName},04/10/2025,03/11/2025,Support,November,1,300.00,300.00,,,270.00
   expect(await byNumber(page, [a, b, c])).toHaveLength(3);
 });
 
+test("a replacement CSV needs its own date order and approval for differences", async ({
+  page,
+}) => {
+  const csv = (n: string) => `Invoice No,Date,Client,Amount,Total\n${n},01/02/2025,Acme,120,100`;
+  const dialog = await openImport(page, csv(uniq("First")));
+  const order = dialog.getByLabel("Dates are written");
+  await order.selectOption("day");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByLabel("CSV Content").fill(csv(uniq("Second")));
+  await expect(order).toHaveValue("");
+  await order.selectOption("month");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+});
+
 test("a phone shows why an invoice can't be imported without scrolling sideways", async ({
   page,
 }) => {
