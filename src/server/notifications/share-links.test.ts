@@ -67,6 +67,7 @@ async function setup() {
   const expectNoLinkStored = () => {
     for (const { body } of t.db.select().from(schema.sentEmails).all()) {
       expect(body).not.toContain("/view/invoice/");
+      expect(body).not.toContain("bosbooks-share-link");
       expect(body).not.toContain("freshbos-share-link");
     }
   };
@@ -81,7 +82,7 @@ describe("the share link in a notification email", () => {
     // The queued text as it has been written since 0.3.0.
     const [queued] = listNotificationEmails(s.t.db);
     expect(queued).toMatchObject({ entityType: "invoice", entitySourceId: "11" });
-    expect(queued.body).toContain("[[freshbos-share-link:invoice:11]]");
+    expect(queued.body).toContain("[[bosbooks-share-link:invoice:11]]");
     await s.deliver();
     const mail = s.mailTo("ap@acme.example.com");
     expect(mail).toContain(s.link("11"));
@@ -100,6 +101,24 @@ describe("the share link in a notification email", () => {
     await s.deliver();
     const mail = s.mailTo("ap@acme.example.com");
     expect(mail).not.toContain("/view/invoice/");
+    expect(mail).not.toContain("bosbooks-share-link");
+    expect(mail).not.toContain("freshbos-share-link");
+    s.expectNoLinkStored();
+  });
+
+  it("is filled in for an email queued before the rename to BosBooks (old marker)", async () => {
+    const s = await setup();
+    const res = await s.t.request("POST", "/api/invoices/11/comments", { body: "Thanks" });
+    expect(res.status).toBe(200);
+    s.t.sqlite
+      .prepare(
+        "UPDATE notification_emails SET body = replace(body, 'bosbooks-share-link', 'freshbos-share-link')",
+      )
+      .run();
+    expect(listNotificationEmails(s.t.db)[0]!.body).toContain("[[freshbos-share-link:invoice:11]]");
+    await s.deliver();
+    const mail = s.mailTo("ap@acme.example.com");
+    expect(mail).toContain(s.link("11"));
     expect(mail).not.toContain("freshbos-share-link");
     s.expectNoLinkStored();
   });
@@ -159,8 +178,8 @@ describe("the share link in a notification email", () => {
           payment_intent: "pi_1",
           customer_details: { email: "sam@example.com", name: `${TYPED} Lee` },
           metadata: {
-            freshbos_kind: "checkout_link",
-            freshbos_business: "primary",
+            bosbooks_kind: "checkout_link",
+            bosbooks_business: "primary",
             checkout_link_source_id: "cl1",
             base_amount: "40.00",
           },

@@ -101,7 +101,7 @@ test("dismissing the update banner hides it until the next release", async ({ pa
   await checked;
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(banner).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem("freshbos:update-dismissed"))).toBe(
+  expect(await page.evaluate(() => localStorage.getItem("bosbooks:update-dismissed"))).toBe(
     "99.0.0",
   );
 

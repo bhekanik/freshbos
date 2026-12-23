@@ -63,3 +63,30 @@ describe("a clicked notification", () => {
     expect(r.opened).toEqual(["https://books.example.com/"]);
   });
 });
+
+describe("activating a new service worker", () => {
+  it("deletes older shell caches, including the ones named before the rename to BosBooks", async () => {
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const deleted: string[] = [];
+    const self = {
+      location: new URL("https://books.example.com/sw.js?v=test"),
+      addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
+      clients: { claim: async () => undefined },
+    };
+    const caches = {
+      keys: async () => [
+        "bosbooks-shell-test",
+        "bosbooks-shell-old",
+        "freshbos-shell-old",
+        "other",
+      ],
+      delete: async (k: string) => (deleted.push(k), true),
+    };
+    const code = readFileSync(path.join(process.cwd(), "public/sw.js"), "utf-8");
+    runInNewContext(code, { self, caches, URL });
+    let done: Promise<unknown> = Promise.resolve();
+    listeners.activate?.({ waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+    expect(deleted.sort()).toEqual(["bosbooks-shell-old", "freshbos-shell-old"]);
+  });
+});

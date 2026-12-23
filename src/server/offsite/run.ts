@@ -1,8 +1,8 @@
 /**
  * Scheduled off-site backups (#911), run by the business Durable Object's alarm.
  *
- * Each backup is a folder `<prefix>backups/freshbos-<time>/` with `database.sql.enc` (the same
- * database.sql as Settings → Backups → Download and `pnpm run backup`) and `manifest.json.enc`.
+ * Each backup is a folder `<prefix>backups/bosbooks-<time>/` (`freshbos-<time>/` before the
+ * rename) with `database.sql.enc` (the same database.sql as Settings → Backups → Download and `pnpm run backup`) and `manifest.json.enc`.
  * Files stored in R2 are copied once to `<prefix>files/<key>.enc` and copied again only when their
  * size or fingerprint changes. Everything is encrypted with the owner's backup passphrase
  * (./encryption.ts) before it leaves the Worker.
@@ -14,6 +14,7 @@
  * batches within the same budget. A failure is retried with backoff and emails the owner once per
  * run of failures (`backups.offsite_failed`).
  */
+import { BACKUP_FOLDER_PREFIXES, backupFolderFor, compareBackupFolders } from "./folders";
 import type { SqliteDatabase } from "../../db/d1-adapter";
 import { backupSqlLines } from "../../scripts/lib/backup-file";
 import type { BackupStats, ExportApi } from "../../scripts/lib/backup-file";
@@ -258,7 +259,9 @@ function liveFileKeys(sqlite: SqliteDatabase): Set<string> {
 
 async function listBackupFolders(client: OffsiteDestination, prefix: string): Promise<string[]> {
   const root = `${prefix}${BACKUPS_FOLDER}`;
-  return (await client.list(root, "/")).filter((f) => f.startsWith(`${root}freshbos-`)).sort();
+  return (await client.list(root, "/"))
+    .filter((f) => BACKUP_FOLDER_PREFIXES.some((p) => f.startsWith(`${root}${p}`)))
+    .sort(compareBackupFolders);
 }
 
 async function retainBackupFolders(
@@ -410,8 +413,7 @@ export async function runOffsiteBackupStep(deps: OffsiteRunDeps): Promise<number
     if (!state.runFolder) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const backupKey = await newBackupKey(config.passphrase, salt);
-      const stamp = new Date(started).toISOString().replaceAll(/[:.]/g, "-");
-      const folderName = `freshbos-${stamp}`;
+      const folderName = backupFolderFor(started);
       const folder = `${config.pathPrefix}${BACKUPS_FOLDER}${folderName}/`;
       patchOffsiteState(deps.sqlite, { retry_at: null });
       await deps.mirrorForBackup();

@@ -134,7 +134,7 @@ export function useDashboardColumnCount(): number {
   return three ? 3 : two ? 2 : 1;
 }
 
-const LEGACY_HIDDEN_KEY = "freshbos:dashboard:hidden-widgets";
+const LEGACY_HIDDEN_KEY = "bosbooks:dashboard:hidden-widgets";
 
 /** The hidden widgets this browser saved before layouts moved to the server (#567), or null. */
 export function readLegacyHidden(storage: Pick<Storage, "getItem"> | undefined): string[] | null {

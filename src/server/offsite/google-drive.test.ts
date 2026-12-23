@@ -585,7 +585,7 @@ describe("Google Drive OAuth flow and security", () => {
     expect(state.startsWith(`${businessId}.`)).toBe(true);
     expect(cb.status).toBe(303);
     expect(cb.headers.get("location")).toBe("/settings/backups?google=connected");
-    expect(cb.headers.get("set-cookie")).toContain(`freshbos_business=${businessId}`);
+    expect(cb.headers.get("set-cookie")).toContain(`bosbooks_business=${businessId}`);
 
     // Business #2 is connected; Business #1 is untouched!
     const secondBackend = t1.world.backends.get(`business:${businessId}`)!;
@@ -816,12 +816,12 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
     const filesAfter1 = drive.allFilePaths();
     expect(
       filesAfter1.has(
-        "BosBooks Backups/backups/freshbos-2026-12-20T02-00-00-000Z/database.sql.enc",
+        "BosBooks Backups/backups/bosbooks-2026-12-20T02-00-00-000Z/database.sql.enc",
       ),
     ).toBe(true);
     expect(
       filesAfter1.has(
-        "BosBooks Backups/backups/freshbos-2026-12-20T02-00-00-000Z/manifest.json.enc",
+        "BosBooks Backups/backups/bosbooks-2026-12-20T02-00-00-000Z/manifest.json.enc",
       ),
     ).toBe(true);
     expect(filesAfter1.has("BosBooks Backups/files/receipts/big.pdf.enc")).toBe(true);
@@ -833,7 +833,7 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
         await decryptBytes(
           PASS,
           filesAfter1.get(
-            "BosBooks Backups/backups/freshbos-2026-12-20T02-00-00-000Z/manifest.json.enc",
+            "BosBooks Backups/backups/bosbooks-2026-12-20T02-00-00-000Z/manifest.json.enc",
           )!,
         ),
       ),
@@ -856,7 +856,7 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
     const filesAfter3 = drive.allFilePaths();
     expect(
       filesAfter3.has(
-        "BosBooks Backups/backups/freshbos-2026-12-20T02-00-00-000Z/database.sql.enc",
+        "BosBooks Backups/backups/bosbooks-2026-12-20T02-00-00-000Z/database.sql.enc",
       ),
     ).toBe(false);
     expect(filesAfter3.has("BosBooks Backups/files/receipts/small.txt.enc")).toBe(true);
@@ -866,7 +866,7 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
     const filesAfter4 = drive.allFilePaths();
     expect(
       filesAfter4.has(
-        "BosBooks Backups/backups/freshbos-2026-12-21T02-00-00-000Z/database.sql.enc",
+        "BosBooks Backups/backups/bosbooks-2026-12-21T02-00-00-000Z/database.sql.enc",
       ),
     ).toBe(false);
     expect(filesAfter4.has("BosBooks Backups/files/receipts/small.txt.enc")).toBe(false);
@@ -877,8 +877,8 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
     const listed = await t.request("GET", "/api/backups/offsite/list");
     expect(listed.status).toBe(200);
     expect(listed.json.backups.map((b: { folder: string }) => b.folder)).toEqual([
-      "freshbos-2026-12-23T02-00-00-000Z",
-      "freshbos-2026-12-22T02-00-00-000Z",
+      "bosbooks-2026-12-23T02-00-00-000Z",
+      "bosbooks-2026-12-22T02-00-00-000Z",
     ]);
 
     // Mutate DB and wipe R2 storage, then restore from the latest Google Drive backup!
@@ -888,7 +888,7 @@ describe("Google Drive scheduled backups, invalid_grant, retention, pruning, and
 
     const restored = await t.request("POST", "/api/backups/offsite/restore", {
       password: TEST_OWNER.password,
-      folder: "freshbos-2026-12-23T02-00-00-000Z",
+      folder: "bosbooks-2026-12-23T02-00-00-000Z",
       passphrase: PASS,
     });
     expect(restored.status).toBe(200);

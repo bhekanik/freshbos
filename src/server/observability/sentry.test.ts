@@ -97,7 +97,7 @@ describe("with SENTRY_DSN", () => {
       {
         dsn: DSN,
         environment: "production",
-        release: "freshbos@1.0.0+abc1234",
+        release: "bosbooks@1.0.0+abc1234",
         sampleRate: 1,
         tracesSampleRate: 0,
       },
@@ -135,10 +135,10 @@ describe("with SENTRY_DSN", () => {
     const tag = errorTrackingMetaTag({
       dsn: DSN,
       environment: "production",
-      release: 'freshbos@1.0.0+"<x>',
+      release: 'bosbooks@1.0.0+"<x>',
       sampleRate: 1,
       tracesSampleRate: 0,
     });
-    expect(tag).toMatch(/^<meta name="freshbos-error-tracking" content="[^"<>]+">$/);
+    expect(tag).toMatch(/^<meta name="bosbooks-error-tracking" content="[^"<>]+">$/);
   });
 });

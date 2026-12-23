@@ -29,7 +29,7 @@ test("Owner configures OIDC settings with fresh auth and login page shows SSO bu
 
     await page.getByLabel("Provider Name").fill("Pocket ID");
     await page.getByLabel("Issuer URL").fill("https://id.example.com");
-    await page.getByLabel("Client ID").fill("freshbos-e2e-client");
+    await page.getByLabel("Client ID").fill("bosbooks-e2e-client");
     await page.getByRole("switch", { name: "Enable OIDC sign-in" }).click();
 
     await page.getByRole("button", { name: "Save Single Sign-On settings" }).click();

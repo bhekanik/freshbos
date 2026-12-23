@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deploys the public demo (docs/demo.md): builds with FRESHBOS_DEMO=1, checks that what was built is
+ * Deploys the public demo (docs/demo.md): builds with BOSBOOKS_DEMO=1, checks that what was built is
  * the `freshbos-demo` Worker with its own bucket, then uploads exactly that build. A build that came
  * out as anything else (a real install's Worker) is never uploaded.
  *
@@ -31,7 +31,7 @@ function cf(args, env) {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const env = { ...process.env, FRESHBOS_DEMO: "1" };
+  const env = { ...process.env, BOSBOOKS_DEMO: "1" };
   cf(["build"], env);
   const built = new URL(
     "../.cloudflare/output/v1/workers/default/worker.config.json",

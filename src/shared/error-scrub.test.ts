@@ -21,11 +21,11 @@ describe("scrubEvent", () => {
       method: "POST",
       url: "https://books.example.com/api/invoices/123/pay?token=secret123&amount=99.95#frag",
       data: '{"amount":"99.95","card":"4242424242424242"}',
-      cookies: { freshbos_session: "s3cr3t" },
+      cookies: { bosbooks_session: "s3cr3t" },
       query_string: "token=secret123",
       env: { REMOTE_ADDR: "203.0.113.9" },
       headers: {
-        Cookie: "freshbos_session=s3cr3t",
+        Cookie: "bosbooks_session=s3cr3t",
         Authorization: "Bearer abc",
         "CF-Connecting-IP": "203.0.113.9",
         Referer: "https://books.example.com/clients/42",
@@ -58,7 +58,7 @@ describe("scrubEvent", () => {
     extra: { arguments: ["Refund of 15.00 to jane@example.com"], nested: { note: "$3" } },
     contexts: {
       runtime: { name: "cloudflare" },
-      response: { headers: { "set-cookie": "freshbos_session=s3cr3t" } },
+      response: { headers: { "set-cookie": "bosbooks_session=s3cr3t" } },
     },
     tags: { route: "POST /api/invoices/$invoiceId/pay", op: "invoices.pay" },
   };

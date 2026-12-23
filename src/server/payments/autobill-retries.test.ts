@@ -227,7 +227,7 @@ async function setup() {
             ? { message: "The customer's account has insufficient funds." }
             : null,
         metadata: {
-          freshbos_kind: "autobill",
+          bosbooks_kind: "autobill",
           invoice_source_id: invoiceSourceId,
           autobill_attempt: String(attempt),
           payment_method_type: methodType,
@@ -361,8 +361,8 @@ describe("AutoPay with a saved bank account", () => {
           customer: "cus_1",
           payment_intent: "pi_checkout",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: inv,
             save_card: "1",
           },

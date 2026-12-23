@@ -18,10 +18,12 @@ const denied = (file: string, checkout = root) =>
 describe("files the dev server refuses", () => {
   it("refuses the local database, FreshBooks token and backups", () => {
     for (const file of [
+      `${root}/data/bosbooks.sqlite`,
       `${root}/data/freshbos.sqlite`,
       `${root}/data/freshbooks-token.json`,
       `${root}/data/freshbooks/raw/clients.json`,
       `${root}/data/backups/pre-import-2026.sqlite`,
+      `${root}/backups/bosbooks-2026-01-01/database.sql`,
       `${root}/backups/freshbos-2026-01-01/database.sql`,
       `${root}/.env`,
       `${root}/freshbos.sqlite-wal`,

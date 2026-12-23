@@ -50,7 +50,7 @@ for (const kind of ["invoice", "estimate"] as const) {
     // A save toast on screen must not appear on paper (#1088).
     await page.evaluate(() => {
       window.dispatchEvent(
-        new CustomEvent("freshbos:toast", { detail: { msg: "Saved just now", kind: "success" } }),
+        new CustomEvent("bosbooks:toast", { detail: { msg: "Saved just now", kind: "success" } }),
       );
     });
     await expect(page.locator(".toast-wrap .toast")).toBeVisible();

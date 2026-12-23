@@ -592,7 +592,7 @@ async function setup() {
       payment_status: "unpaid",
       amount_total: 10000,
       currency: "usd",
-      metadata: { freshbos_kind: "invoice", invoice_source_id: sourceId },
+      metadata: { bosbooks_kind: "invoice", invoice_source_id: sourceId },
       payment_intent: null,
     });
     t.db
@@ -819,7 +819,7 @@ describe("An AutoPay retry and the client portal (#597)", () => {
       amount: 10000,
       currency: "usd",
       status: "requires_payment_method",
-      metadata: { freshbos_kind: "autobill", invoice_source_id: "a1" },
+      metadata: { bosbooks_kind: "autobill", invoice_source_id: "a1" },
     });
     s.t.db
       .update(schema.invoices)
@@ -1318,7 +1318,7 @@ describe("Charges left 'not known yet' are settled with Stripe (#659, second rou
       created: Math.floor(Date.now() / 1000) - 20 * 60,
       status: "succeeded",
       metadata: {
-        freshbos_kind: "virtual_terminal",
+        bosbooks_kind: "virtual_terminal",
         invoice_source_id: "a1",
         saved_method: "1",
         payment_method_type: "card",
@@ -1653,7 +1653,7 @@ describe("Settling a charge whose answer was lost (#659, fourth round)", () => {
       created: Math.floor(Date.now() / 1000) - 20 * 60,
       status: "processing",
       metadata: {
-        freshbos_kind: "virtual_terminal",
+        bosbooks_kind: "virtual_terminal",
         invoice_source_id: "a2",
         saved_method: "1",
         request_id: "req-four0001",

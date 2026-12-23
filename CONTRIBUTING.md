@@ -50,7 +50,7 @@ project with time entries and a team invite). It uses the public API only and
 refuses to run on an install that is already set up:
 
 ```sh
-FRESHBOS_PERSIST_DIR=/tmp/fb-demo pnpm run dev   # a throwaway, empty database
+BOSBOOKS_PERSIST_DIR=/tmp/fb-demo pnpm run dev   # a throwaway, empty database
 pnpm run seed:demo http://localhost:5173         # prints the demo login
 ```
 
@@ -58,7 +58,7 @@ Set `SEED_DEMO_PASSWORD` to choose the demo password, and `SETUP_TOKEN` if the
 install asks for one. The README screenshots are taken from that data.
 
 `pnpm run smoke http://localhost:5173` runs an end-to-end smoke test against
-a running instance with an empty database (`FRESHBOS_PERSIST_DIR=/tmp/fb pnpm
+a running instance with an empty database (`BOSBOOKS_PERSIST_DIR=/tmp/fb pnpm
 run dev` gives you a throwaway one). CI (`.github/workflows/ci.yml`) runs
 `pnpm run check` (Worker types, then `vp check`), tests, the build,
 `cf deploy --dry-run --prebuilt` and the smoke test against both `cf dev` and

@@ -236,7 +236,7 @@ const ACCOUNTING_REPORTS: ReportCardItem[] = [
 // 1. ACCOUNTING HUB PAGE
 // ============================================================================
 
-const STARRED_REPORTS_KEY = "freshbos:starred-accounting-reports";
+const STARRED_REPORTS_KEY = "bosbooks:starred-accounting-reports";
 const LEGACY_STARRED_REPORTS_KEY = "fb:starred-accounting-reports";
 
 export function AccountingPage() {

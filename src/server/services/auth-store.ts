@@ -32,7 +32,8 @@ export interface SqlLike {
   exec(sql: string): unknown;
 }
 
-export const SESSION_COOKIE_NAME = "freshbos_session";
+/** Was `freshbos_session` before the rename to BosBooks, still read (src/server/legacy-names.ts). */
+export const SESSION_COOKIE_NAME = "bosbooks_session";
 export const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SESSION_REFRESH_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000;
 export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;

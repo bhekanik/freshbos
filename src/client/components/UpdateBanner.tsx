@@ -27,7 +27,7 @@ type UpdateInfo = {
   updateLinks?: { pullRequest: string; runWorkflow: string; compare?: string } | null;
 };
 
-const DISMISS_KEY = "freshbos:update-dismissed";
+const DISMISS_KEY = "bosbooks:update-dismissed";
 /** How often to ask again while the server finishes an update. */
 const UPDATING_REFETCH_MS = 30_000;
 

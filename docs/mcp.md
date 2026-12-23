@@ -152,6 +152,8 @@ curl -sS -X POST https://your-freshbos.workers.dev/api/mcp \
 
 ## MCP Resources
 
-- `freshbos://business` — business profile JSON
-- `freshbos://dashboard` — dashboard summary JSON
-- `freshbos://schema/resources` — catalog of supported resource names and report types
+- `bosbooks://business` — business profile JSON
+- `bosbooks://dashboard` — dashboard summary JSON
+- `bosbooks://schema/resources` — catalog of supported resource names and report types
+
+The `freshbos://` URIs from before the rename still read the same resources.

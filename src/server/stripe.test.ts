@@ -163,6 +163,6 @@ describe("customers Checkout makes", () => {
     expect(saved?.customerId).toBe("cus_new");
     expect(writes).toHaveLength(1);
     expect(writes[0]!.path).toBe("/v1/customers/cus_new");
-    expect(new URLSearchParams(writes[0]!.body).get("metadata[freshbos_business]")).toBe("b-acme");
+    expect(new URLSearchParams(writes[0]!.body).get("metadata[bosbooks_business]")).toBe("b-acme");
   });
 });

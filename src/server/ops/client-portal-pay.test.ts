@@ -360,7 +360,7 @@ describe("paying several invoices from the client portal", () => {
     expect(session.params.get("success_url")).toBe(
       "https://books.example.com/portal?checkout=success",
     );
-    expect(session.params.get("metadata[freshbos_kind]")).toBe("portal_invoices");
+    expect(session.params.get("metadata[bosbooks_kind]")).toBe("portal_invoices");
     expect(session.params.get("metadata[client_source_id]")).toBe("c-acme");
     expect(session.params.get("metadata[invoice_count]")).toBe("2");
     expect(session.params.get("metadata[inv_0]")).toBe("100.00:a1");
@@ -845,7 +845,7 @@ describe("the webhook for a portal payment", () => {
     expect(stripe.refundPosts).toHaveLength(1);
     expect(stripe.refundPosts[0].get("payment_intent")).toBe("pi_cs_1");
     expect(stripe.refundPosts[0].get("amount")).toBe("25050");
-    expect(stripe.refundPosts[0].get("metadata[freshbos_payment_source_id]")).toBe(p2.sourceId);
+    expect(stripe.refundPosts[0].get("metadata[bosbooks_payment_source_id]")).toBe(p2.sourceId);
     expect(s.paymentsOf("a2")[0].amount).toBe("0.00");
     expect(s.inv("a2").outstanding).toBe("250.50");
     expect(s.paymentsOf("a1")[0].amount).toBe("100.00");

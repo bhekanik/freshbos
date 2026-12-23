@@ -175,7 +175,7 @@ describe("browser preflight", () => {
   const headers = {
     Origin: origin,
     "Access-Control-Request-Method": "POST",
-    "Access-Control-Request-Headers": "content-type, x-freshbos-business",
+    "Access-Control-Request-Headers": "content-type, x-bosbooks-business",
   };
 
   it.for(["/api/expenses", "/api/auth/two-factor/verify-totp"])(
@@ -187,7 +187,7 @@ describe("browser preflight", () => {
       expect(res.status).toBe(204);
       expect(res.headers.get("Access-Control-Allow-Origin")).toBe(origin);
       expect(res.headers.get("Access-Control-Allow-Credentials")).toBe("true");
-      expect(res.headers.get("Access-Control-Allow-Headers")).toMatch(/x-freshbos-business/i);
+      expect(res.headers.get("Access-Control-Allow-Headers")).toMatch(/x-bosbooks-business/i);
       expect(res.headers.get("Vary")).toContain("Origin");
 
       const other = await app.request("OPTIONS", path, undefined, {

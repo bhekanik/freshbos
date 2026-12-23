@@ -11,9 +11,9 @@
  *   dry run; nothing is saved), one row per card or bank account each customer has (#1252), with
  *   the client it matched: by a
  *   client id in the customer's metadata first (the FreshBooks client id that imported clients keep
- *   as their id, or BosBooks's own `freshbos_client_source_id`), else by exact email. A customer
+ *   as their id, or BosBooks's own `bosbooks_client_source_id`, `freshbos_client_source_id` before the rename), else by exact email. A customer
  *   whose email belongs to several clients is "ambiguous": the owner picks one. A customer that
- *   another business sharing the Stripe account made (its `freshbos_business` names that business)
+ *   another business sharing the Stripe account made (its `bosbooks_business` or `freshbos_business` names that business)
  *   is left out, and BosBooks's own client id is trusted only on customers this business made. The browser asks
  *   for page after page (`nextCursor`), so a large account never runs past a Worker's subrequest
  *   limit in one call: PAGE_SIZE customers, plus one payment-method list per customer.
@@ -186,16 +186,20 @@ function orderMethods(
 
 /**
  * Normalized metadata keys that name a client: `client_id`, `freshbooks_client_id`, `customerid`,
- * `userid`, `freshbos_client_source_id`, …
+ * `userid`, `bosbooks_client_source_id`, `freshbos_client_source_id`, …
  */
 function isClientIdKey(key: string): boolean {
   const k = key.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
   return /(client|customer|user)(source)?id$/.test(k);
 }
 
-/** BosBooks's own client id key (`freshbos_client_source_id`), which names a client of the business that wrote it. */
-function isFreshbosClientIdKey(key: string): boolean {
-  return key.toLowerCase().replaceAll(/[^a-z0-9]/g, "") === "freshbosclientsourceid";
+/**
+ * BosBooks's own client id key (`bosbooks_client_source_id`, or `freshbos_client_source_id` on
+ * customers made before the rename), which names a client of the business that wrote it.
+ */
+function isBosBooksClientIdKey(key: string): boolean {
+  const k = key.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
+  return k === "bosbooksclientsourceid" || k === "freshbosclientsourceid";
 }
 
 /**
@@ -208,7 +212,7 @@ function clientIdsOf(customer: Record<string, any>, business: string): string[] 
   const ids: string[] = [];
   for (const [k, v] of Object.entries((customer.metadata ?? {}) as Record<string, unknown>)) {
     if (!isClientIdKey(k) || typeof v !== "string" || !v.trim()) continue;
-    if (isFreshbosClientIdKey(k) && !ownTag) continue;
+    if (isBosBooksClientIdKey(k) && !ownTag) continue;
     ids.push(v.trim());
   }
   return ids;

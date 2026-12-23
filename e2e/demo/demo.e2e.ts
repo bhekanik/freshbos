@@ -81,13 +81,13 @@ test("two visitors never see each other's demo, and Start over deletes it", asyn
   browser,
 }) => {
   await startDemo(page);
-  const mine = (await page.context().cookies()).find((c) => c.name === "freshbos_business")!.value;
+  const mine = (await page.context().cookies()).find((c) => c.name === "bosbooks_business")!.value;
 
   const other = await browser.newContext();
   const theirs = await other.newPage();
   await startDemo(theirs);
   const reach = await theirs.evaluate(async (id) => {
-    const res = await fetch("/api/resources/invoices", { headers: { "X-Freshbos-Business": id } });
+    const res = await fetch("/api/resources/invoices", { headers: { "X-BosBooks-Business": id } });
     return res.status;
   }, mine);
   expect(reach).toBe(403);
@@ -96,7 +96,7 @@ test("two visitors never see each other's demo, and Start over deletes it", asyn
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.getByRole("heading", { name: "Try BosBooks" })).toBeVisible();
   const gone = await page.request.get("/api/resources/invoices", {
-    headers: { "X-Freshbos-Business": mine },
+    headers: { "X-BosBooks-Business": mine },
   });
   expect(gone.status()).toBe(410);
 });

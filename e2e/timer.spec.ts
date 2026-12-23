@@ -88,8 +88,8 @@ test("play on an entry while the timer holds time asks to log or discard it, the
     // The timer holds 15:30 from earlier (its saved state: one per business, and the first one's).
     await page.evaluate(() => {
       const held = JSON.stringify({ running: false, elapsedSec: 930, startedAtMs: null });
-      const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-      for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+      const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+      for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
     });
     await page.reload();
     await play.click();
@@ -147,8 +147,8 @@ test("Pause keeps the busy-timer prompt open and Resume dismisses it", async ({ 
       elapsedSec: 930,
       startedAtMs: Date.now() - 2000,
     });
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-    for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+    for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
   });
   await page.reload();
   await play.click();
@@ -185,8 +185,8 @@ test("play loads held time from storage instead of wiping it with stale state", 
   await expect(play).toBeVisible();
   await page.evaluate(() => {
     const held = JSON.stringify({ running: false, elapsedSec: 930, startedAtMs: null });
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-    for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+    for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
   });
   await play.click();
   const ask = timer.getByRole("alert");
@@ -215,8 +215,8 @@ test("Log it first waits until a newly started timer has 1 second recorded", asy
   await expect(play).toBeVisible();
   await page.evaluate(() => {
     const held = JSON.stringify({ running: true, elapsedSec: 0, startedAtMs: Date.now() });
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-    for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+    for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
   });
   await play.click();
   const ask = timer.getByRole("alert");
@@ -252,8 +252,8 @@ test("busy-timer prompt takes focus on open and returns it to play when it close
   await expect(play).toBeVisible();
   await page.evaluate(() => {
     const held = JSON.stringify({ running: false, elapsedSec: 930, startedAtMs: null });
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-    for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+    for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
   });
   await page.reload();
   await play.focus();
@@ -315,8 +315,8 @@ test("held time with a client, same-entry resume, and cross-tab logging work tog
         clientSourceId: clientId,
         billable: true,
       });
-      const keys = Object.keys(localStorage).filter((k) => k.startsWith("freshbos:timer:v2:"));
-      for (const key of ["freshbos:timer:v2", ...keys]) localStorage.setItem(key, held);
+      const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+      for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
     },
     { clientId: client.sourceId },
   );
@@ -654,7 +654,7 @@ test("a second tab never writes back the timer it received from another tab", as
     w.__timerWrites = [];
     const setItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key.startsWith("freshbos:timer:v2")) w.__timerWrites.push(value);
+      if (key.startsWith("bosbooks:timer:v2")) w.__timerWrites.push(value);
       return setItem.call(this, key, value);
     };
   });
@@ -684,7 +684,7 @@ test("an older copy of the timer from another tab doesn't undo newer typing", as
 
   // Another tab's write of an older note lands late (a slow pop-out): its revision is older.
   const kept = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith("freshbos:timer:v2"))!;
+    const key = Object.keys(localStorage).find((k) => k.startsWith("bosbooks:timer:v2"))!;
     const current = localStorage.getItem(key)!;
     const parsed = JSON.parse(current) as { note: string; rev: number };
     const stale = JSON.stringify({ ...parsed, note: parsed.note.slice(0, 3), rev: 0, tabId: "z" });

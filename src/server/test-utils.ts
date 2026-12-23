@@ -74,7 +74,7 @@ export function createTestApp(
      * the Worker). See createSecondBusiness.
      */
     world?: TestWorld;
-    /** This business's id when it isn't business #1: its requests name it (X-Freshbos-Business). */
+    /** This business's id when it isn't business #1: its requests name it (X-BosBooks-Business). */
     businessId?: string;
     /**
      * An existing database to start on (another app's), as the Durable Object starts again on its
@@ -189,8 +189,10 @@ export function createTestApp(
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
           ...(cookie ? { Cookie: cookie } : {}),
           ...(options.businessId &&
-          !Object.keys(headers).some((h) => h.toLowerCase() === "x-freshbos-business")
-            ? { "X-Freshbos-Business": options.businessId }
+          !Object.keys(headers).some((h) =>
+            ["x-bosbooks-business", "x-freshbos-business"].includes(h.toLowerCase()),
+          )
+            ? { "X-BosBooks-Business": options.businessId }
             : {}),
           ...headers,
         },
@@ -220,7 +222,7 @@ export function createTestApp(
   }
 
   /**
-   * A `freshbos_session` cookie for a member, as if they had signed in (the member must exist in
+   * A `bosbooks_session` cookie for a member, as if they had signed in (the member must exist in
    * the business's `users`). Synchronous: it talks to the in-process directory directly.
    */
   function sessionCookie(userSourceId: string): string {
@@ -342,7 +344,7 @@ export async function signAgreement(app: ReturnType<typeof createTestApp>) {
 
 /**
  * Another business in `app`'s install: created in the directory, with its own database, served by
- * the same Worker (requests name it with X-Freshbos-Business). Not yet set up.
+ * the same Worker (requests name it with X-BosBooks-Business). Not yet set up.
  */
 export function createSecondBusiness(
   app: ReturnType<typeof createTestApp>,

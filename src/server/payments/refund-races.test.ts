@@ -67,8 +67,8 @@ function fakeStripe(charged: number) {
           reason: null,
           created: Math.floor(Date.now() / 1000) + refunds.length,
           metadata: {
-            freshbos_payment_source_id: params.get("metadata[freshbos_payment_source_id]"),
-            freshbos_request_id: params.get("metadata[freshbos_request_id]"),
+            bosbooks_payment_source_id: params.get("metadata[bosbooks_payment_source_id]"),
+            bosbooks_request_id: params.get("metadata[bosbooks_request_id]"),
           },
         };
         refunds.push(refund);
@@ -119,7 +119,7 @@ async function paidTogether() {
         currency: "usd",
         payment_intent: "pi_1",
         metadata: {
-          freshbos_kind: "portal_invoices",
+          bosbooks_kind: "portal_invoices",
           client_source_id: client,
           invoice_count: "2",
           inv_0: `100.00:${invoices[0]}`,

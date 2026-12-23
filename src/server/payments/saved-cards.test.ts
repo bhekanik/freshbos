@@ -268,7 +268,7 @@ const succeeded = (invoiceSourceId: string, id = "pi_auto_1", amount = 150000) =
       amount,
       amount_received: amount,
       currency: "usd",
-      metadata: { freshbos_kind: "autobill", invoice_source_id: invoiceSourceId },
+      metadata: { bosbooks_kind: "autobill", invoice_source_id: invoiceSourceId },
     },
   },
 });
@@ -345,8 +345,8 @@ describe("saving a card at Checkout", () => {
           payment_intent: "pi_checkout_2",
           customer: "cus_1",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: invoiceId,
             save_card: "1",
           },
@@ -375,8 +375,8 @@ describe("saving a card at Checkout", () => {
           amount_received: 8000,
           currency: "usd",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: invoiceId,
           },
         },
@@ -485,8 +485,8 @@ describe("saving a card at Checkout", () => {
           payment_intent: "pi_checkout_keep",
           customer: "cus_2",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: invoiceId,
             save_card: "1",
           },
@@ -519,7 +519,7 @@ describe("auto-bill on recurring invoices", () => {
     expect(charge[0].params.get("customer")).toBe("cus_1");
     expect(charge[0].params.get("payment_method")).toBe("pm_1");
     expect(charge[0].params.get("off_session")).toBe("true");
-    expect(charge[0].params.get("metadata[freshbos_kind]")).toBe("autobill");
+    expect(charge[0].params.get("metadata[bosbooks_kind]")).toBe("autobill");
     expect(charge[0].idempotencyKey).toBe(`freshbos-autobill-${result.invoiceSourceId}`);
     expect(charge[0].stripeVersion).toBe(STRIPE_API_VERSION);
 
@@ -558,6 +558,21 @@ describe("auto-bill on recurring invoices", () => {
     // A retried run for the same date never charges again.
     expect(await s.run(tpl.sourceId)).toEqual([]);
     expect(stripe.posts("/v1/payment_intents")).toHaveLength(1);
+  });
+
+  it("records an auto-bill charge made before the rename, whose metadata says freshbos_kind", async () => {
+    const s = await setup();
+    fakeStripe();
+    s.saveCard();
+    const tpl = await s.template({ autoBill: true, sendEmail: false });
+    const [result] = await s.run(tpl.sourceId);
+    const invoiceId = result.invoiceSourceId!;
+    const old = succeeded(invoiceId);
+    old.data.object.metadata = { freshbos_kind: "autobill", invoice_source_id: invoiceId } as never;
+    expect((await s.webhook(old)).status).toBe(200);
+    expect((await s.webhook(old)).json).toMatchObject({ duplicate: true });
+    expect(s.payments(invoiceId)).toHaveLength(1);
+    expect(s.invoice(invoiceId)).toMatchObject({ v3Status: "paid", outstanding: "0.00" });
   });
 
   it("is issued, not a draft, when the card is charged and the email fails", async () => {
@@ -636,7 +651,7 @@ describe("auto-bill on recurring invoices", () => {
         object: {
           id: "pi_declined",
           last_payment_error: { message: "Your card has insufficient funds." },
-          metadata: { freshbos_kind: "autobill", invoice_source_id: invoiceId },
+          metadata: { bosbooks_kind: "autobill", invoice_source_id: invoiceId },
         },
       },
     };
@@ -713,7 +728,7 @@ describe("auto-bill on recurring invoices", () => {
           id: "pi_gone",
           amount_received: 1000,
           currency: "usd",
-          metadata: { freshbos_kind: "autobill", invoice_source_id: "deleted" },
+          metadata: { bosbooks_kind: "autobill", invoice_source_id: "deleted" },
         },
       },
     });

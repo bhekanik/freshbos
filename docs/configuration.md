@@ -30,18 +30,20 @@ logs (`pnpm exec cf observability tail --worker freshbos`).
 | `PLAID_ENV`                                                       | var    | `sandbox` (default) or `production`                                                                                                                                                                                                                                                         |
 | `PLAID_COUNTRY_CODES`                                             | var    | Countries for Plaid Link, comma separated (e.g. `US,CA`). Defaults to the business country                                                                                                                                                                                                  |
 | `SIMPLEFIN_ALLOWED_HOSTS`                                         | var    | Hosts a SimpleFIN access URL may point at. Default `simplefin.org,*.simplefin.org`                                                                                                                                                                                                          |
-| `FRESHBOS_ENCRYPTION_KEY`                                         | secret | Optional, 32+ characters. An older, separate key for bank credentials; when unset they use `SETTINGS_ENCRYPTION_KEY`                                                                                                                                                                        |
+| `BOSBOOKS_ENCRYPTION_KEY`                                         | secret | Optional, 32+ characters. An older, separate key for bank credentials; when unset they use `SETTINGS_ENCRYPTION_KEY`                                                                                                                                                                        |
 | `SETUP_TOKEN`                                                     | secret | 12+ characters. The first-run setup wizard asks for it. Without it, a deployed Worker asks for a one-time code printed to its log (`pnpm exec cf observability tail --worker freshbos`)                                                                                                     |
 | `ADMIN_SEED_TOKEN`                                                | secret | 16+ characters. Enables `/api/admin/*`, used to load an imported database. Those endpoints don't exist without it                                                                                                                                                                           |
 | `BACKUP_TOKEN`                                                    | secret | 16+ characters. Works only for `/api/admin/export` and `/api/admin/export-file` (`pnpm run backup`: the database and the stored files), so a [scheduled backup](deploy-cloudflare.md#scheduled-backups) can't restore, seed or set passwords                                                |
 | `SENTRY_DSN`                                                      | var    | Optional [error tracking](#error-tracking-sentry) with your own Sentry project. Off when unset                                                                                                                                                                                              |
 | `SENTRY_SAMPLE_RATE`, `SENTRY_TRACES_SAMPLE_RATE`                 | var    | Share of errors (default `1`) and of requests traced (default `0`, no tracing) sent to Sentry, from `0` to `1`                                                                                                                                                                              |
 | `RECEIPTS_EMAIL`                                                  | var    | The address [receipts are emailed to](receipts.md#emailing-receipts-in). When set, mail to any other address is refused                                                                                                                                                                     |
-| `FRESHBOS_REPOSITORY`                                             | var    | Your copy's GitHub repository (`owner/name`) for the update banner's links ([updating.md](updating.md)). When set, it's used instead of the repository found from the build                                                                                                                 |
+| `BOSBOOKS_REPOSITORY`                                             | var    | Your copy's GitHub repository (`owner/name`) for the update banner's links ([updating.md](updating.md)). When set, it's used instead of the repository found from the build                                                                                                                 |
 | `UPDATE_CHECK`                                                    | var    | `off` (or `false`, `0`, `no`) stops the check for newer releases and the security release emails ([updating.md](updating.md))                                                                                                                                                               |
 | `STRIPE_API_BASE_URL`                                             | var    | Development only (`ENVIRONMENT=development`): sends Stripe API calls to a mock server (see [Stripe](#stripe)). Anywhere else, any value but `https://api.stripe.com` is refused with an error                                                                                               |
 | `FRESHBOOKS_API_BASE_URL`                                         | var    | Development only (`ENVIRONMENT=development`): sends every FreshBooks request (sign-in, API, files) to a [mock server](importing-from-freshbooks.md#trying-the-import-without-a-freshbooks-account-development). Ignored anywhere else                                                       |
 | `OIDC_ALLOW_LOCALHOST`                                            | var    | Development only (`ENVIRONMENT=development`): allows `http://localhost` / `127.0.0.1` OIDC issuers and endpoints for local testing ([oidc.md](oidc.md)). Refused in production                                                                                                              |
+
+Before BosBooks was renamed, the variables that now start with `BOSBOOKS_` started with `FRESHBOS_` (`FRESHBOS_ENCRYPTION_KEY`, `FRESHBOS_REPOSITORY`, and the development ones such as `FRESHBOS_PERSIST_DIR`). The old names still work; when both are set, the `BOSBOOKS_` one wins.
 
 ## Audit trail retention
 
@@ -448,7 +450,7 @@ variables), never in the repository:
 | `SENTRY_PROJECT`    | Your project slug                                                                             |
 
 With all three set, the build uploads the browser's and the Worker's source maps under the release
-`freshbos@<version>+<commit>` and leaves the browser's maps out of the deployed files. Without them
+`bosbooks@<version>+<commit>` and leaves the browser's maps out of the deployed files. Without them
 nothing is uploaded and the build is unchanged. A failed upload prints a warning; it never fails the
 build. For a self-hosted Sentry, also set `SENTRY_URL`.
 
@@ -457,7 +459,7 @@ build. For a self-hosted Sentry, also set `SENTRY_URL`.
 Only errors, unless you turn tracing on. Each event has:
 
 - the error's type, message and stack trace (file, function, line, and a few lines of source code),
-- `release` (`freshbos@<version>+<commit>`, the same as `/api/health`), `environment` (`production`, or
+- `release` (`bosbooks@<version>+<commit>`, the same as `/api/health`), `environment` (`production`, or
   `development` under `pnpm run dev`),
 - tags: `runtime` (`worker`, `durable-object` or `browser`), `route` (method and route pattern such as
   `POST /api/invoices/$invoiceId/pay`, never the full URL) and `op` (the server operation, such as

@@ -117,17 +117,17 @@ describe("staff sign-in on Better Auth", () => {
         new Date().toISOString(),
         new Date(Date.now() + 86_400_000).toISOString(),
       );
-    app.setCookie(`freshbos_session=${oldToken}`);
+    app.setCookie(`bosbooks_session=${oldToken}`);
     expect((await app.request("GET", "/api/resources/clients")).status).toBe(401);
   });
 
   it("rejects a session cookie with a forged signature", async () => {
     const app = await setupOwner();
     const cookie = app.getCookie();
-    const value = /freshbos_session=([^;]+)/.exec(cookie)![1]!;
+    const value = /bosbooks_session=([^;]+)/.exec(cookie)![1]!;
     const token = decodeURIComponent(value).split(".")[0];
     app.setCookie(
-      `freshbos_session=${encodeURIComponent(`${token}.${Buffer.alloc(32).toString("base64")}`)}`,
+      `bosbooks_session=${encodeURIComponent(`${token}.${Buffer.alloc(32).toString("base64")}`)}`,
     );
     expect((await app.request("GET", "/api/resources/clients")).status).toBe(401);
     app.setCookie(cookie);
@@ -184,7 +184,7 @@ describe("two-factor authentication", () => {
     expect(first.status).toBe(200);
     expect(first.json).toMatchObject({ twoFactorRequired: true, authenticated: false });
     // The password alone signs nobody in.
-    expect(app.getCookie()).not.toContain("freshbos_session=");
+    expect(app.getCookie()).not.toContain("bosbooks_session=");
     expect((await app.request("GET", "/api/resources/clients")).status).toBe(401);
 
     const wrong = await app.request(
@@ -374,7 +374,7 @@ describe("two-factor authentication", () => {
       ip(),
     );
     expect(locked.status).toBe(429);
-    expect(app.getCookie()).not.toContain("freshbos_session=");
+    expect(app.getCookie()).not.toContain("bosbooks_session=");
     // Backup codes are locked too.
     const backup = await app.request(
       "POST",

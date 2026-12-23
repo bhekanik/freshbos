@@ -195,7 +195,7 @@ describe("off-site backup runs", () => {
 
     const first = await step(t, s3, start);
     const [folder] = folders(s3);
-    expect(folder).toMatch(/^freshbos-2026-12-20T02-00-00-000Z$/);
+    expect(folder).toMatch(/^bosbooks-2026-12-20T02-00-00-000Z$/);
     const sql = await decryptBytes(
       PASS,
       s3.objects.get(`freshbos/backups/${folder}/database.sql.enc`)!,
@@ -330,11 +330,11 @@ describe("off-site backup runs", () => {
     );
     for (const day of ["01", "02", "03", "04"]) {
       s3.objects.set(
-        `p/backups/freshbos-2026-12-${day}T00-00-00-000Z/database.sql.enc`,
+        `p/backups/bosbooks-2026-12-${day}T00-00-00-000Z/database.sql.enc`,
         new Uint8Array([1]),
       );
       s3.objects.set(
-        `p/backups/freshbos-2026-12-${day}T00-00-00-000Z/manifest.json.enc`,
+        `p/backups/bosbooks-2026-12-${day}T00-00-00-000Z/manifest.json.enc`,
         new Uint8Array([1]),
       );
     }
@@ -342,12 +342,40 @@ describe("off-site backup runs", () => {
     s3.objects.set("p/backups/someone-elses/notes.txt", new Uint8Array([1]));
     expect(await applyRetention(client, "p/", 2)).toBe(2);
     expect([...s3.objects.keys()].sort()).toEqual([
-      "p/backups/freshbos-2026-12-03T00-00-00-000Z/database.sql.enc",
-      "p/backups/freshbos-2026-12-03T00-00-00-000Z/manifest.json.enc",
-      "p/backups/freshbos-2026-12-04T00-00-00-000Z/database.sql.enc",
-      "p/backups/freshbos-2026-12-04T00-00-00-000Z/manifest.json.enc",
+      "p/backups/bosbooks-2026-12-03T00-00-00-000Z/database.sql.enc",
+      "p/backups/bosbooks-2026-12-03T00-00-00-000Z/manifest.json.enc",
+      "p/backups/bosbooks-2026-12-04T00-00-00-000Z/database.sql.enc",
+      "p/backups/bosbooks-2026-12-04T00-00-00-000Z/manifest.json.enc",
       "p/backups/someone-elses/notes.txt",
       "p/files/receipts/a.pdf.enc",
+    ]);
+  });
+
+  it("keeps the newest N by time when folders from before the rename (freshbos-) remain", async () => {
+    const s3 = fakeS3();
+    const client = createS3Client(
+      {
+        endpoint: ENDPOINT,
+        region: "auto",
+        bucket: "books-backup",
+        accessKeyId: "AKIDEXAMPLE",
+        secretAccessKey: "secret-example-key",
+      },
+      s3.fetch,
+    );
+    for (const folder of [
+      "freshbos-2026-12-01T00-00-00-000Z",
+      "freshbos-2026-12-02T00-00-00-000Z",
+      "freshbos-2026-12-03T00-00-00-000Z",
+      "bosbooks-2026-12-04T00-00-00-000Z",
+    ]) {
+      s3.objects.set(`p/backups/${folder}/database.sql.enc`, new Uint8Array([1]));
+    }
+    // By name every bosbooks- folder sorts before freshbos-: the newest must still be kept.
+    expect(await applyRetention(client, "p/", 2)).toBe(2);
+    expect([...s3.objects.keys()].sort()).toEqual([
+      "p/backups/bosbooks-2026-12-04T00-00-00-000Z/database.sql.enc",
+      "p/backups/freshbos-2026-12-03T00-00-00-000Z/database.sql.enc",
     ]);
   });
 });

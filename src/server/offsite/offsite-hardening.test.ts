@@ -208,11 +208,11 @@ describe("hostile storage answers", () => {
 
   it("trims a folder's trailing slash in linear time", async () => {
     const root = "backups/";
-    const listed = [`${root}freshbos-2027-01-05T10-00-00Z/`, `${root}${"/".repeat(40_000)}x`];
+    const listed = [`${root}bosbooks-2027-01-05T10-00-00Z/`, `${root}${"/".repeat(40_000)}x`];
     const started = performance.now();
     const backups = await listOffsiteBackups({ list: async () => listed } as never, "");
     expect(performance.now() - started).toBeLessThan(200);
-    expect(backups.map((b) => b.folder)).toEqual(["freshbos-2027-01-05T10-00-00Z"]);
+    expect(backups.map((b) => b.folder)).toEqual(["bosbooks-2027-01-05T10-00-00Z"]);
   });
 });
 

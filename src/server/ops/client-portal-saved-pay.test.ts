@@ -871,6 +871,26 @@ describe("paying several invoices with the saved method in one charge (#604)", (
     expect(types).toEqual(["ACH", "ACH"]);
   });
 
+  it("records a shared bank debit started before the rename, whose metadata says freshbos_kind", async () => {
+    const s = await setup();
+    const stripe = fakeStripe({ offSession: "processing" });
+    storeSavedCard(s.t.db, "c-acme", bank);
+    await s.payMany([{ token: s.tokens.a1 }, { token: s.tokens.a2 }]);
+    const pi = stripe.intents.get("pi_ps1")!;
+    expect(pi.metadata).toMatchObject({ bosbooks_kind: "portal_saved_invoices" });
+    expect(pi.metadata.freshbos_kind).toBeUndefined();
+    const { bosbooks_kind: kind, ...rest } = pi.metadata as Record<string, string>;
+    pi.metadata = { ...rest, freshbos_kind: kind };
+    const event = {
+      id: "evt_multiold",
+      type: "payment_intent.succeeded",
+      data: { object: { ...pi, status: "succeeded", amount_received: pi.amount } },
+    };
+    expect(await s.webhook(event)).toBe(200);
+    expect(s.paymentsOf("a1").map((p) => p.amount)).toEqual(["100.00"]);
+    expect(s.paymentsOf("a2").map((p) => p.amount)).toEqual(["250.50"]);
+  });
+
   it("is for the account holder's own session only", async () => {
     const s = await setup();
     const stripe = fakeStripe();

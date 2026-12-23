@@ -141,7 +141,7 @@ describe("visitors", () => {
     const b = await start(app, "203.0.113.2");
     expect(a.id).not.toBe(b.id);
     app.setCookie(a.cookie);
-    const other = { "X-Freshbos-Business": b.id };
+    const other = { "X-BosBooks-Business": b.id };
     for (const path of ["/api/resources/invoices", "/api/dashboard", "/api/demo/outbox"])
       expect((await app.request("GET", path, undefined, other)).status, path).toBe(403);
     const write = await app.request("POST", "/api/resources/clients", { organization: "X" }, other);
@@ -160,7 +160,7 @@ describe("visitors", () => {
     app.setCookie(cookie);
     expect((await app.request("GET", "/api/demo/status")).json.ended).toBe(true);
     const res = await app.request("GET", "/api/resources/invoices", undefined, {
-      "X-Freshbos-Business": id,
+      "X-BosBooks-Business": id,
     });
     expect(res).toMatchObject({ status: 410, json: { demo: "ended" } });
   });
@@ -351,7 +351,7 @@ describe("a demo's work limits", () => {
         method: "POST",
         headers: {
           Cookie: app.getCookie(),
-          "X-Freshbos-Business": id,
+          "X-BosBooks-Business": id,
           "X-Filename": "notes.pdf",
           "Content-Type": "application/pdf",
           "Content-Length": String(bytes.byteLength),

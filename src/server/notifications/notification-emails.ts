@@ -1274,9 +1274,10 @@ function commentMessages(ctx: Context, p: Record<string, unknown>): QueuedEmail[
 
 /** Stands in for a share link in the outbox; see resolveShareLinks. */
 function shareLinkMarker(kind: "invoice" | "estimate", sourceId: string): string {
-  return `[[freshbos-share-link:${kind}:${sourceId}]]`;
+  return `[[bosbooks-share-link:${kind}:${sourceId}]]`;
 }
-const SHARE_LINK_MARKER = /\[\[freshbos-share-link:(invoice|estimate):([^\]\s]+)\]\]/g;
+/** Also matches `freshbos-share-link`, the marker emails queued before the rename to BosBooks carry. */
+const SHARE_LINK_MARKER = /\[\[(?:bosbooks|freshbos)-share-link:(invoice|estimate):([^\]\s]+)\]\]/g;
 
 /** The client a document belongs to now, or undefined when there is no such document. */
 function currentClientOf(
@@ -1308,7 +1309,7 @@ export function resolveShareLinks(
     clientSourceId: string | null;
   },
 ): { sent: string; stored: string } {
-  if (!body.includes("[[freshbos-share-link:")) return { sent: body, stored: body };
+  if (!body.includes("-share-link:")) return { sent: body, stored: body };
   return {
     sent: body.replaceAll(SHARE_LINK_MARKER, (_m, kind: "invoice" | "estimate", id: string) =>
       kind === about.entityType &&

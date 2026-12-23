@@ -58,15 +58,26 @@ describe("client portal sign-in", () => {
       authenticated: true,
       client: { name: "Acme Inc.", email: "ap@acme.example.com" },
     });
-    expect(res.setCookie).toMatch(/^freshbos_client_portal=[^;]+;/);
+    expect(res.setCookie).toMatch(/^bosbooks_client_portal=[^;]+;/);
     expect(res.setCookie).toContain("Path=/api/portal;");
     expect(res.setCookie).toContain("HttpOnly");
     expect(res.setCookie).toContain("SameSite=Lax");
     expect(res.setCookie).toContain("Secure");
-    expect(res.setCookie).not.toMatch(/freshbos_session=/);
+    expect(res.setCookie).not.toMatch(/bosbooks_session=/);
 
     const session = await b.call("GET", "/api/portal/session");
     expect(session.json).toMatchObject({ authenticated: true, client: { name: "Acme Inc." } });
+
+    // A portal cookie set before the rename to BosBooks (freshbos_client_portal) still signs in,
+    // and signing out expires it along with the new one.
+    const legacy = browser();
+    legacy.cookie = b.cookie.replace(/^bosbooks_client_portal=/, "freshbos_client_portal=");
+    expect(legacy.cookie).toMatch(/^freshbos_client_portal=/);
+    const old = await legacy.call("GET", "/api/portal/session");
+    expect(old.json).toMatchObject({ authenticated: true, client: { name: "Acme Inc." } });
+    const out = await legacy.call("POST", "/api/portal/logout");
+    expect(out.setCookie).toMatch(/bosbooks_client_portal=;[^,]*Max-Age=0/);
+    expect(out.setCookie).toMatch(/freshbos_client_portal=; Path=\/api\/portal;[^,]*Max-Age=0/);
   });
 
   it("links are single-use", async () => {
@@ -427,7 +438,7 @@ describe("client portal documents", () => {
     const stolen = b.cookie;
     const out = await b.call("POST", "/api/portal/logout");
     expect(out.status).toBe(200);
-    expect(out.setCookie).toMatch(/freshbos_client_portal=;.*Max-Age=0/);
+    expect(out.setCookie).toMatch(/bosbooks_client_portal=;.*Max-Age=0/);
     b.cookie = stolen;
     expect((await b.call("GET", "/api/portal/documents")).status).toBe(401);
   });
@@ -455,7 +466,7 @@ describe("client and staff sessions are separate", () => {
     expect(session.json.authenticated).toBe(false);
     // The client token presented as a staff cookie or a bearer token.
     for (const headers of <Array<Record<string, string>>>[
-      { Cookie: `freshbos_session=${encodeURIComponent(token)}` },
+      { Cookie: `bosbooks_session=${encodeURIComponent(token)}` },
       { Authorization: `Bearer ${token}` },
     ]) {
       expect((await b.call("GET", "/api/resources/invoices", undefined, headers)).status).toBe(401);

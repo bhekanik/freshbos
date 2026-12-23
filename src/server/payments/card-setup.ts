@@ -20,7 +20,7 @@
  *   return to their account page, or the alarm (runCardSetupReconcileStep) when a webhook was missed.
  *   The `setup:<SetupIntent id>` marker makes it once-only.
  */
-import { BUSINESS_METADATA_KEY } from "../stripe";
+import { metadataKind, metadataValue } from "./metadata";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { DatabaseClient, SqliteDatabase } from "../../db/client";
 import { clients, stripeCardSetups } from "../../db/schema";
@@ -195,7 +195,7 @@ async function startCardSetupOnce(
       email: client.email || null,
       // A retry within Stripe's idempotency window returns the same customer.
       idempotencyKey: `freshbos-customer-${client.sourceId}`,
-      metadata: { freshbos_client_source_id: client.sourceId },
+      metadata: { bosbooks_client_source_id: client.sourceId },
     });
   }
   const session = await createStripeSetupCheckoutSession(stripe, {
@@ -208,7 +208,7 @@ async function startCardSetupOnce(
       ? `Payment details for automatic payments to ${input.businessName}`
       : "Payment details for automatic payments",
     payerType: input.payerType,
-    metadata: { freshbos_kind: CARD_SETUP_KIND, client_source_id: client.sourceId },
+    metadata: { bosbooks_kind: CARD_SETUP_KIND, client_source_id: client.sourceId },
     ...(input.requestId
       ? { idempotencyKey: `freshbos-card-setup-${client.sourceId}-${input.requestId}` }
       : {}),
@@ -275,7 +275,7 @@ export async function recordCardSetupIntent(
 ): Promise<SetupRecordResult> {
   const { db, sqlite, recordEvent } = deps;
   const meta = intent.metadata && typeof intent.metadata === "object" ? intent.metadata : {};
-  if (meta.freshbos_kind !== CARD_SETUP_KIND) return "ignored";
+  if (metadataKind(meta) !== CARD_SETUP_KIND) return "ignored";
   const setupIntentId = typeof intent.id === "string" ? intent.id : "";
   if (!setupIntentId) return "ignored";
   const now = opts.now ?? Date.now();
@@ -291,7 +291,7 @@ export async function recordCardSetupIntent(
     .get();
   // A setup with no business named (#826): only one this business started (its row, by session or
   // SetupIntent), never another business's client with the same id.
-  if (!row && !meta[BUSINESS_METADATA_KEY]) {
+  if (!row && !metadataValue(meta, "business")) {
     const bySession = opts.sessionId
       ? db
           .select({ id: stripeCardSetups.sessionId })

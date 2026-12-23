@@ -312,7 +312,7 @@ export const portalCheckout = defineOp({
         const profile = getBusinessProfile(ctx.db);
         const base = publicBase(ctx);
         const metadata: Record<string, string> = {
-          freshbos_kind: PORTAL_CHECKOUT_KIND,
+          bosbooks_kind: PORTAL_CHECKOUT_KIND,
           client_source_id: client.sourceId,
           invoice_count: String(allocations.length),
           ...(saveCard ? { save_card: "1" } : {}),

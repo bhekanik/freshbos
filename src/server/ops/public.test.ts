@@ -100,7 +100,7 @@ async function setup(envOverrides: Partial<RuntimeEnv> = {}) {
         { status: "Active" },
       );
       const { signed } = await services.identity.startSession(member.userSourceId, null);
-      cookie = `freshbos_session=${encodeURIComponent(signed)}`;
+      cookie = `bosbooks_session=${encodeURIComponent(signed)}`;
     },
   };
 }
@@ -709,8 +709,8 @@ describe("Stripe webhook", () => {
           currency: "usd",
           payment_intent: "pi_1",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: "2001",
           },
         },
@@ -765,8 +765,8 @@ describe("Stripe webhook", () => {
           currency: "usd",
           payment_intent: "pi_2",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: "2002",
           },
         },
@@ -871,8 +871,8 @@ describe("Stripe webhook for checkout links", () => {
             address: { city: "Springfield" },
           },
           metadata: {
-            freshbos_kind: "checkout_link",
-            freshbos_business: "primary",
+            bosbooks_kind: "checkout_link",
+            bosbooks_business: "primary",
             checkout_link_source_id: "cl9",
             base_amount: "40.00",
             tip_amount: "5.00",
@@ -922,8 +922,8 @@ describe("Stripe webhook for checkout links", () => {
           payment_intent: `pi_link_${n}`,
           customer_details: { email, name: "Sam Lee" },
           metadata: {
-            freshbos_kind: "checkout_link",
-            freshbos_business: "primary",
+            bosbooks_kind: "checkout_link",
+            bosbooks_business: "primary",
             checkout_link_source_id: "cl-m",
             base_amount: "40.00",
           },
@@ -1299,8 +1299,8 @@ describe("Stripe Checkout for an invoice", () => {
           currency: "usd",
           payment_intent: "pi_p3",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: "p3",
           },
         },
@@ -1374,8 +1374,8 @@ describe("Stripe Checkout for an invoice", () => {
           currency: "usd",
           payment_intent: "pi_p9",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: "p9",
             tip_amount: "5.00",
           },
@@ -1485,8 +1485,8 @@ describe("Stripe Checkout for an invoice", () => {
           currency: "usd",
           payment_intent: `pi_${sessionId}`,
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: invoiceSourceId,
           },
         },

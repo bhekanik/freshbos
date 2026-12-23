@@ -78,7 +78,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     const asJane = (method: string, path: string, business?: string) =>
       acme.request(method, path, method === "GET" ? undefined : {}, {
         Cookie: janeCookie,
-        ...(business ? { "x-freshbos-business": business } : {}),
+        ...(business ? { "x-bosbooks-business": business } : {}),
       });
     expect((await asJane("GET", "/api/resources/projects", globexId)).status).toBe(403);
     const before = (await asJane("GET", "/api/businesses")).json;
@@ -133,7 +133,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const initech = created.json.businessId as string;
-    const there = { "x-freshbos-business": initech };
+    const there = { "x-bosbooks-business": initech };
     const session = (await acme.request("GET", "/api/auth/session", undefined, there)).json;
     expect(session).toMatchObject({ authenticated: true, role: "owner", needsSetup: false });
     expect(session.business.name).toBe("Initech LLC");
@@ -157,7 +157,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
       currency: "USD",
       timezone: "UTC",
     });
-    const there = { "x-freshbos-business": created.json.businessId as string };
+    const there = { "x-bosbooks-business": created.json.businessId as string };
     const names = async () =>
       (await acme.request("GET", "/api/businesses", undefined, there)).json.data.map(
         (b: any) => b.name,
@@ -191,7 +191,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
       smtpPass: "globex-secret",
     });
     expect((await acme.request("POST", `/api/businesses/${globexId}/accept`, {})).status).toBe(200);
-    const inGlobex = { "x-freshbos-business": globexId };
+    const inGlobex = { "x-bosbooks-business": globexId };
     // Owning Acme doesn't count in Globex, where she's a contractor: Globex's owner decides.
     expect((await acme.request("GET", "/api/businesses", undefined, inGlobex)).json.canCreate).toBe(
       false,
@@ -222,14 +222,14 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const session = (
       await acme.request("GET", "/api/auth/session", undefined, {
-        "x-freshbos-business": created.json.businessId,
+        "x-bosbooks-business": created.json.businessId,
       })
     ).json;
     expect(session).toMatchObject({ authenticated: true, role: "owner" });
     // A contractor doesn't take Globex's mail server along (#752).
     const emails = (
       await acme.request("GET", "/api/settings/emails", undefined, {
-        "x-freshbos-business": created.json.businessId,
+        "x-bosbooks-business": created.json.businessId,
       })
     ).json;
     expect(emails.smtpHost).toBe("");
@@ -256,7 +256,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     });
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     expect((await acme.request("POST", `/api/businesses/${globexId}/accept`, {})).status).toBe(200);
-    const inGlobex = { "x-freshbos-business": globexId };
+    const inGlobex = { "x-bosbooks-business": globexId };
     const janeInGlobex = (
       globex.sqlite
         .prepare("SELECT source_id FROM users WHERE email = ?")
@@ -280,7 +280,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const emails = (
       await acme.request("GET", "/api/settings/emails", undefined, {
-        "x-freshbos-business": created.json.businessId,
+        "x-bosbooks-business": created.json.businessId,
       })
     ).json;
     // Only an owner of Globex takes its mail server, and its password, along.
@@ -297,7 +297,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     });
     const token = new URL(invited.json.inviteUrl as string).searchParams.get("reset")!;
     acme.setCookie("");
-    const there = { ...ip(), "x-freshbos-business": globexId };
+    const there = { ...ip(), "x-bosbooks-business": globexId };
     const set = await acme.request(
       "POST",
       "/api/auth/reset-password",
@@ -336,8 +336,8 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     const acmeId = (await acme.request("GET", "/api/businesses")).json.current as string;
     const janeCookie = acme.getCookie();
     acme.setCookie("");
-    const inGlobex = { ...ip(), "x-freshbos-business": globexId };
-    const inAcme = { ...ip(), "x-freshbos-business": acmeId };
+    const inGlobex = { ...ip(), "x-bosbooks-business": globexId };
+    const inAcme = { ...ip(), "x-bosbooks-business": acmeId };
     expect(
       (
         await acme.request(
@@ -415,8 +415,8 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     const acmeId = (await acme.request("GET", "/api/businesses")).json.current as string;
     const janeCookie = acme.getCookie();
     acme.setCookie("");
-    const inGlobex = { ...ip(), "x-freshbos-business": globexId };
-    const inAcme = { ...ip(), "x-freshbos-business": acmeId };
+    const inGlobex = { ...ip(), "x-bosbooks-business": globexId };
+    const inAcme = { ...ip(), "x-bosbooks-business": acmeId };
     expect(
       (
         await acme.request(
@@ -498,7 +498,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     expect(JSON.stringify(created.json)).not.toContain("s3cret-pass");
-    const there = { "x-freshbos-business": created.json.businessId as string };
+    const there = { "x-bosbooks-business": created.json.businessId as string };
     const emails = (await acme.request("GET", "/api/settings/emails", undefined, there)).json;
     expect(emails).toMatchObject({
       provider: "smtp",
@@ -537,7 +537,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
       ip(),
     );
     expect(lost.status).toBe(404);
-    const there = { ...ip(), "x-freshbos-business": globexId };
+    const there = { ...ip(), "x-bosbooks-business": globexId };
     const check = await acme.request(
       "GET",
       `/api/auth/reset-password?token=${encodeURIComponent(token)}`,
@@ -595,7 +595,7 @@ describe("one login across businesses", { timeout: 60_000 }, () => {
     );
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(res.json.switchBusiness).toBe(globexId);
-    expect(acme.getCookie()).toContain(`freshbos_business=${globexId}`);
+    expect(acme.getCookie()).toContain(`bosbooks_business=${globexId}`);
     // The business cookie opens Globex for the browser.
     expect((await acme.request("GET", "/api/auth/session")).json.business.name).toBe("Globex Ltd.");
     // A wrong password still fails the same way.
@@ -643,7 +643,7 @@ describe("one profile across businesses (#729)", { timeout: 60_000 }, () => {
         "POST",
         "/api/auth/login",
         { identifier: TEST_OWNER.email, password },
-        { ...ip(), ...ORIGIN, ...(business ? { "x-freshbos-business": business } : {}) },
+        { ...ip(), ...ORIGIN, ...(business ? { "x-bosbooks-business": business } : {}) },
       );
     };
     for (let i = 0; i < 5; i++) expect((await attempt("wrong-password-123")).status).toBe(401);
@@ -670,7 +670,7 @@ describe("one profile across businesses (#729)", { timeout: 60_000 }, () => {
       phone: "555-0100",
     });
     const there = (
-      await acme.request("GET", "/api/auth/session", undefined, { "x-freshbos-business": globexId })
+      await acme.request("GET", "/api/auth/session", undefined, { "x-bosbooks-business": globexId })
     ).json.user;
     expect(there).toMatchObject({
       firstName: "Janet",
@@ -747,7 +747,7 @@ describe("one profile across businesses (#729)", { timeout: 60_000 }, () => {
           "POST",
           "/api/auth/login",
           { identifier: TEST_OWNER.email, password: TEST_OWNER.password },
-          { ...ip(), ...ORIGIN, "x-freshbos-business": globexId },
+          { ...ip(), ...ORIGIN, "x-bosbooks-business": globexId },
         )
       ).status,
     ).toBe(401);
@@ -781,7 +781,7 @@ describe("one profile across businesses (#729)", { timeout: 60_000 }, () => {
     expect(invited).toMatchObject({ status: "Invited", firstName: "Jane" });
     expect((await acme.request("POST", `/api/businesses/${globexId}/accept`, {})).status).toBe(200);
     // Opening Globex brings her profile there.
-    await acme.request("GET", "/api/auth/session", undefined, { "x-freshbos-business": globexId });
+    await acme.request("GET", "/api/auth/session", undefined, { "x-bosbooks-business": globexId });
     expect(getTeamMemberByUserId(globex.db, janeId)!).toMatchObject({
       status: "Active",
       firstName: "Janet",
@@ -840,7 +840,7 @@ describe("one profile across businesses (#729)", { timeout: 60_000 }, () => {
       language: "",
     });
     const session = (
-      await acme.request("GET", "/api/auth/session", undefined, { "x-freshbos-business": globexId })
+      await acme.request("GET", "/api/auth/session", undefined, { "x-bosbooks-business": globexId })
     ).json;
     expect(session.user.firstName).toBe("Jo");
     expect(inGlobex().first_name).toBe("Jo");
@@ -857,10 +857,10 @@ describe("a tab on a business that's gone or was left (#748)", { timeout: 60_000
     });
     expect((await acme.request("POST", `/api/businesses/${globexId}/accept`, {})).status).toBe(200);
     expect((await acme.request("POST", `/api/businesses/${globexId}/leave`, {})).status).toBe(200);
-    const tab = { "x-freshbos-business": globexId };
+    const tab = { "x-bosbooks-business": globexId };
     const session = await acme.request("GET", "/api/auth/session", undefined, tab);
     expect(session.json).toMatchObject({ authenticated: true, role: "owner" });
-    expect(session.headers.get("x-freshbos-business-switched")).toBe("");
+    expect(session.headers.get("x-bosbooks-business-switched")).toBe("");
     // Signing in from that tab opens Acme instead of "This account is disabled".
     acme.setCookie("");
     const login = await acme.request(
@@ -885,12 +885,14 @@ describe("a tab on a business that's gone or was left (#748)", { timeout: 60_000
     expect(login.status).toBe(200);
     const signedIn = acme
       .getCookie()
-      .replace(/freshbos_business=[^;]+/, "freshbos_business=biz_0000000000");
+      .replace(/bosbooks_business=[^;]+/, "bosbooks_business=biz_0000000000");
     const session = await acme.request("GET", "/api/auth/session", undefined, { Cookie: signedIn });
     expect(session.json).toMatchObject({ authenticated: true, businessId: globexId });
+    expect(session.headers.get("x-bosbooks-business-switched")).toBe(globexId);
+    // Also under its name before the rename to BosBooks, for a page an older build still has open.
     expect(session.headers.get("x-freshbos-business-switched")).toBe(globexId);
     // The business list answers without a business named, too.
-    const bare = signedIn.replace(/;?\s*freshbos_business=[^;]+/, "");
+    const bare = signedIn.replace(/;?\s*bosbooks_business=[^;]+/, "");
     const list = await acme.request("GET", "/api/businesses", undefined, { Cookie: bare });
     expect(list.status).toBe(200);
     expect(list.json.data.map((b: any) => b.name)).toEqual(["Globex Ltd."]);

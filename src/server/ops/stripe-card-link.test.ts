@@ -715,7 +715,7 @@ describe("Link saved cards from Stripe", () => {
 
 describe("Link saved cards from Stripe, with a Stripe account shared by two businesses", () => {
   // This business is the install's first ("primary"); "b-globex" is another business on it.
-  const OTHER = { freshbos_business: "b-globex" };
+  const OTHER = { bosbooks_business: "b-globex" };
 
   it("leaves out customers another business made, and trusts BosBooks's client id only on its own", async () => {
     const t = await setup();
@@ -723,21 +723,21 @@ describe("Link saved cards from Stripe, with a Stripe account shared by two busi
       {
         id: "cus_theirs",
         email: "someone@example.com",
-        metadata: { ...OTHER, freshbos_client_source_id: "101" },
+        metadata: { ...OTHER, bosbooks_client_source_id: "101" },
         invoice_settings: { default_payment_method: card("pm_theirs", "4000") },
       },
       // Untagged (copied from another account): listed, but its BosBooks client id isn't trusted.
       {
         id: "cus_untagged",
         email: "nobody@example.com",
-        metadata: { freshbos_client_source_id: "102" },
+        metadata: { bosbooks_client_source_id: "102" },
         invoice_settings: { default_payment_method: card("pm_untagged", "4001") },
       },
       // Made by this business: its client id matches.
       {
         id: "cus_ours",
         email: "nobody-else@example.com",
-        metadata: { freshbos_business: "primary", freshbos_client_source_id: "103" },
+        metadata: { bosbooks_business: "primary", bosbooks_client_source_id: "103" },
         invoice_settings: { default_payment_method: card("pm_ours", "4002") },
       },
     ]);
@@ -750,6 +750,38 @@ describe("Link saved cards from Stripe, with a Stripe account shared by two busi
     expect(untagged.status).toBe("no_client");
     expect(untagged.candidates).toEqual([]);
     const ours = res.json.data.find((r: any) => r.customerId === "cus_ours");
+    expect(ours.matchedBy).toBe("metadata");
+    expect(ours.candidates.map((c: any) => c.sourceId)).toEqual(["103"]);
+  });
+
+  it("reads customers made before the rename, tagged with freshbos_* keys, the same way", async () => {
+    const t = await setup();
+    fakeStripe([
+      {
+        id: "cus_theirs_old",
+        email: "someone@example.com",
+        metadata: { freshbos_business: "b-globex", freshbos_client_source_id: "101" },
+        invoice_settings: { default_payment_method: card("pm_theirs", "4000") },
+      },
+      {
+        id: "cus_untagged_old",
+        email: "nobody@example.com",
+        metadata: { freshbos_client_source_id: "102" },
+        invoice_settings: { default_payment_method: card("pm_untagged", "4001") },
+      },
+      {
+        id: "cus_ours_old",
+        email: "nobody-else@example.com",
+        metadata: { freshbos_business: "primary", freshbos_client_source_id: "103" },
+        invoice_settings: { default_payment_method: card("pm_ours", "4002") },
+      },
+    ]);
+    const res = await preview(t);
+    expect(res.status).toBe(200);
+    expect(res.json.data.map((r: any) => r.customerId)).not.toContain("cus_theirs_old");
+    const untagged = res.json.data.find((r: any) => r.customerId === "cus_untagged_old");
+    expect(untagged.candidates).toEqual([]);
+    const ours = res.json.data.find((r: any) => r.customerId === "cus_ours_old");
     expect(ours.matchedBy).toBe("metadata");
     expect(ours.candidates.map((c: any) => c.sourceId)).toEqual(["103"]);
   });
@@ -786,7 +818,7 @@ describe("Link saved cards from Stripe, with a Stripe account shared by two busi
 });
 
 describe("untagged customers of a shared Stripe account", () => {
-  const OTHER = { freshbos_business: "b-globex" };
+  const OTHER = { bosbooks_business: "b-globex" };
 
   it("leaves out and won't link an untagged customer whose payments are another business's", async () => {
     const t = await setup();

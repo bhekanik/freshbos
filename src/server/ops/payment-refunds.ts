@@ -172,10 +172,10 @@ function loadRefundable(ctx: OpContext, sourceId: string) {
         reason,
         idempotencyKey,
         metadata: {
-          freshbos_kind: "refund",
-          freshbos_payment_source_id: paymentSourceId,
+          bosbooks_kind: "refund",
+          bosbooks_payment_source_id: paymentSourceId,
           ...(invoiceSourceId ? { invoice_source_id: invoiceSourceId } : {}),
-          ...(requestId ? { freshbos_request_id: requestId } : {}),
+          ...(requestId ? { bosbooks_request_id: requestId } : {}),
         },
       }),
   };
@@ -374,7 +374,7 @@ async function createRefund(
           },
         ],
         authoritative: false,
-        source: "freshbos",
+        source: "bosbooks",
         actor: "domain-api",
       });
       throw rollback;
@@ -435,7 +435,7 @@ async function createRefund(
               orders: shared,
               incoming: [made],
               authoritative: false,
-              source: "freshbos",
+              source: "bosbooks",
               actor: "domain-api",
             }).states.get(payment.sourceId) ?? refundState(payment, order),
         }
@@ -444,7 +444,7 @@ async function createRefund(
           order,
           incoming: [made],
           authoritative: false,
-          source: "freshbos",
+          source: "bosbooks",
           actor: "domain-api",
         });
   } catch (err) {

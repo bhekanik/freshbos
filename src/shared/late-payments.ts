@@ -38,13 +38,15 @@ export function isLateFeeLine(line: unknown): boolean {
 }
 
 /** Raw JSON key that marks the line the importer adds for a source total its lines don't explain. */
-export const IMPORT_ADJUSTMENT_KEY = "freshbos_import_adjustment";
+export const IMPORT_ADJUSTMENT_KEY = "bosbooks_import_adjustment";
+/** The same key on lines imported before the rename. Read, never written. */
+export const LEGACY_IMPORT_ADJUSTMENT_KEY = "freshbos_import_adjustment";
 
 /** The line the importer adds to hold an unexplained difference in a source document's total. */
 export function isImportAdjustmentLine(line: unknown): boolean {
   if (!isRecord(line)) return false;
   const raw = isRecord(line.rawJson) ? line.rawJson : line;
-  return raw[IMPORT_ADJUSTMENT_KEY] === true;
+  return raw[IMPORT_ADJUSTMENT_KEY] === true || raw[LEGACY_IMPORT_ADJUSTMENT_KEY] === true;
 }
 
 /**

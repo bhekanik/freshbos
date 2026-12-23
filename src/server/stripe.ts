@@ -6,6 +6,7 @@
  * - verify webhook signatures (`Stripe-Signature`, HMAC-SHA256, 5 minute tolerance).
  * Payments are only recorded from verified webhooks; nothing here pretends a charge happened.
  */
+import { metadataKey, metadataValue } from "./payments/metadata";
 import { gatewayFetch } from "./gateway-fetch";
 import { fromStripeAmount, toStripeAmount, toStripeAmountExact } from "../shared/gateway-amounts";
 
@@ -25,8 +26,11 @@ export type StripeConfig = {
   business?: string | null;
 };
 
-/** Metadata key naming the business a Stripe object belongs to (#826). */
-export const BUSINESS_METADATA_KEY = "freshbos_business";
+/**
+ * Metadata key naming the business a Stripe object belongs to (#826). Objects made before the
+ * rename carry `freshbos_business`; read it with `businessTagOfStripeObject`.
+ */
+export const BUSINESS_METADATA_KEY = metadataKey("business");
 
 /** `metadata` with the config's business added, when it has one. */
 function tagMetadata(
@@ -333,7 +337,7 @@ export async function getSavedCardFromPaymentIntent(
   return saved;
 }
 
-/** Names this business on a Stripe customer it made (`freshbos_business`). */
+/** Names this business on a Stripe customer it made (`bosbooks_business`). */
 export async function tagStripeCustomer(config: StripeConfig, customerId: string): Promise<void> {
   if (!config.business) return;
   const params = new URLSearchParams();
@@ -804,15 +808,13 @@ export async function getStripeCustomer(
 }
 
 /**
- * The business named in a Stripe object's `freshbos_business` metadata, or null when it has none
+ * The business named in a Stripe object's `bosbooks_business` (or, before the rename,
+ * `freshbos_business`) metadata, or null when it has none
  * (older objects, and customers copied from another account, carry no tag).
  */
 export function businessTagOfStripeObject(object: unknown): string | null {
   if (!object || typeof object !== "object") return null;
-  const metadata = (object as { metadata?: unknown }).metadata;
-  if (!metadata || typeof metadata !== "object") return null;
-  const tag = (metadata as Record<string, unknown>)[BUSINESS_METADATA_KEY];
-  return typeof tag === "string" && tag ? tag : null;
+  return metadataValue((object as { metadata?: unknown }).metadata, "business") ?? null;
 }
 
 /**
@@ -1216,12 +1218,8 @@ export function parseStripeRefund(obj: unknown): StripeRefund | null {
     status: String(r.status ?? "pending"),
     reason: typeof r.reason === "string" ? r.reason : null,
     created: Number.isFinite(Number(r.created)) ? Number(r.created) : null,
-    requestId:
-      typeof r.metadata?.freshbos_request_id === "string" ? r.metadata.freshbos_request_id : null,
-    paymentSourceId:
-      typeof r.metadata?.freshbos_payment_source_id === "string"
-        ? r.metadata.freshbos_payment_source_id
-        : null,
+    requestId: metadataValue(r.metadata, "request_id") ?? null,
+    paymentSourceId: metadataValue(r.metadata, "payment_source_id") ?? null,
   };
 }
 

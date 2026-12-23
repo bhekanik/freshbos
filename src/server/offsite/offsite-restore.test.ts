@@ -241,10 +241,10 @@ async function inviteAdmin(t: TestApp): Promise<string> {
 
 describe("off-site backup listing & access control (#941)", () => {
   it("parses standard folder timestamps cleanly", () => {
-    expect(parseFolderTimestamp("freshbos-2026-12-20T02-00-00-000Z")).toBe(
+    expect(parseFolderTimestamp("bosbooks-2026-12-20T02-00-00-000Z")).toBe(
       "2026-12-20T02:00:00.000Z",
     );
-    expect(parseFolderTimestamp("freshbos-custom")).toBeNull();
+    expect(parseFolderTimestamp("bosbooks-custom")).toBeNull();
   });
 
   it("lists off-site backup folders newest first, ignoring unrelated folders", async () => {
@@ -262,15 +262,15 @@ describe("off-site backup listing & access control (#941)", () => {
     // Works even when automatic backups are paused (enabled: false).
     configure(t, { enabled: false });
     s3.objects.set(
-      "freshbos/backups/freshbos-2026-12-18T02-00-00-000Z/database.sql.enc",
+      "freshbos/backups/bosbooks-2026-12-18T02-00-00-000Z/database.sql.enc",
       new Uint8Array([1]),
     );
     s3.objects.set(
-      "freshbos/backups/freshbos-2026-12-20T02-00-00-000Z/database.sql.enc",
+      "freshbos/backups/bosbooks-2026-12-20T02-00-00-000Z/database.sql.enc",
       new Uint8Array([1]),
     );
     s3.objects.set(
-      "freshbos/backups/freshbos-2026-12-19T02-00-00-000Z/database.sql.enc",
+      "freshbos/backups/bosbooks-2026-12-19T02-00-00-000Z/database.sql.enc",
       new Uint8Array([1]),
     );
     s3.objects.set("freshbos/backups/unrelated-folder/notes.txt", new Uint8Array([1]));
@@ -278,10 +278,79 @@ describe("off-site backup listing & access control (#941)", () => {
     const listed = await t.request("GET", "/api/backups/offsite/list");
     expect(listed.status, JSON.stringify(listed.json)).toBe(200);
     expect(listed.json.backups).toEqual([
-      { folder: "freshbos-2026-12-20T02-00-00-000Z", createdAt: "2026-12-20T02:00:00.000Z" },
-      { folder: "freshbos-2026-12-19T02-00-00-000Z", createdAt: "2026-12-19T02:00:00.000Z" },
-      { folder: "freshbos-2026-12-18T02-00-00-000Z", createdAt: "2026-12-18T02:00:00.000Z" },
+      { folder: "bosbooks-2026-12-20T02-00-00-000Z", createdAt: "2026-12-20T02:00:00.000Z" },
+      { folder: "bosbooks-2026-12-19T02-00-00-000Z", createdAt: "2026-12-19T02:00:00.000Z" },
+      { folder: "bosbooks-2026-12-18T02-00-00-000Z", createdAt: "2026-12-18T02:00:00.000Z" },
     ]);
+  });
+
+  it("lists and restores backups made before the rename (freshbos-<time>) with the new ones", async () => {
+    expect(parseFolderTimestamp("freshbos-2026-12-20T02-00-00-000Z")).toBe(
+      "2026-12-20T02:00:00.000Z",
+    );
+    const s3 = fakeS3();
+    const t = createTestApp({}, { fetch: s3.fetch });
+    apps.push(t);
+    expect(
+      (await t.request("POST", "/api/setup", { business: TEST_BUSINESS, owner: TEST_OWNER }))
+        .status,
+    ).toBe(200);
+    const created = await t.request("POST", "/api/resources/clients", {
+      organization: "Original Client Co",
+      email: "orig@example.com",
+    });
+    expect(created.status).toBe(201);
+    configure(t);
+    await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
+
+    // Make it look like an older version wrote it: same backup, in a freshbos- folder (its files
+    // carry their folder's name, so they're encrypted again for it).
+    const fresh = "bosbooks-2026-12-20T02-00-00-000Z";
+    const legacy = "freshbos-2026-12-20T02-00-00-000Z";
+    const key = await newBackupKey(PASS);
+    for (const [name, kind] of [
+      ["database.sql.enc", "database"],
+      ["manifest.json.enc", "manifest"],
+    ] as const) {
+      const from = `freshbos/backups/${fresh}/${name}`;
+      const plain = await decryptBytes(PASS, s3.objects.get(from)!, {
+        expect: backupFileLabel({ kind, folder: fresh }),
+      });
+      s3.objects.set(
+        `freshbos/backups/${legacy}/${name}`,
+        await encryptBytes(key, plain, backupFileLabel({ kind, folder: legacy })),
+      );
+      s3.objects.delete(from);
+    }
+    // A newer and an older backup around it, under both names.
+    s3.objects.set(
+      "freshbos/backups/bosbooks-2026-12-21T02-00-00-000Z/database.sql.enc",
+      new Uint8Array([1]),
+    );
+    s3.objects.set(
+      "freshbos/backups/freshbos-2026-12-19T02-00-00-000Z/database.sql.enc",
+      new Uint8Array([1]),
+    );
+
+    const listed = await t.request("GET", "/api/backups/offsite/list");
+    expect(listed.status, JSON.stringify(listed.json)).toBe(200);
+    expect(listed.json.backups.map((b: { folder: string }) => b.folder)).toEqual([
+      "bosbooks-2026-12-21T02-00-00-000Z",
+      legacy,
+      "freshbos-2026-12-19T02-00-00-000Z",
+    ]);
+
+    t.sqlite.prepare("DELETE FROM clients").run();
+    const restored = await t.request("POST", "/api/backups/offsite/restore", {
+      folder: legacy,
+      passphrase: PASS,
+      password: TEST_OWNER.password,
+    });
+    expect(restored.status, JSON.stringify(restored.json)).toBe(200);
+    const clients = t.sqlite.prepare("SELECT organization FROM clients").all() as Array<{
+      organization: string;
+    }>;
+    expect(clients.map((c) => c.organization)).toEqual(["Original Client Co"]);
   });
 
   it("enforces owner-only browser session and fresh password + 2FA auth", async () => {
@@ -294,7 +363,7 @@ describe("off-site backup listing & access control (#941)", () => {
     ).toBe(200);
     configure(t);
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
 
     // Non-owner (admin) gets 403 for both list and restore.
     const adminCookie = await inviteAdmin(t);
@@ -397,7 +466,7 @@ describe("off-site restore safety & full round-trip (#941)", () => {
     expect(createdClient.status).toBe(201);
     configure(t);
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
 
     // Add a second client after the backup to verify nothing gets wiped on failed restore.
     expect(
@@ -434,7 +503,7 @@ describe("off-site restore safety & full round-trip (#941)", () => {
     ]);
 
     // Path traversal folder → 400.
-    for (const badFolder of ["../secret", "freshbos-2026/sub", "other-folder"]) {
+    for (const badFolder of ["../secret", "bosbooks-2026/sub", "other-folder"]) {
       const bad = await t.request("POST", "/api/backups/offsite/restore", {
         folder: badFolder,
         passphrase: PASS,
@@ -498,7 +567,7 @@ describe("off-site restore safety & full round-trip (#941)", () => {
     configure(t);
     const backupAt = Date.parse("2026-12-20T02:00:00Z");
     await runBackup(t, s3, backupAt);
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
 
     // Mutate DB and wipe R2 storage completely.
     t.sqlite.prepare("DELETE FROM clients").run();
@@ -667,7 +736,7 @@ describe("off-site restore safety & full round-trip (#941)", () => {
       onNextSessionRestoreBookmark: async () => "undo-bm",
     });
     const restored = await t.request("POST", "/api/backups/offsite/restore", {
-      folder: "freshbos-2026-12-20T02-00-00-000Z",
+      folder: "bosbooks-2026-12-20T02-00-00-000Z",
       passphrase: PASS,
       password: TEST_OWNER.password,
     });
@@ -750,7 +819,7 @@ describe("first-run setup off-site restore (#941)", () => {
     await addStoredFile(source, "receipts/dr.pdf", receiptBytes, "application/pdf");
     configure(source);
     await runBackup(source, s3, Date.parse("2026-12-20T05:00:00Z"));
-    const folder = "freshbos-2026-12-20T05-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T05-00-00-000Z";
 
     // 2. Brand new deployment with SETUP_TOKEN set.
     const alarms: number[] = [];
@@ -873,7 +942,7 @@ describe("first-run setup off-site restore (#941)", () => {
       // Day 1, as a version that didn't copy signed PDFs left it: not in the list, not in the bucket.
       const start = Date.parse("2026-12-20T02:00:00Z");
       await runBackup(source, s3, start);
-      const manifestKey = "freshbos/backups/freshbos-2026-12-20T02-00-00-000Z/manifest.json.enc";
+      const manifestKey = "freshbos/backups/bosbooks-2026-12-20T02-00-00-000Z/manifest.json.enc";
       const manifest = JSON.parse(
         new TextDecoder().decode(await decryptBytes(PASS, s3.objects.get(manifestKey)!)),
       );
@@ -882,7 +951,7 @@ describe("first-run setup off-site restore (#941)", () => {
         await encryptBytes(
           await newBackupKey(PASS),
           new TextEncoder().encode(JSON.stringify({ ...manifest, fileKeys: [] })),
-          "manifest:freshbos-2026-12-20T02-00-00-000Z",
+          "manifest:bosbooks-2026-12-20T02-00-00-000Z",
         ),
       );
       s3.objects.delete(copy);
@@ -912,7 +981,7 @@ describe("first-run setup off-site restore (#941)", () => {
           pathPrefix: "freshbos",
           accessKeyId: AKID,
           secretAccessKey: SECRET,
-          folder: `freshbos-2026-12-${day}T02-00-00-000Z`,
+          folder: `bosbooks-2026-12-${day}T02-00-00-000Z`,
           passphrase: PASS,
         });
         expect(restored.status, JSON.stringify(restored.json)).toBe(200);
@@ -984,7 +1053,7 @@ describe("parseBackupSqlStream", () => {
     await addStoredFile(t, "receipts/legacy.pdf", bytes, "application/pdf");
     configure(t);
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
     // Replace manifest with a legacy one that lacks fileKeys.
     const key = await newBackupKey(PASS);
     s3.objects.set(
@@ -1044,7 +1113,7 @@ describe("off-site files in another file's place", () => {
     const { s3, t } = await setUp();
     await addStoredFile(t, "logo.png", new TextEncoder().encode("PNG logo"), "image/png");
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
     s3.objects.set(
       "freshbos/files/logo.png.enc",
       s3.objects.get(`freshbos/backups/${folder}/database.sql.enc`)!,
@@ -1060,8 +1129,8 @@ describe("off-site files in another file's place", () => {
 
   it("refuses an older backup's database put in a newer one's folder", async () => {
     const { s3, t } = await setUp();
-    const day1 = "freshbos-2026-12-20T02-00-00-000Z";
-    const day2 = "freshbos-2026-12-21T02-00-00-000Z";
+    const day1 = "bosbooks-2026-12-20T02-00-00-000Z";
+    const day2 = "bosbooks-2026-12-21T02-00-00-000Z";
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
     await runBackup(t, s3, Date.parse("2026-12-21T02:00:00Z"));
     s3.objects.set(
@@ -1083,8 +1152,8 @@ describe("off-site files in another file's place", () => {
 
   it("refuses a backup whose manifest is gone, and says when a backup is in the older format", async () => {
     const { s3, t } = await setUp();
-    const day1 = "freshbos-2026-12-20T02-00-00-000Z";
-    const day2 = "freshbos-2026-12-21T02-00-00-000Z";
+    const day1 = "bosbooks-2026-12-20T02-00-00-000Z";
+    const day2 = "bosbooks-2026-12-21T02-00-00-000Z";
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
     await runBackup(t, s3, Date.parse("2026-12-21T02:00:00Z"));
     // The manifest deleted, and an older-format database put in the newer backup's folder.
@@ -1134,7 +1203,7 @@ describe("off-site files in another file's place", () => {
         .prepare("UPDATE files SET sha256 = ? WHERE local_path = ?")
         .run(await sha256Hex(bytes), key);
     await runBackup(t, s3, Date.parse("2026-12-20T02:00:00Z"));
-    const folder = "freshbos-2026-12-20T02-00-00-000Z";
+    const folder = "bosbooks-2026-12-20T02-00-00-000Z";
     // Copies from before labels: a's is right, b's slot holds other bytes.
     s3.objects.set("freshbos/files/receipts/a.pdf.enc", await encryptBytesV1(PASS, good));
     s3.objects.set(

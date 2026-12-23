@@ -13,7 +13,7 @@ import { demoConfig, demoVars } from "../demo/config";
 import type { RuntimeEnv } from "../app-context";
 
 /** Optional vars and secrets. Bindings (FILES, EMAIL, AI) come from .cloudflare/types (`cf workers types`). */
-export type FreshbosVars = {
+export type BosBooksVars = {
   APP_URL?: string;
   ALLOWED_ORIGINS?: string;
   /** "development" for local dev. Anything else (or unset) is treated as production. */
@@ -41,6 +41,8 @@ export type FreshbosVars = {
   SMTP_FROM?: string;
   SMTP_ALLOW_INSECURE?: string;
   /** Older, separate key for bank credentials. Defaults to SETTINGS_ENCRYPTION_KEY. */
+  BOSBOOKS_ENCRYPTION_KEY?: string;
+  /** BOSBOOKS_ENCRYPTION_KEY's name before the rename to BosBooks, still read. */
   FRESHBOS_ENCRYPTION_KEY?: string;
   PLAID_CLIENT_ID?: string;
   PLAID_SECRET?: string;
@@ -83,6 +85,8 @@ export type FreshbosVars = {
    */
   OIDC_ALLOW_LOCALHOST?: string;
   /** This copy's GitHub repository ("owner/name") for the update banner's links (docs/updating.md). */
+  BOSBOOKS_REPOSITORY?: string;
+  /** BOSBOOKS_REPOSITORY's name before the rename to BosBooks, still read. */
   FRESHBOS_REPOSITORY?: string;
   /** "off" stops the check for newer releases (docs/updating.md). */
   UPDATE_CHECK?: string;
@@ -108,7 +112,7 @@ export type FreshbosVars = {
 declare global {
   namespace Cloudflare {
     // Vars and secrets are optional and not listed in cloudflare.config.ts, so `cf workers types` can't see them.
-    interface Env extends Omit<FreshbosVars, keyof __Env> {}
+    interface Env extends Omit<BosBooksVars, keyof __Env> {}
   }
 }
 
@@ -168,6 +172,10 @@ const VarsSchema = z
       "EMAIL_PROVIDER must be smtp, cloudflare, resend or postmark",
     ),
     SMTP_PORT: numeric("SMTP_PORT"),
+    BOSBOOKS_ENCRYPTION_KEY: optionalString.refine(
+      (v) => v === undefined || v.length >= 32,
+      "BOSBOOKS_ENCRYPTION_KEY must be at least 32 characters. Leave it unset to use SETTINGS_ENCRYPTION_KEY",
+    ),
     FRESHBOS_ENCRYPTION_KEY: optionalString.refine(
       (v) => v === undefined || v.length >= 32,
       "FRESHBOS_ENCRYPTION_KEY must be at least 32 characters. Leave it unset to use SETTINGS_ENCRYPTION_KEY",

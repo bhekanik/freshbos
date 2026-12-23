@@ -359,7 +359,7 @@ export function createS3Client(
       for (const key of await this.listAll(folderPrefix)) await this.deleteObject(key);
     },
     async testConnection(prefix: string): Promise<void> {
-      const key = `${prefix}.freshbos-connection-test`;
+      const key = `${prefix}.bosbooks-connection-test`;
       await this.putObject(key, new TextEncoder().encode("BosBooks connection test\n"));
       await this.listObjects(prefix, { maxKeys: 1 });
       await this.deleteObject(key);

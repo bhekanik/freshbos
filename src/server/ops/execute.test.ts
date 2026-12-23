@@ -79,7 +79,7 @@ describe("executeOp", () => {
     expect(JSON.stringify(done.data)).not.toContain(TEST_OWNER.password);
     const cookie = done.headers.find(([k]) => k === "Set-Cookie")?.[1] ?? "";
     expect(cookie).toMatch(
-      /^freshbos_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/,
+      /^bosbooks_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/,
     );
     // A fresh install starts with the default expense categories.
     const categories = database.sqlite

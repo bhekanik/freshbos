@@ -379,7 +379,7 @@ describe("the audit log", { timeout: 60_000 }, () => {
       "POST",
       "/api/auth/two-factor/generate-backup-codes",
       { password: TEST_OWNER.password, code: totp(secret) },
-      { ...ip(), "x-freshbos-business": globexId },
+      { ...ip(), "x-bosbooks-business": globexId },
     );
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(eventsOf(acme, "auth.two_factor.backup_codes")).toBe(before + 1);

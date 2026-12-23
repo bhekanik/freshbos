@@ -195,8 +195,8 @@ export function useSession() {
     const onUnauthorized = () => {
       void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
     };
-    window.addEventListener("freshbos:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("freshbos:unauthorized", onUnauthorized);
+    window.addEventListener("bosbooks:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("bosbooks:unauthorized", onUnauthorized);
   }, [queryClient]);
 
   const refreshSession = async () => {

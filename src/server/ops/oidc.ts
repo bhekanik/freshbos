@@ -32,12 +32,12 @@ import { emailLinkBase, INACTIVE_STATUSES } from "./session";
 import { defineOp, OpError } from "./types";
 import type { OpContext } from "./types";
 
-export const OIDC_STATE_COOKIE = "freshbos_oidc_state";
+export const OIDC_STATE_COOKIE = "bosbooks_oidc_state";
 /**
  * Carries a sign-in error message to /login or /account. A cookie, not the query string, so a
  * link from somewhere else can't put its own words on the sign-in page.
  */
-export const OIDC_ERROR_COOKIE = "freshbos_oidc_error";
+export const OIDC_ERROR_COOKIE = "bosbooks_oidc_error";
 
 /** The Set-Cookie header that hands `message` to the next page (read once, then cleared). */
 export function oidcErrorCookie(message: string, secure: boolean): string {

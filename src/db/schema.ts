@@ -1178,7 +1178,7 @@ export const bankConnections = sqliteTable("bank_connections", {
  * Credentials for live bank connections (Plaid access token, SimpleFIN access
  * URL). Kept out of bank_connections.raw_json so they are never returned by the
  * API or copied into exports. `payload` is AES-GCM encrypted with
- * SETTINGS_ENCRYPTION_KEY (or the older FRESHBOS_ENCRYPTION_KEY) when `encryption` is "aes-256-gcm".
+ * SETTINGS_ENCRYPTION_KEY (or the older BOSBOOKS_ENCRYPTION_KEY, once FRESHBOS_ENCRYPTION_KEY) when `encryption` is "aes-256-gcm".
  */
 export const bankConnectionCredentials = sqliteTable("bank_connection_credentials", {
   connectionSourceId: text("connection_source_id").primaryKey(),

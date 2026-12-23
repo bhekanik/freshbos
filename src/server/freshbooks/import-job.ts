@@ -673,7 +673,7 @@ async function prepareIdentity(
       {
         id: row.id,
         createdAt: row.created_at,
-        source: "freshbos-in-app-import",
+        source: "bosbooks-in-app-import",
         mode: row.mode,
         accountId: row.account_id,
         businessId: row.business_id,

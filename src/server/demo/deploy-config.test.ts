@@ -6,9 +6,11 @@ vi.mock("../../server", () => ({}));
 
 type Built = { worker: { name: string; env: Record<string, any> } };
 
-async function config(demo: boolean): Promise<Built["worker"]> {
+async function config(demo: boolean, variable = "BOSBOOKS_DEMO"): Promise<Built["worker"]> {
   vi.resetModules();
-  vi.stubEnv("FRESHBOS_DEMO", demo ? "1" : "");
+  vi.stubEnv("BOSBOOKS_DEMO", undefined);
+  vi.stubEnv("FRESHBOS_DEMO", undefined);
+  vi.stubEnv(variable, demo ? "1" : "");
   const { default: define } = await import("../../../cloudflare.config");
   const build = define as unknown as (ctx: { mode: string }) => Built | Promise<Built>;
   return (await build({ mode: "production" })).worker;
@@ -32,6 +34,11 @@ it("the demo deploy can't touch it", async () => {
   expect(JSON.stringify(env.FILES)).toContain("freshbos-demo-files");
   expect(env.DEMO_MODE).toBeDefined();
   expect(env.EMAIL ?? env.AI).toBeUndefined();
+});
+
+it("still builds the demo from FRESHBOS_DEMO, its name before the rename to BosBooks", async () => {
+  expect((await config(true, "FRESHBOS_DEMO")).name).toBe("freshbos-demo");
+  expect((await config(false, "FRESHBOS_DEMO")).name).toBe("freshbos");
 });
 
 it("the deploy script refuses to upload any other build", () => {

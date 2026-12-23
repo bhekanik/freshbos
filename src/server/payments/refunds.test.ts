@@ -175,8 +175,8 @@ async function setup() {
         currency: "usd",
         payment_intent: "pi_1",
         metadata: {
-          freshbos_kind: "invoice",
-          freshbos_business: "primary",
+          bosbooks_kind: "invoice",
+          bosbooks_business: "primary",
           invoice_source_id: invoiceSourceId,
         },
       },
@@ -439,7 +439,12 @@ describe("refunding a Stripe payment", () => {
     const res = await s.refund({});
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(stripe.posts[0].params.get("amount")).toBe("10000");
+    expect(stripe.posts[0].params.get("metadata[bosbooks_kind]")).toBe("refund");
+    expect(stripe.posts[0].params.get("metadata[freshbos_kind]")).toBeNull();
     expect(s.payment().amount).toBe("0.00");
+    expect((s.payment().rawJson as Record<string, any>).stripe_refunds).toEqual([
+      expect.objectContaining({ source: "bosbooks" }),
+    ]);
     expect(s.invoice().paymentStatus).toBe("unpaid");
     const reports = await s.t.request(
       "GET",
@@ -526,8 +531,8 @@ describe("refunding a Stripe payment", () => {
           currency: "usd",
           payment_intent: "pi_2",
           metadata: {
-            freshbos_kind: "invoice",
-            freshbos_business: "primary",
+            bosbooks_kind: "invoice",
+            bosbooks_business: "primary",
             invoice_source_id: second,
           },
         },
@@ -610,7 +615,7 @@ describe("refunding a Stripe payment", () => {
     const stripe = fakeStripe({ loseFirstResponse: true });
     const lost = await s.refund({ requestId: "req-full-lost-1" });
     expect(lost.status).toBe(502);
-    expect(stripe.posts[0].params.get("metadata[freshbos_request_id]")).toBe("req-full-lost-1");
+    expect(stripe.posts[0].params.get("metadata[bosbooks_request_id]")).toBe("req-full-lost-1");
 
     // Stripe made the refund; the retry's sync finds it by its request id (no "already refunded").
     const retry = await s.refund({ requestId: "req-full-lost-1" });

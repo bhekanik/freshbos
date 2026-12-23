@@ -1,7 +1,7 @@
 /**
  * Restoring an off-site backup (#941):
  *
- * - `listOffsiteBackups`: lists `<prefix>backups/freshbos-.../` newest first.
+ * - `listOffsiteBackups`: lists `<prefix>backups/bosbooks-.../` (and `freshbos-...`) newest first.
  * - `restoreOffsiteDatabase`: stream-decrypts `database.sql.enc` into `_restore_*` staging tables
  *   (never touching live data until every encrypted chunk's auth tag and every SQL statement is
  *   verified), saves a restore point, and commits atomically via `runRestore`.
@@ -9,6 +9,7 @@
  *   objects back into this install's R2 bucket (under this business's prefix) in batches within
  *   the alarm's time budget, tracking progress in `offsite_restore_state` / `offsite_restore_files`.
  */
+import { compareBackupFolders, VALID_BACKUP_FOLDER } from "./folders";
 import type { SqliteDatabase } from "../../db/d1-adapter";
 import { BackupFormatError, parseBackupSqlStream } from "../../scripts/lib/backup-file";
 import type { RuntimeEnv } from "../app-context";
@@ -49,8 +50,7 @@ import {
   recordRestoreFileOutcome,
 } from "./store";
 
-/** Safe folder name under `<prefix>backups/`: single path segment starting with `freshbos-`. */
-export const VALID_BACKUP_FOLDER = /^freshbos-[A-Za-z0-9._-]+$/;
+export { VALID_BACKUP_FOLDER };
 
 /** Max files restored in a single alarm run (keeps Worker subrequests well within limits). */
 export const RESTORE_BATCH_SIZE = 20;
@@ -65,21 +65,27 @@ const MAX_FILE_ATTEMPTS = 3;
 const FILE_RETRY_DELAY_MS = 30_000;
 
 export type OffsiteBackupSummary = {
-  /** Folder name under `<prefix>backups/`, e.g. `freshbos-2026-12-20T02-00-00-000Z`. */
+  /** Folder name under `<prefix>backups/`, e.g. `bosbooks-2026-12-20T02-00-00-000Z`. */
   folder: string;
   /** Parsed ISO-8601 timestamp from the folder name, or null if non-standard. */
   createdAt: string | null;
 };
 
-/** Parses `freshbos-2026-12-20T02-00-00-000Z` → `2026-12-20T02:00:00.000Z`, or null. */
+/**
+ * Parses `bosbooks-2026-12-20T02-00-00-000Z` (or `freshbos-…`, from before the rename) →
+ * `2026-12-20T02:00:00.000Z`, or null.
+ */
 export function parseFolderTimestamp(folder: string): string | null {
-  const m = /^freshbos-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?Z$/.exec(folder);
+  const m =
+    /^(?:bosbooks|freshbos)-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?Z$/.exec(
+      folder,
+    );
   if (!m) return null;
   const iso = `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5] ?? "000"}Z`;
   return Number.isFinite(Date.parse(iso)) ? iso : null;
 }
 
-/** Lists backup folders under `<pathPrefix>backups/freshbos-.../`, newest first. */
+/** Lists backup folders under `<pathPrefix>backups/` (`bosbooks-…` and `freshbos-…`), newest first. */
 export async function listOffsiteBackups(
   client: OffsiteDestination,
   pathPrefix: string,
@@ -96,7 +102,7 @@ export async function listOffsiteBackups(
     if (!VALID_BACKUP_FOLDER.test(folder)) continue;
     out.push({ folder, createdAt: parseFolderTimestamp(folder) });
   }
-  out.sort((a, b) => b.folder.localeCompare(a.folder));
+  out.sort((a, b) => compareBackupFolders(b.folder, a.folder));
   return out;
 }
 

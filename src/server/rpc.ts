@@ -23,6 +23,7 @@ import { BodyTooLargeError, readLimitedText } from "./request-body";
 import { businessTarget, personsBusiness } from "./business-routing";
 import type { BusinessTarget } from "./business-routing";
 import { BUSINESS_COOKIE, CLEAR_BUSINESS_COOKIE, NOT_MEMBER_HEADER } from "./business-id";
+import { addLegacyNames, withCurrentNames } from "./legacy-names";
 import { demoEndedResult } from "./demo/lifecycle";
 import { PRIMARY_DO_NAME } from "./directory/identity";
 
@@ -73,7 +74,7 @@ const ALWAYS_REACHABLE = new Set<string>([
 ]);
 
 /** Tells the tab which business it was moved to ("" for business #1), see tab-business.ts. */
-export const BUSINESS_SWITCHED_HEADER = "X-Freshbos-Business-Switched";
+export const BUSINESS_SWITCHED_HEADER = "X-BosBooks-Business-Switched";
 
 const primaryTarget = (): BusinessTarget => ({ businessId: null, doName: PRIMARY_DO_NAME });
 
@@ -153,7 +154,7 @@ export function resultBucketKey(result: object, key: string): string {
   return businessBucketKey(target.doName === PRIMARY_DO_NAME ? null : target.businessId, key);
 }
 
-/** The result, with the stale remembered business (`freshbos_business` cookie) cleared. */
+/** The result, with the stale remembered business (`bosbooks_business` cookie) cleared. */
 function withClearedCookie<T>(result: OpResult<T>): OpResult<T> {
   return { ...result, headers: [...result.headers, ["Set-Cookie", CLEAR_BUSINESS_COOKIE]] };
 }
@@ -535,11 +536,13 @@ function finalize(
       res.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
       res.headers.set(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, X-Freshbos-Business",
+        // X-Freshbos-Business: the name before the rename to BosBooks, still accepted.
+        "Content-Type, Authorization, X-BosBooks-Business, X-Freshbos-Business",
       );
     }
     res.headers.append("Vary", "Origin");
   }
+  addLegacyNames(res.headers, request);
   return res;
 }
 
@@ -553,8 +556,10 @@ function finalize(
 export function apiHandlers(handlers: Partial<Record<Method, Handler>>) {
   const wrap =
     (handler: Handler): Handler =>
-    async (ctx) => {
-      const { request } = ctx;
+    async (incoming) => {
+      // Cookies and headers named before the rename to BosBooks still count (legacy-names.ts).
+      const request = withCurrentNames(incoming.request);
+      const ctx = request === incoming.request ? incoming : { ...incoming, request };
       let policy: ReturnType<typeof originPolicy>;
       try {
         policy = originPolicy();

@@ -5323,13 +5323,13 @@ input[data-refused]:focus {
   padding-right: 8px !important;
 }
 /* Spinning icon while something syncs. */
-@keyframes freshbos-spin {
+@keyframes bosbooks-spin {
   to {
     transform: rotate(360deg);
   }
 }
 .spin {
-  animation: freshbos-spin 0.9s linear infinite;
+  animation: bosbooks-spin 0.9s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .spin {

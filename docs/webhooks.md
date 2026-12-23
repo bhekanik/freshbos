@@ -55,15 +55,17 @@ Through the API, a webhook's `events` list also takes `invoice` (all three invoi
 
 ## What's sent
 
-A JSON `POST` with these headers. They keep the `Freshbos-` prefix from before BosBooks was renamed, so existing receivers keep working:
+A JSON `POST` with these headers:
 
 | Header               | Value                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------- |
 | `Content-Type`       | `application/json`                                                                        |
-| `Freshbos-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>` (see [Check the signature](#check-the-signature)) |
-| `Freshbos-Event`     | The event name, e.g. `invoice.create`                                                     |
-| `Freshbos-Event-Id`  | The event's id. The same for every delivery of that event, including redeliveries.        |
-| `Freshbos-Delivery`  | This delivery's id                                                                        |
+| `BosBooks-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>` (see [Check the signature](#check-the-signature)) |
+| `BosBooks-Event`     | The event name, e.g. `invoice.create`                                                     |
+| `BosBooks-Event-Id`  | The event's id. The same for every delivery of that event, including redeliveries.        |
+| `BosBooks-Delivery`  | This delivery's id                                                                        |
+
+Each header is also sent with the `Freshbos-` prefix (`Freshbos-Signature`, `Freshbos-Event`, `Freshbos-Event-Id`, `Freshbos-Delivery`), the names from before BosBooks was renamed, with the same values, so receivers written for them keep working. They are deprecated: read the `BosBooks-` names in new code.
 
 And this body:
 
@@ -99,7 +101,7 @@ A delivery succeeds when your URL answers with a `2xx` status within 10 seconds.
 
 Deliveries are sent by the database's background job (the Durable Object alarm), a moment after the change, so a slow or failing URL never slows down or fails the change itself.
 
-Delivery is **at least once**: if a send is cut off, it's sent again. Use `Freshbos-Event-Id` (or `id` in the body) to ignore an event you've already handled.
+Delivery is **at least once**: if a send is cut off, it's sent again. Use `BosBooks-Event-Id` (or `id` in the body) to ignore an event you've already handled.
 
 **Deliveries** on each webhook shows the last 50: the event, the status, what your URL answered and the body that was sent. **Redeliver** sends an event again (with the same event id and body). You see and redeliver only events for records you can open yourself. The log keeps 30 days.
 
@@ -115,7 +117,7 @@ Redirects are never followed: a `3xx` answer fails the delivery. Use the final U
 
 ## Check the signature
 
-Each delivery is signed with the webhook's secret so you know it came from your BosBooks and wasn't changed. The `Freshbos-Signature` header holds the time it was signed (`t`) and the signature (`v1`): the hex HMAC-SHA256, keyed with the secret, of the timestamp, a full stop and the raw request body (`<t>.<body>`).
+Each delivery is signed with the webhook's secret so you know it came from your BosBooks and wasn't changed. The `BosBooks-Signature` header holds the time it was signed (`t`) and the signature (`v1`): the hex HMAC-SHA256, keyed with the secret, of the timestamp, a full stop and the raw request body (`<t>.<body>`).
 
 To check it:
 
@@ -143,7 +145,7 @@ Python:
 ```python
 import hashlib, hmac, time
 
-def verify_freshbos(secret: str, header: str, raw_body: bytes) -> bool:
+def verify_bosbooks(secret: str, header: str, raw_body: bytes) -> bool:
     parts = dict(p.split("=", 1) for p in header.split(","))
     t = int(parts.get("t", "0"))
     if abs(time.time() - t) > 300:
@@ -180,7 +182,7 @@ To check the signature, turn on **Get request headers** in the webhook's advance
 4. Use **Test URL** with **Listen for test event** and **Send test** in BosBooks while you build the workflow, then switch the BosBooks webhook to the production URL.
 5. Add a **Switch** node on `{{ $json.body.name }}` to handle each event.
 
-To check the signature, turn on the Webhook node's **Raw Body** option and add a **Code** node that runs the Node.js check above on the raw body, the `freshbos-signature` header and your secret (n8n lowercases header names).
+To check the signature, turn on the Webhook node's **Raw Body** option and add a **Code** node that runs the Node.js check above on the raw body, the `bosbooks-signature` header and your secret (n8n lowercases header names).
 
 ## The API
 
@@ -201,6 +203,6 @@ Settings → Webhooks uses these endpoints, which you can also call with a perso
 
 - FreshBooks sends only the event name and the record's id, and you fetch the record with its API. BosBooks also sends the record, filtered as described above.
 - FreshBooks asks you to verify a new callback by echoing a code back to its API. BosBooks instead shows you the signing secret when you add the webhook, and lets you send a test event.
-- FreshBooks signs with `X-FreshBooks-Hmac-SHA256` (base64 HMAC-SHA256 of the body). BosBooks signs with `Freshbos-Signature`, which adds a timestamp so old requests can't be replayed.
+- FreshBooks signs with `X-FreshBooks-Hmac-SHA256` (base64 HMAC-SHA256 of the body). BosBooks signs with `BosBooks-Signature`, which adds a timestamp so old requests can't be replayed.
 
 Signing secrets are stored encrypted when `SETTINGS_ENCRYPTION_KEY` is set ([Configuration](configuration.md)).
