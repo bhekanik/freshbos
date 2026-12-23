@@ -145,7 +145,7 @@ function withoutDpopFlag(body: Uint8Array<ArrayBuffer>, response: Response): Res
   return new Response(JSON.stringify(doc), { status: response.status, headers });
 }
 
-export function createFreshbosAuth(deps: AuthDeps) {
+export function createBosBooksAuth(deps: AuthDeps) {
   const fetcher: Fetcher = deps.fetch ?? ((input, init) => fetch(input, init));
   const secure = deps.origin.startsWith("https://");
   return betterAuth({
@@ -164,7 +164,7 @@ export function createFreshbosAuth(deps: AuthDeps) {
     advanced: {
       // The session cookie keeps its old name, so scripts and the portal's cookie rules still apply.
       useSecureCookies: false,
-      cookiePrefix: "freshbos",
+      cookiePrefix: "bosbooks",
       defaultCookieAttributes: { secure },
       cookies: { session_token: { name: SESSION_COOKIE_NAME } },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
@@ -228,4 +228,4 @@ export function createFreshbosAuth(deps: AuthDeps) {
   });
 }
 
-export type FreshbosAuth = ReturnType<typeof createFreshbosAuth>;
+export type BosBooksAuth = ReturnType<typeof createBosBooksAuth>;

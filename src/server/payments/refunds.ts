@@ -79,8 +79,11 @@ export type PaymentRefund = {
   reason: string | null;
   /** YYYY-MM-DD, in the business's timezone. */
   date: string;
-  /** Where it was started: in BosBooks, or in Stripe or PayPal (seen through the webhook). */
-  source: "freshbos" | "stripe" | "paypal";
+  /**
+   * Where it was started: in BosBooks, or in Stripe or PayPal (seen through the webhook). Refunds
+   * stored before the rename say `freshbos`; `paymentRefunds` reads them as `bosbooks`.
+   */
+  source: "bosbooks" | "stripe" | "paypal";
   /** When it was made (ISO), for ordering an invoice's History. */
   at?: string | null;
   /**
@@ -97,9 +100,9 @@ const HELD = new Set(["succeeded", "pending", "requires_action"]);
 export function paymentRefunds(rawJson: unknown): PaymentRefund[] {
   const list = isRecord(rawJson) ? rawJson.stripe_refunds : null;
   if (!Array.isArray(list)) return [];
-  return list.filter(
-    (r): r is PaymentRefund => isRecord(r) && typeof r.id === "string" && r.id.length > 0,
-  );
+  return list
+    .filter((r): r is PaymentRefund => isRecord(r) && typeof r.id === "string" && r.id.length > 0)
+    .map((r) => ((r.source as string) === "freshbos" ? { ...r, source: "bosbooks" } : r));
 }
 
 /** The Stripe order a payment came from, when it was paid online through Stripe. */
@@ -326,7 +329,7 @@ export function applyStripeRefunds(
     order: OrderRow;
     incoming: StripeRefund[];
     authoritative: boolean;
-    source: "freshbos" | "stripe" | "paypal";
+    source: "bosbooks" | "stripe" | "paypal";
     actor: string;
     /**
      * A refund made in Stripe's dashboard of one charge that paid several invoices: BosBooks put it
@@ -582,7 +585,7 @@ export function applySharedChargeRefunds(
     orders: OrderRow[];
     incoming: StripeRefund[];
     authoritative: boolean;
-    source: "freshbos" | "stripe";
+    source: "bosbooks" | "stripe";
     actor: string;
   },
 ): {

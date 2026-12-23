@@ -30,12 +30,12 @@ You need a Cloudflare account and to be signed in (`pnpm exec cf auth login`). F
 repository root:
 
 ```sh
-FRESHBOS_DEMO_URL=https://freshbos-demo.<your-subdomain>.workers.dev/ pnpm run deploy:website
+BOSBOOKS_DEMO_URL=https://freshbos-demo.<your-subdomain>.workers.dev/ pnpm run deploy:website
 ```
 
 `scripts/deploy-website.mjs` copies `website/public` to `website/.cloudflare/website`, writes
-`FRESHBOS_DEMO_URL` into the copy's `/demo` rule, and deploys the copy as an assets-only Worker
-called `freshbos-website`. It refuses to deploy without `FRESHBOS_DEMO_URL`. The first deploy
+`BOSBOOKS_DEMO_URL` into the copy's `/demo` rule, and deploys the copy as an assets-only Worker
+called `freshbos-website`. It refuses to deploy without `BOSBOOKS_DEMO_URL`. The first deploy
 creates the Worker; it's served at `https://freshbos-website.<your-subdomain>.workers.dev`. To use
 your own domain, add it in the dashboard (Workers & Pages → freshbos-website → Settings → Domains &
 Routes), or add `domains` to `website/cloudflare.config.ts`.
@@ -52,7 +52,7 @@ committed:
 /demo https://freshbos-demo.your-subdomain.workers.dev/ 302
 ```
 
-The real address comes from `FRESHBOS_DEMO_URL` at deploy time. `website/website.test.ts` checks
+The real address comes from `BOSBOOKS_DEMO_URL` at deploy time. `website/website.test.ts` checks
 there's exactly one `/demo` rule and that no page hard-codes the address.
 
 ## Preview it locally
@@ -70,7 +70,7 @@ A local server doesn't apply `_redirects` or `_headers`, so `/demo` only works o
 
 The screenshots come from a local install filled with fictional data, never from real books:
 
-1. Start the app on an empty database: `FRESHBOS_PERSIST_DIR=$(mktemp -d) pnpm run dev`.
+1. Start the app on an empty database: `BOSBOOKS_PERSIST_DIR=$(mktemp -d) pnpm run dev`.
 2. Fill it: `pnpm run seed:demo http://localhost:5173`, then sign in with the email and password
    it prints.
 3. Take each screenshot at 1440×900, once with the system in light mode and once in dark mode

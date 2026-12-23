@@ -35,7 +35,7 @@ const MAX_LABEL_BYTES = 2048;
 
 /**
  * What a backup file is and where it belongs, bound into its encryption: the database and manifest
- * of one backup folder (the folder's own name, as `freshbos-<time>`, without the path prefix or
+ * of one backup folder (the folder's own name, as `bosbooks-<time>`, without the path prefix or
  * slashes), or one stored file (its
  * storage key, the same in every backup that shares it).
  */
@@ -73,7 +73,10 @@ export function backupFileLabelForPath(relative: string): string | undefined {
   return undefined;
 }
 
-/** A backup folder's own name (`freshbos-<time>`) from its path (`<prefix>backups/<name>/`). */
+/**
+ * A backup folder's own name (`bosbooks-<time>`, or `freshbos-<time>` before the rename) from its
+ * path (`<prefix>backups/<name>/`).
+ */
 export function backupFolderName(path: string): string {
   return path.split("/").filter(Boolean).at(-1) ?? "";
 }

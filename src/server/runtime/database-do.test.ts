@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { createDatabase, WORKER_SCHEMA_DDL } from "../../db/client";
 import { MIGRATIONS, migrateDatabase } from "../../db/migrations";
 import { APP_COMMIT, APP_VERSION } from "../../shared/version";
-import { enterRecovery, MIGRATION_HOLD_KEY } from "../backups/recovery";
+import { enterRecovery, LEGACY_MIGRATION_HOLD_KEY, MIGRATION_HOLD_KEY } from "../backups/recovery";
 import { listRestorePoints, recordRestorePoint } from "../backups/restore-points";
 import type { AppServices } from "../app-context";
 
@@ -54,6 +54,7 @@ function fakeStorage(database: Database, kv = new Map<string, unknown>()) {
     put: async (key: string, value: unknown) => {
       kv.set(key, value);
     },
+    delete: async (key: string) => kv.delete(key),
     sql: {
       get databaseSize() {
         return 0;
@@ -320,6 +321,24 @@ describe("the migration hold is per business", () => {
     expect(bucket.objects.has(MIGRATION_HOLD_KEY)).toBe(true);
     const primary = await start(oldDatabase(), { FILES: bucket }, {}, "primary");
     expect((await primary.object.call("system.health", undefined, meta)).status).toBe(503);
+  });
+
+  it("honours a hold stored before the rename (_freshbos/…), and releases it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bucket = fakeBucket();
+    bucket.objects.set(LEGACY_MIGRATION_HOLD_KEY, hold());
+    bucket.objects.set(`b/biz2/${LEGACY_MIGRATION_HOLD_KEY}`, hold({ businessId: "biz2" }));
+    const primary = await start(oldDatabase(), { FILES: bucket }, {}, "primary");
+    expect((await primary.object.call("system.health", undefined, meta)).status).toBe(503);
+    const second = await start(oldDatabase(), { FILES: bucket }, {}, "business:biz2");
+    expect((await second.object.call("system.health", undefined, meta)).status).toBe(503);
+    const retry = await primary.object.recoveryRequest(
+      { action: "retry", code: "a-setup-token-123" },
+      meta,
+    );
+    expect(retry.restart).toBe(true);
+    expect(bucket.objects.has(LEGACY_MIGRATION_HOLD_KEY)).toBe(false);
+    expect(bucket.objects.has(`b/biz2/${LEGACY_MIGRATION_HOLD_KEY}`)).toBe(true);
   });
 
   it("treats an old hold with no business as business #1's", async () => {
@@ -635,14 +654,18 @@ describe("which business an object is", () => {
     expect((await object.call("system.health", undefined, { ...meta, doName: "primary" })).ok).toBe(
       true,
     );
-    expect(storage.kv.get("freshbos:doName")).toBe("primary");
+    expect(storage.kv.get("bosbooks:doName")).toBe("primary");
     const wrong = await object.call("system.health", undefined, {
       ...meta,
       doName: "business:biz_abcdef0123",
     });
     expect(wrong).toMatchObject({ ok: false, status: 503 });
     // A later start (an alarm, after a deploy) knows its name without ctx.id.name.
-    const again = await start(database, {}, { kv: storage.kv, get: storage.get, put: storage.put });
+    const again = await start(
+      database,
+      {},
+      { kv: storage.kv, get: storage.get, put: storage.put, delete: storage.delete },
+    );
     expect(
       (
         await again.object.call("system.health", undefined, {
@@ -660,7 +683,28 @@ describe("which business an object is", () => {
     const { object, storage } = await start(database, {}, {}, "business:biz_abcdef0123");
     const res = await object.call("system.health", undefined, { ...meta, doName: "primary" });
     expect(res).toMatchObject({ ok: false, status: 503 });
-    expect(storage.kv.has("freshbos:doName")).toBe(false);
+    expect(storage.kv.has("bosbooks:doName")).toBe(false);
+  });
+
+  it("moves the name stored before the rename (freshbos:doName) to bosbooks:doName", async () => {
+    const database = createDatabase(":memory:");
+    database.sqlite.exec(WORKER_SCHEMA_DDL);
+    migrateDatabase(database.sqlite);
+    const kv = new Map<string, unknown>([["freshbos:doName", "primary"]]);
+    const base = fakeStorage(database, kv);
+    const { object } = await start(
+      database,
+      {},
+      { kv, get: base.get, put: base.put, delete: base.delete },
+    );
+    expect(kv.get("bosbooks:doName")).toBe("primary");
+    expect(kv.has("freshbos:doName")).toBe(false);
+    // Still refuses another business's requests, as the old key did.
+    const wrong = await object.call("system.health", undefined, {
+      ...meta,
+      doName: "business:biz_abcdef0123",
+    });
+    expect(wrong).toMatchObject({ ok: false, status: 503 });
   });
 });
 

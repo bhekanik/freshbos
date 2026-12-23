@@ -117,7 +117,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
       "POST",
       "/api/auth/reset-password",
       { token: tokenOf(fromGlobex.inviteUrl), password: PASSWORD },
-      { ...ip(), "x-freshbos-business": globexId },
+      { ...ip(), "x-bosbooks-business": globexId },
     );
     expect(set.status, JSON.stringify(set.json)).toBe(200);
 
@@ -170,7 +170,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
       "GET",
       `/api/auth/reset-password?token=${encodeURIComponent(tokenOf(lee.inviteUrl))}`,
       undefined,
-      { ...ip(), "x-freshbos-business": globexId },
+      { ...ip(), "x-bosbooks-business": globexId },
     );
     expect(check.status).toBe(400);
     const janeList = (await acme.request("GET", "/api/businesses")).json.data as Array<{
@@ -200,7 +200,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
       "POST",
       "/api/auth/reset-password",
       { token: tokenOf(resent.json.inviteUrl), password: "Sams-known-password-1" },
-      { ...ip(), "x-freshbos-business": globexId },
+      { ...ip(), "x-bosbooks-business": globexId },
     );
     expect(set.status).toBe(400);
     // The directory refuses it too, whatever route asks.
@@ -227,7 +227,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
       "POST",
       "/api/auth/reset-password",
       { token: tokenOf(fromAcme.inviteUrl), password: PASSWORD },
-      { ...ip(), "x-freshbos-business": acmeId },
+      { ...ip(), "x-bosbooks-business": acmeId },
     );
     expect(own.status, JSON.stringify(own.json)).toBe(200);
   });
@@ -294,7 +294,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
         "GET",
         `/api/auth/reset-password?token=${encodeURIComponent(token)}`,
         undefined,
-        { ...ip(), ...(businessId ? { "x-freshbos-business": businessId } : {}) },
+        { ...ip(), ...(businessId ? { "x-bosbooks-business": businessId } : {}) },
       );
       return res.status === 200;
     }
@@ -314,7 +314,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
         "POST",
         "/api/auth/reset-password",
         { token: tokenOf(fromAcme.inviteUrl), password: PASSWORD },
-        { ...ip(), "x-freshbos-business": acmeId },
+        { ...ip(), "x-bosbooks-business": acmeId },
       );
       expect(set.status, JSON.stringify(set.json)).toBe(200);
     });
@@ -344,7 +344,7 @@ describe("invited addresses on an install with several businesses", { timeout: 6
         "POST",
         "/api/auth/reset-password",
         { token: globexToken, password: PASSWORD },
-        { ...ip(), "x-freshbos-business": globexId },
+        { ...ip(), "x-bosbooks-business": globexId },
       );
       expect(set.status, JSON.stringify(set.json)).toBe(200);
       // Acme's link still works: signing in with it accepts Acme's invitation.

@@ -109,13 +109,16 @@ type Form = {
   keepCopies: number;
 };
 
+/** Default folder prefix for a new S3/R2 destination. A saved destination keeps its own prefix. */
+const DEFAULT_PATH_PREFIX = "bosbooks";
+
 const EMPTY: Form = {
   provider: "s3",
   enabled: true,
   endpoint: "",
   region: "auto",
   bucket: "",
-  pathPrefix: "freshbos",
+  pathPrefix: DEFAULT_PATH_PREFIX,
   accessKeyId: "",
   secretAccessKey: "",
   googleFolderName: "BosBooks Backups",
@@ -236,10 +239,10 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
       ...f,
       provider: next,
       pathPrefix:
-        next === "google_drive" && f.pathPrefix === "freshbos"
+        next === "google_drive" && f.pathPrefix === DEFAULT_PATH_PREFIX
           ? ""
           : next === "s3" && !f.pathPrefix
-            ? "freshbos"
+            ? DEFAULT_PATH_PREFIX
             : f.pathPrefix,
     }));
   };
@@ -664,7 +667,7 @@ export function OffsiteBackupsSection({ twoFactorRequired }: { twoFactorRequired
                 <span>Folder in the bucket</span>
                 <input
                   className="input"
-                  placeholder="freshbos"
+                  placeholder={DEFAULT_PATH_PREFIX}
                   value={form.pathPrefix}
                   onChange={(e) => set("pathPrefix", e.target.value)}
                 />

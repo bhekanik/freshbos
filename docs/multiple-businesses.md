@@ -163,7 +163,7 @@ set up before you added a business keeps working.
   email set up), or whoever runs the install sets one with
   `pnpm run auth:set-password`.
 - From the command line, `pnpm run backup` and `pnpm run restore` take
-  `--business biz_...` (or `FRESHBOS_BUSINESS`). Without it they use business
+  `--business biz_...` (or `BOSBOOKS_BUSINESS`). Without it they use business
   #1. See [deploy-cloudflare.md](deploy-cloudflare.md#backups).
 - Files in R2 aren't in the database backup. Each business's files are under
   `b/<business id>/` in the bucket (business #1's are at the top level).

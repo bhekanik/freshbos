@@ -33,7 +33,7 @@ export function RecentCardsSection({
   children,
   className = "",
 }: RecentCardsSectionProps) {
-  const fullKey = storageKey ? `freshbos:recent-hide:${storageKey}` : undefined;
+  const fullKey = storageKey ? `bosbooks:recent-hide:${storageKey}` : undefined;
   const legacyKey = storageKey ? `fb:recent-hide:${storageKey}` : undefined;
   const [hidden, setHidden] = useState<boolean>(() => {
     if (!fullKey) return false;

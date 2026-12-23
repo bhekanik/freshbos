@@ -60,7 +60,9 @@ function isDailyLimitError(err: unknown): boolean {
  * prefix (`b/<id>/…`, migrationHoldKey), so restoring one business never holds back, or releases,
  * another (#290).
  */
-export const MIGRATION_HOLD_KEY = "_freshbos/migration-hold.json";
+export const MIGRATION_HOLD_KEY = "_bosbooks/migration-hold.json";
+/** Where versions before the rename to BosBooks kept the hold: still read, and deleted with it. */
+export const LEGACY_MIGRATION_HOLD_KEY = "_freshbos/migration-hold.json";
 
 /** The business a hold belongs to: business #1's is "primary". */
 export const PRIMARY_HOLD_BUSINESS = "primary";
@@ -91,11 +93,13 @@ export function holdBusinessForDoName(doName: string, primaryDoName: string): st
   return doName.startsWith("business:") ? doName.slice("business:".length) : doName;
 }
 
-/** The R2 key of a business's hold: business #1's is MIGRATION_HOLD_KEY, as it always was. */
-export function migrationHoldKey(businessId: string): string {
-  return businessId === PRIMARY_HOLD_BUSINESS
-    ? MIGRATION_HOLD_KEY
-    : `b/${businessId}/${MIGRATION_HOLD_KEY}`;
+/**
+ * The R2 key of a business's hold: business #1's is MIGRATION_HOLD_KEY, at the top of the bucket.
+ * `legacy` gives the key versions before the rename wrote (`_freshbos/…`).
+ */
+export function migrationHoldKey(businessId: string, legacy = false): string {
+  const key = legacy ? LEGACY_MIGRATION_HOLD_KEY : MIGRATION_HOLD_KEY;
+  return businessId === PRIMARY_HOLD_BUSINESS ? key : `b/${businessId}/${key}`;
 }
 
 /** Whether a stored hold is `businessId`'s (one with no business is business #1's). */
@@ -115,7 +119,9 @@ export function r2HoldStore(
   return {
     async get() {
       const business = businessId();
-      const object = await bucket.get(migrationHoldKey(business));
+      const object =
+        (await bucket.get(migrationHoldKey(business))) ??
+        (await bucket.get(migrationHoldKey(business, true)));
       if (!object) return null;
       try {
         const hold = (await object.json()) as MigrationHold;
@@ -133,7 +139,9 @@ export function r2HoldStore(
       );
     },
     async delete() {
-      await bucket.delete(migrationHoldKey(businessId()));
+      const business = businessId();
+      await bucket.delete(migrationHoldKey(business));
+      await bucket.delete(migrationHoldKey(business, true));
     },
   };
 }

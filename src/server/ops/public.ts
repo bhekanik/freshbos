@@ -993,7 +993,7 @@ async function startInvoiceCheckout(
       customerEmail: prefillEmail(input.email) ?? clientEmail(db, inv.clientSourceId),
       locale: stripeCheckoutLocale(clientDocumentLocale(db, inv.clientSourceId)),
       metadata: {
-        freshbos_kind: "invoice",
+        bosbooks_kind: "invoice",
         invoice_source_id: inv.sourceId,
         ...(tipMinor > 0 ? { tip_amount: formatCurrencyMinor(tipMinor, currency) } : {}),
         ...(saveCard ? { save_card: "1" } : {}),
@@ -1539,7 +1539,7 @@ export const checkoutLinkCheckout = defineOp({
         cancelUrl: `${base}/checkout/${encoded}?checkout=cancelled${business}`,
         customerEmail: prefillEmail(input.email),
         metadata: {
-          freshbos_kind: "checkout_link",
+          bosbooks_kind: "checkout_link",
           checkout_link_source_id: link.sourceId,
           base_amount: storedMoney(pricing.base, pricing.currency),
           tip_amount: storedMoney(pricing.tip, pricing.currency),

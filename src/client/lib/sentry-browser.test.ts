@@ -34,7 +34,7 @@ describe("browser Sentry", () => {
     initBrowserSentry({
       dsn: "https://0123456789abcdef@o123.ingest.example.com/456",
       environment: "production",
-      release: "freshbos@1.0.0+abc1234",
+      release: "bosbooks@1.0.0+abc1234",
       sampleRate: 1,
       tracesSampleRate: 0,
     });

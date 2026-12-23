@@ -87,7 +87,7 @@ async function setup() {
         const params = new URLSearchParams(String(init.body));
         return Response.json(
           addRefund(Number(params.get("amount")), "succeeded", {
-            freshbos_payment_source_id: params.get("metadata[freshbos_payment_source_id]"),
+            bosbooks_payment_source_id: params.get("metadata[bosbooks_payment_source_id]"),
           }),
         );
       }
@@ -113,7 +113,7 @@ async function setup() {
       currency: "usd",
       payment_intent: "pi_1",
       metadata: {
-        freshbos_kind: "portal_invoices",
+        bosbooks_kind: "portal_invoices",
         client_source_id: client.sourceId,
         invoice_count: String(amounts.length),
         ...Object.fromEntries(amounts.map((a, i) => [`inv_${i}`, `${a}:${ids[i]}`])),

@@ -224,13 +224,13 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
       expect(text).not.toContain("Globex");
     };
     acmeOnly(await profile("/api/mcp"));
-    acmeOnly(await profile("/api/mcp", { "X-Freshbos-Business": globexId }));
+    acmeOnly(await profile("/api/mcp", { "X-BosBooks-Business": globexId }));
     acmeOnly(await profile(`/api/mcp?business=${globexId}`));
     acmeOnly(await profile("/api/mcp", { Cookie: `freshbos_business=${globexId}` }));
     expect((await profile(`/api/mcp/${globexId}`)).status).toBe(401);
     // Globex's Connected apps don't list Acme's connector, and can't disconnect it.
     const globexApps = await acme.request("GET", "/api/auth/connected-apps", undefined, {
-      "x-freshbos-business": globexId,
+      "x-bosbooks-business": globexId,
     });
     expect(globexApps.json.data).toEqual([]);
     const acmeApps = (await acme.request("GET", "/api/auth/connected-apps")).json.data;
@@ -238,7 +238,7 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
     expect(
       (
         await acme.request("DELETE", `/api/auth/connected-apps/${acmeApps[0].id}`, undefined, {
-          "x-freshbos-business": globexId,
+          "x-bosbooks-business": globexId,
         })
       ).status,
     ).toBe(404);
@@ -267,7 +267,7 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
     const globexToken = await connect(acme, clientId, `${ORIGIN}${globexPath}`);
     expect((await toolsList(acme, "/api/mcp", acmeToken)).status).toBe(200);
     expect((await toolsList(acme, globexPath, globexToken)).status).toBe(200);
-    const inGlobex = { "x-freshbos-business": globexId };
+    const inGlobex = { "x-bosbooks-business": globexId };
     const appsIn = async (headers: Record<string, string> = {}) =>
       (await acme.request("GET", "/api/auth/connected-apps", undefined, headers)).json
         .data as Array<{
@@ -466,7 +466,7 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
 
     // No grant was created in Globex, and Globex lists no connected apps.
     const globexApps = await acme.request("GET", "/api/auth/connected-apps", undefined, {
-      "x-freshbos-business": globexId,
+      "x-bosbooks-business": globexId,
     });
     expect(globexApps.json.data).toEqual([]);
     expect((await toolsList(acme, globexPath, acmeToken)).status).toBe(401);
@@ -544,7 +544,7 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
     expect(pendingCode).toBeTruthy();
 
     // Disconnect the app in Globex only.
-    const inGlobex = { "x-freshbos-business": globexId };
+    const inGlobex = { "x-bosbooks-business": globexId };
     const [globexApp] = (await acme.request("GET", "/api/auth/connected-apps", undefined, inGlobex))
       .json.data as Array<{ id: string }>;
     expect(
@@ -638,7 +638,7 @@ describe("an MCP connector per business", { timeout: 30_000 }, () => {
     const clientId = await registerClaude(acme);
     const acmeToken = await connect(acme, clientId, `${ORIGIN}/api/mcp`);
     const globexToken = await connect(acme, clientId, globexResource);
-    const inGlobex = { "x-freshbos-business": globexId };
+    const inGlobex = { "x-bosbooks-business": globexId };
     const [globexApp] = (await acme.request("GET", "/api/auth/connected-apps", undefined, inGlobex))
       .json.data as Array<{ id: string }>;
     expect(

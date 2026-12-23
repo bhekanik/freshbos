@@ -7,7 +7,7 @@
  * always go to the network. Registered as /sw.js?v=<build>, so each deploy gets a fresh cache.
  */
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
-const CACHE = `freshbos-shell-${VERSION}`;
+const CACHE = `bosbooks-shell-${VERSION}`;
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png"];
 
 /** Paths whose responses may hold business data: never cached, never served from cache. */
@@ -30,7 +30,8 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("freshbos-shell-") && k !== CACHE)
+            // freshbos-shell-*: caches from before the rename to BosBooks.
+            .filter((k) => /^(bosbooks|freshbos)-shell-/.test(k) && k !== CACHE)
             .map((k) => caches.delete(k)),
         ),
       )

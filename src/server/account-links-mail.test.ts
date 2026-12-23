@@ -177,7 +177,7 @@ describe("account links and a business's own mail", { timeout: 60_000 }, () => {
     });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(res.json.authenticated).toBe(false);
-    expect(globex.getCookie()).not.toContain("freshbos_session");
+    expect(globex.getCookie()).not.toContain("bosbooks_session");
     const status = acme.world.directory.service
       .listBusinessesOf(jane)
       .find((b) => b.businessId === globexId)?.status;
@@ -1000,7 +1000,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
     expect(existingToken.length).toBe(freshToken.length);
 
     // checkResetToken returns the exact same neutral shape for both (no account-existence oracle).
-    const there = { "x-freshbos-business": globexId };
+    const there = { "x-bosbooks-business": globexId };
     acme.setCookie("");
     const checkFresh = await acme.request(
       "GET",
@@ -1099,7 +1099,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
     apps.push(globex);
     await setUp(globex, SAM, "Globex Ltd.");
     const globexId = globex.businessId!;
-    const inGlobex = { "x-freshbos-business": globexId, Origin: "https://books.example.com" };
+    const inGlobex = { "x-bosbooks-business": globexId, Origin: "https://books.example.com" };
 
     // 1. Brand-new user sets password and joins.
     const freshInvite = await globex.request("POST", "/api/team-members", {
@@ -1221,7 +1221,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
 
   it("confirms an existing login's email when signing in via an emailed invite link from the inviting business (#954)", async () => {
     const { acme, globex, globexId } = await install();
-    const inGlobex = { "x-freshbos-business": globexId, Origin: "https://books.example.com" };
+    const inGlobex = { "x-bosbooks-business": globexId, Origin: "https://books.example.com" };
     sent = [];
     const invited = await globex.request("POST", "/api/team-members", {
       firstName: "Jane",
@@ -1310,7 +1310,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(gToken)}`,
           undefined,
           {
-            "x-freshbos-business": globexId,
+            "x-bosbooks-business": globexId,
           },
         )
       ).status,
@@ -1322,7 +1322,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(iToken)}`,
           undefined,
           {
-            "x-freshbos-business": initechId,
+            "x-bosbooks-business": initechId,
           },
         )
       ).status,
@@ -1341,7 +1341,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(gToken)}`,
           undefined,
           {
-            "x-freshbos-business": globexId,
+            "x-bosbooks-business": globexId,
           },
         )
       ).status,
@@ -1353,7 +1353,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(iToken)}`,
           undefined,
           {
-            "x-freshbos-business": initechId,
+            "x-bosbooks-business": initechId,
           },
         )
       ).status,
@@ -1374,7 +1374,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(iToken)}`,
           undefined,
           {
-            "x-freshbos-business": initechId,
+            "x-bosbooks-business": initechId,
           },
         )
       ).status,
@@ -1397,7 +1397,7 @@ describe("invites don't tell whether someone already has a login", { timeout: 60
           `/api/auth/reset-password?token=${encodeURIComponent(expToken)}`,
           undefined,
           {
-            "x-freshbos-business": globexId,
+            "x-bosbooks-business": globexId,
           },
         )
       ).status,
@@ -1420,7 +1420,7 @@ describe(
       expect((await acme.request("POST", `/api/businesses/${globexId}/accept`, {})).status).toBe(
         200,
       );
-      const inG = { "x-freshbos-business": globexId };
+      const inG = { "x-bosbooks-business": globexId };
       const tok = await acme.request("POST", "/api/auth/tokens", { name: "in globex" }, inG);
       expect(tok.status).toBe(201);
       const bearer = { authorization: `Bearer ${tok.json.token}`, ...inG };
@@ -1512,7 +1512,7 @@ describe("sign-in events go to the person's own businesses", { timeout: 60_000 }
       "POST",
       "/api/auth/oauth2/consent",
       { accept: true, oauth_query: location.search.slice(1) },
-      { "x-freshbos-business": globexId },
+      { "x-bosbooks-business": globexId },
     );
     expect(consent.status).toBe(200);
     const after = globex.sqlite

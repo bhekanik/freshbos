@@ -249,7 +249,7 @@ describe("Charge card (virtual terminal)", () => {
     expect(create.params.get("amount")).toBe("6000");
     expect(create.params.get("payment_method_types[]")).toBe("card");
     expect(create.params.get("setup_future_usage")).toBeNull();
-    expect(create.params.get("metadata[freshbos_kind]")).toBe("virtual_terminal");
+    expect(create.params.get("metadata[bosbooks_kind]")).toBe("virtual_terminal");
     // No card details ever pass through BosBooks.
     for (const c of stripe.calls) expect([...c.params.keys()].join()).not.toMatch(/card\[|number/);
     expect(create.key).toBe(`freshbos-vt-${s.inv}-req-abcdefgh-6000-0`);
@@ -277,6 +277,38 @@ describe("Charge card (virtual terminal)", () => {
     });
     expect(hook.status).toBe(200);
     expect(s.payments()).toHaveLength(1);
+  });
+
+  it("records a charge started before the rename, whose metadata uses freshbos_* keys", async () => {
+    const s = await setup();
+    const stripe = fakeStripe();
+    const started = await s.t.request("POST", s.path, {
+      saveCard: true,
+      requestId: "req-legacy01",
+    });
+    expect(started.status, JSON.stringify(started.json)).toBe(200);
+    const [customer] = stripe.posts("/v1/customers");
+    expect(customer.params.get("metadata[bosbooks_client_source_id]")).toBe(s.client.sourceId);
+    expect(customer.params.get("metadata[freshbos_client_source_id]")).toBeNull();
+    // As Stripe holds a PaymentIntent an older version made.
+    const pi = stripe.intents.get("pi_vt1")!;
+    pi.metadata = Object.fromEntries(
+      Object.entries(pi.metadata as Record<string, string>).map(([k, v]) => [
+        k.replace(/^bosbooks_/, "freshbos_"),
+        v,
+      ]),
+    );
+    expect(pi.metadata).toMatchObject({ freshbos_kind: "virtual_terminal" });
+    expect(pi.metadata.bosbooks_kind).toBeUndefined();
+    stripe.confirmInBrowser("pi_vt1");
+    const hook = await s.webhook({
+      id: "evt_vt_legacy",
+      type: "payment_intent.succeeded",
+      data: { object: { ...stripe.intents.get("pi_vt1"), amount_received: 10000 } },
+    });
+    expect(hook.status).toBe(200);
+    expect(s.payments()).toHaveLength(1);
+    expect(getSavedCard(s.t.db, s.client.sourceId)).toMatchObject({ paymentMethodId: "pm_vt" });
   });
 
   it("saves the card for AutoPay when asked, on a new Stripe customer", async () => {
@@ -461,7 +493,7 @@ describe("Charge card with the client's saved method", () => {
     expect(create.params.get("customer")).toBe("cus_saved");
     expect(create.params.get("payment_method")).toBe("pm_saved");
     expect(create.params.get("amount")).toBe("4000");
-    expect(create.params.get("metadata[freshbos_kind]")).toBe("virtual_terminal");
+    expect(create.params.get("metadata[bosbooks_kind]")).toBe("virtual_terminal");
     expect(create.params.get("metadata[saved_method]")).toBe("1");
     expect(create.key).toBe(`freshbos-vt-saved-${s.inv}-req-saved001-4000`);
     expect(s.payments()).toEqual([
@@ -1071,7 +1103,7 @@ describe("Charge Card in currencies Stripe charges in steps", () => {
           amount_received: 10000,
           currency: "usd",
           metadata: {
-            freshbos_kind: "virtual_terminal",
+            bosbooks_kind: "virtual_terminal",
             invoice_source_id: draftId,
           },
         },

@@ -69,7 +69,8 @@ function runUpdater(local: string, upstream: string) {
       ...process.env,
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_CONFIG_GLOBAL: "/dev/null",
-      FRESHBOS_UPSTREAM_URL: upstream,
+      // One new name and one from before the rename to BosBooks: both are read.
+      BOSBOOKS_UPSTREAM_URL: upstream,
       FRESHBOS_UPSTREAM_BRANCH: "main",
     },
   });

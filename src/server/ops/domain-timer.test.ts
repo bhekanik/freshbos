@@ -457,7 +457,7 @@ describe("Server-synced timer (/api/timer, #695)", () => {
 
     // Business B has no active timer.
     const inB = await appA.request("GET", "/api/timer", undefined, {
-      "X-Freshbos-Business": bizBId,
+      "X-BosBooks-Business": bizBId,
     });
     expect(inB.status).toBe(200);
     expect(inB.json.data).toBeNull();

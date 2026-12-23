@@ -659,7 +659,7 @@ export function WebhooksSettingsPage() {
       >
         <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
           {APP_NAME} sends a JSON <code>POST</code> for each event, signed with the webhook's secret
-          in the <code>{data?.signatureHeader ?? "Freshbos-Signature"}</code> header (HMAC-SHA256 of
+          in the <code>{data?.signatureHeader ?? "BosBooks-Signature"}</code> header (HMAC-SHA256 of
           the timestamp and the body). A delivery that doesn't get a 2xx answer is retried with
           backoff, up to {data?.maxAttempts ?? 8} attempts over about two days. The log keeps{" "}
           {data?.logRetentionDays ?? 30} days.{" "}

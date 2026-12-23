@@ -19,6 +19,7 @@
  * Owners and admins can also do it now from Charge Card ("Check with Stripe"), after checking the
  * payment in Stripe: the same look; one not found after the first ten minutes is cleared.
  */
+import { metadataKind } from "./metadata";
 import { eq, sql } from "drizzle-orm";
 import { invoices } from "../../db/schema";
 import { isRecord } from "../app-helpers";
@@ -280,7 +281,7 @@ export async function reconcileSavedCharge(
   if (
     pending.kind === "autobill" &&
     isRecord(intent.metadata) &&
-    intent.metadata.freshbos_kind === "autobill"
+    metadataKind(intent.metadata) === "autobill"
   ) {
     await paymentIntentEvent(deps, stripe, "payment_intent.payment_failed", "", {
       ...intent,
@@ -312,7 +313,7 @@ function isThisCharge(
   }
   const attempt = Math.max(1, autoBillStateOf(inv)?.attempt ?? 1);
   return (
-    meta.freshbos_kind === "autobill" &&
+    metadataKind(meta) === "autobill" &&
     meta.invoice_source_id === inv.sourceId &&
     String(meta.autobill_attempt ?? "1") === String(attempt)
   );

@@ -1,6 +1,8 @@
 # Deploying BosBooks to Cloudflare
 
 > BosBooks was called Freshbos until v0.8.26. The Worker is still named `freshbos` (and the bucket `freshbos-receipts`), so existing installs keep working with nothing to do.
+>
+> Those names stay in `cloudflare.config.ts` on purpose: renaming the Worker, the R2 bucket or the Durable Object classes there would make an existing install's next deploy create a new, empty Worker and lose its data. A new install can name its Worker anything: change `name` in `cloudflare.config.ts` (and the bucket name next to it) before the first deploy. Don't rename the Durable Object classes (`FreshbosDatabaseDO`, `FreshbosDirectoryDO`); they hold the data.
 
 BosBooks runs only on Cloudflare Workers. One Worker serves the web app and the
 API (TanStack Start), data lives in a SQLite-backed Durable Object, and
@@ -295,7 +297,7 @@ BACKUP_TOKEN=... pnpm run backup --url https://books.example.com [--dest ./backu
 When both are in your shell, `pnpm run backup` sends `BACKUP_TOKEN`. Add
 `--business biz_...` to back up a business other than the first.
 
-This writes `backups/freshbos-<time>/` with:
+This writes `backups/bosbooks-<time>/` (`freshbos-<time>/` before the rename) with:
 
 - `database.sql`: every table's rows (GET/POST `/api/admin/export`). Sign-in
   sessions, one-time links and apps connected to the MCP server (with their
@@ -322,7 +324,7 @@ the people who sign in to that business only; anyone who also belongs to another
 business keeps their sign-in as it is):
 
 ```sh
-ADMIN_SEED_TOKEN=... pnpm run restore --url https://books.example.com --file backups/freshbos-<time>/database.sql --yes
+ADMIN_SEED_TOKEN=... pnpm run restore --url https://books.example.com --file backups/bosbooks-<time>/database.sql --yes
 ```
 
 The restore reads the whole file first, and the target checks every table and
@@ -333,7 +335,7 @@ doesn't have, an interrupted upload) leaves the target exactly as it was.
 
 Then upload any R2 files with `pnpm exec cf r2 objects put <key> --bucket-name <bucket>
 --file files/<key>`, keeping the same keys. A new deployment needs the same
-`SETTINGS_ENCRYPTION_KEY` (and `FRESHBOS_ENCRYPTION_KEY`, if you used it) to
+`SETTINGS_ENCRYPTION_KEY` (and `BOSBOOKS_ENCRYPTION_KEY`, if you used it) to
 read encrypted secrets.
 
 R2 objects are durable but not versioned unless you turn that on.
@@ -351,19 +353,20 @@ your Cloudflare account, and keep them private: `database.sql` holds password
 hashes, bank credentials and Settings secrets.
 
 **Cron on your own computer.** Put the token in a file only you can read
-(`chmod 600 ~/.freshbos-backup-token`), then add a line with `crontab -e`
+(`chmod 600 ~/.bosbooks-backup-token`), then add a line with `crontab -e`
 (this one runs every night at 02:30):
 
 ```sh
-30 2 * * * cd ~/freshbos && BACKUP_TOKEN="$(cat ~/.freshbos-backup-token)" pnpm run backup --url https://books.example.com --dest ~/freshbos-backups >> ~/freshbos-backups/backup.log 2>&1
+30 2 * * * cd ~/freshbos && BACKUP_TOKEN="$(cat ~/.bosbooks-backup-token)" pnpm run backup --url https://books.example.com --dest ~/bosbooks-backups >> ~/bosbooks-backups/backup.log 2>&1
 ```
 
 The copy of the repository needs `pnpm install` once. Delete old backup folders
-yourself, or add `find ~/freshbos-backups -maxdepth 1 -name 'freshbos-*' -mtime +30 -exec rm -rf {} +`.
+yourself, or add `find ~/bosbooks-backups -maxdepth 1 \( -name 'bosbooks-*' -o -name 'freshbos-*' \) -mtime +30 -exec rm -rf {} +`
+(`freshbos-*` folders were written before the rename).
 
 **A GitHub Action.** In a **private** copy of the repository, add the
 repository secrets `BACKUP_TOKEN` and `BACKUP_PASSPHRASE` (Settings → Secrets and
-variables → Actions), and a variable `FRESHBOS_URL` with your app's address.
+variables → Actions), and a variable `BOSBOOKS_URL` with your app's address.
 This workflow encrypts the backup with the passphrase before keeping it as a
 workflow artifact for 30 days:
 
@@ -386,10 +389,10 @@ jobs:
         with:
           node-version: 24
           cache: true
-      - run: vp run backup --url "$FRESHBOS_URL" --dest backups
+      - run: vp run backup --url "$BOSBOOKS_URL" --dest backups
         env:
           BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
-          FRESHBOS_URL: ${{ vars.FRESHBOS_URL }}
+          BOSBOOKS_URL: ${{ vars.BOSBOOKS_URL }}
       - run: |
           tar -czf backup.tar.gz -C backups .
           gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
@@ -399,7 +402,7 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       - uses: actions/upload-artifact@v4
         with:
-          name: freshbos-backup
+          name: bosbooks-backup
           path: backup.tar.gz.gpg
           retention-days: 30
 ```
@@ -418,7 +421,7 @@ Runs `cf dev`, which starts `vp dev`: the Worker, the Durable Object and R2
 run locally in workerd through the Cloudflare Vite plugin. Local data is in
 `.cloudflare/state/` (Wrangler used `.wrangler/state/`, which is no longer
 read; `mkdir -p .cloudflare && mv .wrangler/state .cloudflare/state` keeps that
-data if `.cloudflare/state/` doesn't exist yet). Set `FRESHBOS_PERSIST_DIR=/some/tmp/dir` to use a throwaway directory
+data if `.cloudflare/state/` doesn't exist yet). Set `BOSBOOKS_PERSIST_DIR=/some/tmp/dir` to use a throwaway directory
 instead.
 
 Only the keys set in `.dev.vars` reach the local Worker: `cloudflare.config.ts`

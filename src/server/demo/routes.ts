@@ -17,7 +17,7 @@ import { demoBusinessName } from "./names";
 import { verifyTurnstile } from "./turnstile";
 
 /** Remembers which demo this browser had, to say that it ended. Holds nothing secret. */
-export const DEMO_COOKIE = "freshbos_demo";
+export const DEMO_COOKIE = "bosbooks_demo";
 const DEMO_COOKIE_DAYS = 7;
 
 const StartInput = z.object({ token: z.string().max(4096).default("") });

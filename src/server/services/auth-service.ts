@@ -41,7 +41,7 @@ export function normalizeRoleName(input: unknown): RoleName {
   return parseRoleName(input) ?? "employee";
 }
 
-/** Reads the session token from the `freshbos_session` cookie or an `Authorization: Bearer` header. */
+/** Reads the session token from the `bosbooks_session` cookie (or the older `freshbos_session`) or an `Authorization: Bearer` header. */
 export function parseSessionTokenFromHeaders(headers: {
   authorization?: string | undefined;
   cookie?: string | undefined;
@@ -54,7 +54,9 @@ export function parseSessionTokenFromHeaders(headers: {
     }
   }
   if (headers.cookie) {
-    const match = headers.cookie.match(/(?:^|;\s*)freshbos_session=([^;]+)/);
+    const match =
+      headers.cookie.match(/(?:^|;\s*)bosbooks_session=([^;]+)/) ??
+      headers.cookie.match(/(?:^|;\s*)freshbos_session=([^;]+)/);
     if (match?.[1]) {
       try {
         return decodeURIComponent(match[1].trim());

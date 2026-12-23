@@ -130,9 +130,32 @@ import { streamListResult } from "../streamed-result";
 import type { StreamedOpResult } from "../streamed-result";
 
 /** Key in the object's own storage (not its SQL tables, so a backup never carries it). */
-const STORED_DO_NAME_KEY = "freshbos:doName";
+const STORED_DO_NAME_KEY = "bosbooks:doName";
 /** Demo mode: when this business deletes itself (epoch ms), beside its name. */
-const DEMO_EXPIRES_KEY = "freshbos:demoExpiresAt";
+const DEMO_EXPIRES_KEY = "bosbooks:demoExpiresAt";
+/** The keys above as versions before the rename to BosBooks stored them: moved on first read. */
+const LEGACY_STORAGE_KEYS: Record<string, string> = {
+  [STORED_DO_NAME_KEY]: "freshbos:doName",
+  [DEMO_EXPIRES_KEY]: "freshbos:demoExpiresAt",
+};
+
+/**
+ * Reads one of the object's own storage keys, moving a value stored under the name it had before
+ * the rename (`freshbos:…`) to the current one first.
+ */
+export async function readStorageKey<T>(
+  storage: Pick<DurableObjectStorage, "get" | "put" | "delete">,
+  key: string,
+): Promise<T | undefined> {
+  const value = (await storage.get(key)) as T | undefined;
+  const legacy = LEGACY_STORAGE_KEYS[key];
+  if (value !== undefined || !legacy) return value;
+  const old = (await storage.get(legacy)) as T | undefined;
+  if (old === undefined) return undefined;
+  await storage.put(key, old);
+  await storage.delete(legacy);
+  return old;
+}
 /** Demo mode: how soon a wipe that failed is tried again. */
 const DEMO_WIPE_RETRY_MS = 60_000;
 /** Demo mode: how long a wipe waits for work still running before it leaves it to the next try. */
@@ -187,7 +210,7 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
     try {
       // Which business this object is, as the Worker first named it (see checkRoute).
       this.storedDoName =
-        ((await this.ctx.storage.get(STORED_DO_NAME_KEY)) as string | undefined) ?? null;
+        (await readStorageKey<string>(this.ctx.storage, STORED_DO_NAME_KEY)) ?? null;
       if (this.config.runtimeEnv.demo && !(await this.openDemo())) return;
       const database = createWorkerSqliteDatabase(this.ctx.storage);
       this.db = database.db;
@@ -385,7 +408,7 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
     const id = demoBusinessId(this.doName);
     if (!id) return true;
     const { storage } = this.ctx;
-    let expiresAt = (await storage.get(DEMO_EXPIRES_KEY)) as number | undefined;
+    let expiresAt = await readStorageKey<number>(storage, DEMO_EXPIRES_KEY);
     if (expiresAt === undefined) {
       const demo = await this.directory().demoOf(id);
       if (!demo) {
@@ -440,7 +463,7 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
     this.demoEnds = "ended";
     try {
       // Woken for this after a wipe that finished: nothing is left to delete.
-      if ((await storage.get(DEMO_EXPIRES_KEY)) === undefined) return;
+      if ((await readStorageKey<number>(storage, DEMO_EXPIRES_KEY)) === undefined) return;
       await storage.put(DEMO_EXPIRES_KEY, 0);
       await storage.setAlarm(Date.now() + DEMO_WIPE_RETRY_MS);
       // An upload still running would store its file after the bucket was listed, for good.

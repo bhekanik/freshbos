@@ -333,7 +333,7 @@ export function OnboardingBanner({
   onDismiss,
   className = "",
 }: OnboardingBannerProps) {
-  const fullKey = storageKey ? `freshbos:onboard:${storageKey}` : undefined;
+  const fullKey = storageKey ? `bosbooks:onboard:${storageKey}` : undefined;
   const legacyKey = storageKey ? `fb:onboard:${storageKey}` : undefined;
   const [dismissed, setDismissed] = useState<boolean>(() => {
     if (!fullKey) return false;
@@ -407,7 +407,7 @@ export function ProTipBanner({
   storageKey?: string;
   children: ReactNode;
 }) {
-  const fullKey = storageKey ? `freshbos:protip:${storageKey}` : undefined;
+  const fullKey = storageKey ? `bosbooks:protip:${storageKey}` : undefined;
   const legacyKey = storageKey ? `fb:protip:${storageKey}` : undefined;
   const [dismissed, setDismissed] = useState<boolean>(() => {
     if (!fullKey) return false;

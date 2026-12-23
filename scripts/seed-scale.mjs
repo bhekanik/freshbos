@@ -8,13 +8,13 @@
  *   pnpm run seed:scale -- --dir /tmp/fb-scale --scale 0.1
  *
  * How it works (fast: about a minute for the default sizes):
- *  1. Starts `cf dev` on a spare port with FRESHBOS_PERSIST_DIR=<dir>, runs first-run setup and
+ *  1. Starts `cf dev` on a spare port with BOSBOOKS_PERSIST_DIR=<dir>, runs first-run setup and
  *     creates one of each record through the public API (so every row has the shape the app writes).
  *  2. Stops the server and copies those template rows straight into the Durable Object's SQLite
  *     file, with new ids, clients, dates (spread over the last six years) and amounts.
  *
  * Then measure it with `pnpm run bench:scale` (scripts/bench-scale.mjs), or browse it:
- *   FRESHBOS_PERSIST_DIR=.scale-db pnpm run dev -- --port 5299
+ *   BOSBOOKS_PERSIST_DIR=.scale-db pnpm run dev -- --port 5299
  *
  * It refuses to run on a directory that already holds a database. Everything is made up; emails use
  * the reserved example.com domain.
@@ -70,8 +70,8 @@ export async function startServer(persistDir, serverPort, log = () => {}) {
     {
       env: {
         ...process.env,
-        FRESHBOS_PERSIST_DIR: persistDir,
-        FRESHBOS_INSPECTOR_PORT: "off",
+        BOSBOOKS_PERSIST_DIR: persistDir,
+        BOSBOOKS_INSPECTOR_PORT: "off",
       },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -126,7 +126,7 @@ export function apiClient(baseUrl) {
     });
     for (const c of res.headers.getSetCookie?.() ?? []) {
       const pair = c.split(";")[0];
-      if (pair.startsWith("freshbos_session=")) cookie = pair.endsWith("=") ? "" : pair;
+      if (/^(bosbooks|freshbos)_session=/.test(pair)) cookie = pair.endsWith("=") ? "" : pair;
     }
     const text = await res.text();
     let json = null;
@@ -769,7 +769,7 @@ async function main() {
     JSON.stringify({ scale, sizes: N, ownerEmail, password }, null, 2),
   );
   console.log(`\nDone. Sign in with ${ownerEmail} / ${password}`);
-  console.log(`  FRESHBOS_PERSIST_DIR=${dir} pnpm run dev -- --port 5299`);
+  console.log(`  BOSBOOKS_PERSIST_DIR=${dir} pnpm run dev -- --port 5299`);
   console.log(`  pnpm run bench:scale -- --dir ${dir}`);
 }
 

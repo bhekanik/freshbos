@@ -47,7 +47,7 @@ export async function ensureOk(res: Response): Promise<Response> {
     // non-JSON body; keep the raw text
   }
   if (res.status === 401 && typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("freshbos:unauthorized"));
+    window.dispatchEvent(new CustomEvent("bosbooks:unauthorized"));
   }
   throw new ApiError(res.status, message, body, pathOf(res.url));
 }

@@ -1,6 +1,6 @@
 /**
  * Charge Card's confirm records only a payment this business made: with a Stripe account shared by
- * two businesses on one install, the other business's PaymentIntent (its `freshbos_business` names
+ * two businesses on one install, the other business's PaymentIntent (its `bosbooks_business` names
  * that business) is never recorded here, even for an invoice with the same id. Fictional data only.
  */
 import { eq } from "drizzle-orm";
@@ -76,9 +76,9 @@ const intent = (business: string) => ({
   amount_received: 10000,
   currency: "usd",
   metadata: {
-    freshbos_kind: VIRTUAL_TERMINAL_KIND,
+    bosbooks_kind: VIRTUAL_TERMINAL_KIND,
     invoice_source_id: "inv-1",
-    freshbos_business: business,
+    bosbooks_business: business,
   },
   payment_method: {
     id: "pm_typed",

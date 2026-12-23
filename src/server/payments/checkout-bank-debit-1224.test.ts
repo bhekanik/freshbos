@@ -120,8 +120,8 @@ function invoicePaid(
         payment_intent: opts.paymentIntent ?? `pi_${invoiceSourceId}`,
         ...(opts.methods ? { payment_method_types: opts.methods } : {}),
         metadata: {
-          freshbos_kind: "invoice",
-          freshbos_business: "primary",
+          bosbooks_kind: "invoice",
+          bosbooks_business: "primary",
           invoice_source_id: invoiceSourceId,
           ...(opts.tip ? { tip_amount: opts.tip.toFixed(2) } : {}),
         },
@@ -217,8 +217,8 @@ describe("Checkout bank debits are recorded as bank payments (#1224)", () => {
           payment_intent: "pi_portal",
           payment_method_types: ["card", "us_bank_account"],
           metadata: {
-            freshbos_kind: "portal_invoices",
-            freshbos_business: "primary",
+            bosbooks_kind: "portal_invoices",
+            bosbooks_business: "primary",
             client_source_id: s.client.sourceId,
             invoice_count: "1",
             inv_0: `1000.00:${inv.sourceId}`,
@@ -256,8 +256,8 @@ describe("Checkout bank debits are recorded as bank payments (#1224)", () => {
           payment_method_types: ["card", "acss_debit"],
           customer_details: { email: "sam@example.com", name: "Sam Lee" },
           metadata: {
-            freshbos_kind: "checkout_link",
-            freshbos_business: "primary",
+            bosbooks_kind: "checkout_link",
+            bosbooks_business: "primary",
             checkout_link_source_id: "cl1",
             base_amount: "40.00",
             tip_amount: "0",

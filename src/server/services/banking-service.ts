@@ -135,7 +135,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Worker vars/secrets for the banking integrations (FRESHBOS_ENCRYPTION_KEY, PLAID_*,
+ * Worker vars/secrets for the banking integrations (BOSBOOKS_ENCRYPTION_KEY, PLAID_*,
  * SIMPLEFIN_ALLOWED_HOSTS). Set from RuntimeEnv.vars by the banking ops; nothing is read from
  * `process.env`.
  */
@@ -1912,11 +1912,14 @@ const ENCRYPTION_KEY_HELP =
 
 /**
  * Bank credentials are encrypted with SETTINGS_ENCRYPTION_KEY, the same secret that protects
- * Settings secrets. FRESHBOS_ENCRYPTION_KEY is an older, separate key: when it is set it still
- * wins, so credentials stored with it keep working.
+ * Settings secrets. BOSBOOKS_ENCRYPTION_KEY (FRESHBOS_ENCRYPTION_KEY before the rename) is an
+ * older, separate key: when it is set it still wins, so credentials stored with it keep working.
  */
 async function getEncryptionKey(): Promise<CryptoKey | null> {
-  const secret = readEnv("FRESHBOS_ENCRYPTION_KEY") ?? readEnv("SETTINGS_ENCRYPTION_KEY");
+  const secret =
+    readEnv("BOSBOOKS_ENCRYPTION_KEY") ??
+    readEnv("FRESHBOS_ENCRYPTION_KEY") ??
+    readEnv("SETTINGS_ENCRYPTION_KEY");
   if (!secret) return null;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -1992,7 +1995,7 @@ async function readBankCredentials(
     return JSON.parse(new TextDecoder().decode(plain)) as BankSecret;
   } catch {
     throw new Error(
-      "Could not decrypt the stored bank credentials. FRESHBOS_ENCRYPTION_KEY may have changed; reconnect this bank account.",
+      "Could not decrypt the stored bank credentials. BOSBOOKS_ENCRYPTION_KEY may have changed; reconnect this bank account.",
     );
   }
 }

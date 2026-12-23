@@ -10,7 +10,7 @@ import { ApiError } from "./api";
 import { RefusedAmountError } from "./refused-amount";
 import { businessStorageKey } from "./tab-business";
 
-const PREFIX = "freshbos:refund-request:";
+const PREFIX = "bosbooks:refund-request:";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

@@ -1,27 +1,48 @@
 /**
  * The business this tab shows (#290). Each tab keeps its own (sessionStorage), and every staff API
- * request it makes names it (`X-Freshbos-Business`), so switching business in one tab never moves
- * another tab's saves. The `freshbos_business` cookie remembers the business switched to last, for
+ * request it makes names it (`X-BosBooks-Business`), so switching business in one tab never moves
+ * another tab's saves. The `bosbooks_business` cookie remembers the business switched to last, for
  * new tabs and for requests that can't carry a header (links, images, downloads).
  *
  * Client pages (/view, /sign, /portal, /c) use their own link's business instead
  * (src/client/pages/documents/portal-data.ts).
  */
-const KEY = "freshbos.business";
+const KEY = "bosbooks.business";
 const ID = /^biz_[a-f0-9]{10}$/;
-const COOKIE = "freshbos_business";
+const COOKIE = "bosbooks_business";
+/** The names before the rename to BosBooks: still read, and moved to the new names. */
+const LEGACY_KEY = "freshbos.business";
+const LEGACY_COOKIE = "freshbos_business";
 
 function cookieBusiness(): string | null {
-  const match = /(?:^|;\s*)freshbos_business=([^;]+)/.exec(document.cookie);
+  const match =
+    /(?:^|;\s*)bosbooks_business=([^;]+)/.exec(document.cookie) ??
+    /(?:^|;\s*)freshbos_business=([^;]+)/.exec(document.cookie);
   const value = match?.[1] ? decodeURIComponent(match[1]) : null;
   return value && ID.test(value) ? value : null;
+}
+
+/** Writes the remembered business under the new cookie name and drops the old one. */
+function writeCookie(businessId: string | null): void {
+  document.cookie = businessId
+    ? `${COOKIE}=${encodeURIComponent(businessId)}; Path=/; SameSite=Lax; Max-Age=31536000`
+    : `${COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
+  document.cookie = `${LEGACY_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
 }
 
 /** The tab's business id, or null (the install's first business). */
 export function tabBusiness(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const stored = window.sessionStorage.getItem(KEY);
+    let stored = window.sessionStorage.getItem(KEY);
+    if (stored === null) {
+      // A tab opened before the rename keeps its business.
+      stored = window.sessionStorage.getItem(LEGACY_KEY);
+      if (stored !== null) {
+        window.sessionStorage.setItem(KEY, stored);
+        window.sessionStorage.removeItem(LEGACY_KEY);
+      }
+    }
     return stored && ID.test(stored) ? stored : null;
   } catch {
     return null;
@@ -47,6 +68,7 @@ export function setTabBusiness(businessId: string): void {
 export function clearTabBusiness(): void {
   try {
     window.sessionStorage.removeItem(KEY);
+    window.sessionStorage.removeItem(LEGACY_KEY);
   } catch {
     // Nothing was stored.
   }
@@ -59,7 +81,7 @@ export function switchBusiness(businessId: string, to = "/"): void {
   } catch {
     // Private mode: the cookie still says.
   }
-  document.cookie = `${COOKIE}=${encodeURIComponent(businessId)}; Path=/; SameSite=Lax; Max-Age=31536000`;
+  writeCookie(businessId);
   window.location.assign(to);
 }
 
@@ -146,7 +168,7 @@ export function installTabBusiness(): void {
       const headers = new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined),
       );
-      if (!headers.has("X-Freshbos-Business")) headers.set("X-Freshbos-Business", business);
+      if (!headers.has("X-BosBooks-Business")) headers.set("X-BosBooks-Business", business);
       response = await original(input, { ...init, headers });
     }
     await followBusinessChange(response, business);
@@ -174,11 +196,13 @@ export function rememberSessionBusiness(session: unknown): void {
 
 /**
  * The tab's business is gone, or the person no longer belongs to it (#748): the server answered
- * from a business they do belong to (X-Freshbos-Business-Switched), or refused the tab's one. The
+ * from a business they do belong to (X-BosBooks-Business-Switched), or refused the tab's one. The
  * tab forgets it and starts again on the business the server chose.
  */
 async function followBusinessChange(response: Response, business: string | null): Promise<void> {
-  const switched = response.headers.get("X-Freshbos-Business-Switched");
+  const switched =
+    response.headers.get("X-BosBooks-Business-Switched") ??
+    response.headers.get("X-Freshbos-Business-Switched");
   if (switched !== null) {
     if ((switched || null) === business) return;
     moveTab(switched || null);
@@ -208,7 +232,7 @@ function moveTab(business: string | null): void {
   } catch {
     // ignore
   }
-  if (!business) document.cookie = `${COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
+  if (!business) writeCookie(null);
   window.location.assign("/");
 }
 

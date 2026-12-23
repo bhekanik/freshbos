@@ -145,7 +145,7 @@ function extractCookie(headers: Headers, name: string): string {
 
 /** The sign-in error the callback handed to /login or /account (a cookie, never the URL). */
 function oidcError(res: Response): string {
-  const pair = extractCookie(res.headers, "freshbos_oidc_error");
+  const pair = extractCookie(res.headers, "bosbooks_oidc_error");
   return pair ? decodeURIComponent(pair.slice(pair.indexOf("=") + 1)) : "";
 }
 
@@ -401,8 +401,8 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     const challenge = authUrl.searchParams.get("code_challenge")!;
     const state = authUrl.searchParams.get("state")!;
     const nonce = authUrl.searchParams.get("nonce")!;
-    const stateCookie = extractCookie(linkStart.headers, "freshbos_oidc_state");
-    expect(stateCookie).toMatch(/^freshbos_oidc_state=/);
+    const stateCookie = extractCookie(linkStart.headers, "bosbooks_oidc_state");
+    expect(stateCookie).toMatch(/^bosbooks_oidc_state=/);
 
     const now = Math.floor(Date.now() / 1000);
     idp.nextIdToken = () =>
@@ -443,13 +443,16 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
       buildToken: (nonce: string) => Promise<string>;
       overrideCookie?: string;
       overrideState?: string;
+      /** Sends the state cookie under its name before the rename to BosBooks. */
+      legacyCookieName?: boolean;
     }) {
       const startRes = await app.app.request("https://books.example.com/api/auth/oidc/start");
       expect(startRes.status).toBe(303);
       const u = new URL(startRes.headers.get("location")!);
       const s = opts.overrideState ?? u.searchParams.get("state")!;
       const n = u.searchParams.get("nonce")!;
-      const c = opts.overrideCookie ?? extractCookie(startRes.headers, "freshbos_oidc_state");
+      const fresh = opts.overrideCookie ?? extractCookie(startRes.headers, "bosbooks_oidc_state");
+      const c = opts.legacyCookieName ? fresh.replace(/^bosbooks_/, "freshbos_") : fresh;
       idp.nextIdToken = () => opts.buildToken(n);
       return app.app.request(
         `https://books.example.com/api/auth/oidc/callback?code=c1&state=${encodeURIComponent(s)}`,
@@ -572,8 +575,12 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     expect(oidcError(providerErr)).toMatch(/cancelled/i);
 
     // 9. Returning user recognized strictly by (issuer, sub) EVEN AFTER IdP email changes — tested with ES256 & EdDSA!
+    // The second sign-in sends the state cookie by its old name (freshbos_oidc_state): an SSO
+    // sign-in started before an update to BosBooks still finishes.
     for (const signingKey of [ec, ed]) {
+      const legacyCookieName = signingKey === ed;
       const okLogin = await runLogin({
+        legacyCookieName,
         buildToken: (n) =>
           signJwt(signingKey, {
             iss: ISSUER,
@@ -586,8 +593,12 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
       });
       expect(okLogin.status).toBe(303);
       expect(okLogin.headers.get("location")).toBe("/");
-      const sessionCookie = extractCookie(okLogin.headers, "freshbos_session");
-      expect(sessionCookie).toMatch(/^freshbos_session=/);
+      if (legacyCookieName)
+        expect(okLogin.headers.getSetCookie()).toContainEqual(
+          expect.stringMatching(/^freshbos_oidc_state=; Path=\/api\/auth\/oidc;.*Max-Age=0$/),
+        );
+      const sessionCookie = extractCookie(okLogin.headers, "bosbooks_session");
+      expect(sessionCookie).toMatch(/^bosbooks_session=/);
       app.setCookie(sessionCookie);
       const sess = await app.request("GET", "/api/auth/session");
       expect(sess.json.authenticated).toBe(true);
@@ -648,7 +659,7 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
       const u = new URL(startRes.headers.get("location")!);
       const state = u.searchParams.get("state")!;
       const nonce = u.searchParams.get("nonce")!;
-      const stateCookie = extractCookie(startRes.headers, "freshbos_oidc_state");
+      const stateCookie = extractCookie(startRes.headers, "bosbooks_oidc_state");
       idp.userinfo = userinfo;
       idp.nextIdToken = () =>
         signJwt(ec, { iss: ISSUER, aud: CLIENT_ID, exp: now + 300, nonce, ...claims });
@@ -667,7 +678,7 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     });
     expect(hijackAttempt.status).toBe(303);
     expect(oidcError(hijackAttempt)).toMatch(/already exists/i);
-    expect(extractCookie(hijackAttempt.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(hijackAttempt.headers, "bosbooks_session")).toBe("");
 
     // 2. First sign-in of a brand new user with email/name via UserInfo fallback auto-provisions them in biz2!
     const provisioned = await oidcLoginWith(
@@ -682,10 +693,10 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     );
     expect(provisioned.status).toBe(303);
     expect(provisioned.headers.get("location")).toBe("/");
-    const newSession = extractCookie(provisioned.headers, "freshbos_session");
-    const bizCookie = extractCookie(provisioned.headers, "freshbos_business");
-    expect(newSession).toMatch(/^freshbos_session=/);
-    expect(bizCookie).toBe(`freshbos_business=${biz2Entry.id}`);
+    const newSession = extractCookie(provisioned.headers, "bosbooks_session");
+    const bizCookie = extractCookie(provisioned.headers, "bosbooks_business");
+    expect(newSession).toMatch(/^bosbooks_session=/);
+    expect(bizCookie).toBe(`bosbooks_business=${biz2Entry.id}`);
 
     // Verify new member's session & role in biz2.
     biz2.setCookie(newSession);
@@ -719,7 +730,7 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     });
     expect(suspendedLogin.status).toBe(303);
     expect(oidcError(suspendedLogin)).toMatch(/disabled/i);
-    expect(extractCookie(suspendedLogin.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(suspendedLogin.headers, "bosbooks_session")).toBe("");
 
     // 5. Owner (who HAS a local password) can link and then unlink cleanly.
     app.setCookie(ownerCookie);
@@ -732,7 +743,7 @@ describe("OIDC Authorization Code + PKCE, JWT verification, linking & auto-provi
     const ou = new URL(((await ownerLinkStart.json()) as { authorizeUrl: string }).authorizeUrl);
     const os = ou.searchParams.get("state")!;
     const on = ou.searchParams.get("nonce")!;
-    const oc = extractCookie(ownerLinkStart.headers, "freshbos_oidc_state");
+    const oc = extractCookie(ownerLinkStart.headers, "bosbooks_oidc_state");
     idp.nextIdToken = () =>
       signJwt(ec, { iss: ISSUER, sub: "owner-sub-99", aud: CLIENT_ID, exp: now + 300, nonce: on });
     const ownerLinkDone = await app.app.request(
@@ -837,13 +848,13 @@ describe("OIDC hardening", () => {
         });
         expect(startRes.status).toBe(200);
         u = new URL(((await startRes.json()) as { authorizeUrl: string }).authorizeUrl);
-        stateCookie = extractCookie(startRes.headers, "freshbos_oidc_state");
+        stateCookie = extractCookie(startRes.headers, "bosbooks_oidc_state");
       } else {
         const startRes = await app.app.request("https://books.example.com/api/auth/oidc/start", {
           headers: cookie ? { Cookie: cookie } : {},
         });
         u = new URL(startRes.headers.get("location")!);
-        stateCookie = extractCookie(startRes.headers, "freshbos_oidc_state");
+        stateCookie = extractCookie(startRes.headers, "bosbooks_oidc_state");
       }
       const nonce = u.searchParams.get("nonce")!;
       idp.nextIdToken = () =>
@@ -858,14 +869,15 @@ describe("OIDC hardening", () => {
     // Signed out, SSO alone doesn't sign in: the code step comes next.
     const login = await flow("login");
     expect(login.headers.get("location")).toBe("/login?twoFactor=1");
-    expect(extractCookie(login.headers, "freshbos_session")).toBe("");
-    const pending = extractCookie(login.headers, "freshbos.two_factor");
-    expect(pending).toMatch(/^freshbos\.two_factor=.+/);
+    expect(extractCookie(login.headers, "bosbooks_session")).toBe("");
+    const pending = extractCookie(login.headers, "bosbooks.two_factor");
+    expect(pending).toMatch(/^bosbooks\.two_factor=.+/);
 
     app.setCookie("");
     const wrong = await app.request("GET", "/api/auth/session");
     expect(wrong.json.authenticated).toBeFalsy();
-    app.setCookie(pending);
+    // Sent by its name before the rename to BosBooks: a sign-in started before an update finishes.
+    app.setCookie(pending.replace(/^bosbooks\./, "freshbos."));
     const verified = await app.request(
       "POST",
       "/api/auth/two-factor/verify-totp",
@@ -896,7 +908,7 @@ describe("OIDC hardening", () => {
         signJwt(ec, { iss: ISSUER, aud: CLIENT_ID, exp: now + 300, nonce, ...claims });
       return app.app.request(
         `https://books.example.com/api/auth/oidc/callback?code=c&state=${encodeURIComponent(u.searchParams.get("state")!)}`,
-        { headers: { Cookie: extractCookie(startRes.headers, "freshbos_oidc_state") } },
+        { headers: { Cookie: extractCookie(startRes.headers, "bosbooks_oidc_state") } },
       );
     }
 
@@ -904,11 +916,11 @@ describe("OIDC hardening", () => {
     const unverified = await login({ sub: "unverified-sub", email: "pat@example.com" });
     expect(unverified.headers.get("location")).toBe("/login?oidcError=1");
     expect(oidcError(unverified)).toMatch(/email_verified/);
-    expect(extractCookie(unverified.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(unverified.headers, "bosbooks_session")).toBe("");
     const ok = await login({ sub: "verified-sub", email: "pat@example.com", email_verified: true });
     expect(oidcError(ok)).toBe("");
     expect(ok.headers.get("location")).toBe("/");
-    expect(extractCookie(ok.headers, "freshbos_session")).toMatch(/^freshbos_session=/);
+    expect(extractCookie(ok.headers, "bosbooks_session")).toMatch(/^bosbooks_session=/);
 
     // A crafted callback URL can't put its own words on the sign-in page.
     const crafted = await app.app.request(
@@ -923,7 +935,7 @@ describe("OIDC hardening", () => {
       { headers: { Cookie: app.getCookie(), "Sec-Fetch-Site": "same-origin" } },
     );
     expect(getLink.headers.get("location")).toBe("/account?oidcError=1");
-    expect(extractCookie(getLink.headers, "freshbos_oidc_state")).toBe("");
+    expect(extractCookie(getLink.headers, "bosbooks_oidc_state")).toBe("");
     const confirmedLink = await app.app.request("https://books.example.com/api/auth/oidc/link", {
       method: "POST",
       headers: { Cookie: app.getCookie(), "Content-Type": "application/json" },
@@ -1047,7 +1059,7 @@ describe("OIDC hardening", () => {
     });
     expect(startRes.status).toBe(200);
     const authUrl = new URL(((await startRes.json()) as { authorizeUrl: string }).authorizeUrl);
-    const stateCookie = extractCookie(startRes.headers, "freshbos_oidc_state");
+    const stateCookie = extractCookie(startRes.headers, "bosbooks_oidc_state");
     const now = Math.floor(Date.now() / 1000);
     idp.nextIdToken = () =>
       signJwt(ec, {
@@ -1116,11 +1128,11 @@ describe("OIDC hardening", () => {
       });
     const ssoCb = await app.app.request(
       `https://books.example.com/api/auth/oidc/callback?code=c-sso&state=${encodeURIComponent(su.searchParams.get("state")!)}`,
-      { headers: { Cookie: extractCookie(ssoStart.headers, "freshbos_oidc_state") } },
+      { headers: { Cookie: extractCookie(ssoStart.headers, "bosbooks_oidc_state") } },
     );
     expect(ssoCb.status).toBe(303);
     expect(ssoCb.headers.get("location")).toBe("/");
-    const rileyCookie = extractCookie(ssoCb.headers, "freshbos_session");
+    const rileyCookie = extractCookie(ssoCb.headers, "bosbooks_session");
     app.setCookie(rileyCookie);
 
     const rileyRow = app.directory.sqlite
@@ -1172,7 +1184,7 @@ describe("OIDC automatic provisioning limits", () => {
       const u = new URL(startRes.headers.get("location")!);
       const state = u.searchParams.get("state")!;
       const nonce = u.searchParams.get("nonce")!;
-      const stateCookie = extractCookie(startRes.headers, "freshbos_oidc_state");
+      const stateCookie = extractCookie(startRes.headers, "bosbooks_oidc_state");
       idp.nextIdToken = () =>
         signJwt(key, { iss: issuer, aud: CLIENT_ID, exp: now + 300, nonce, ...claims });
       return app.app.request(
@@ -1199,7 +1211,7 @@ describe("OIDC automatic provisioning limits", () => {
       email_verified: true,
       name: "Pat Example",
     });
-    expect(extractCookie(res.headers, "freshbos_session")).toMatch(/^freshbos_session=/);
+    expect(extractCookie(res.headers, "bosbooks_session")).toMatch(/^bosbooks_session=/);
     app.setCookie(ownerCookie);
     const row = app.sqlite
       .prepare("SELECT raw_json FROM users WHERE email = ?")
@@ -1222,7 +1234,7 @@ describe("OIDC automatic provisioning limits", () => {
       email_verified: true,
       name: "Lee Leaver",
     });
-    expect(extractCookie(first.headers, "freshbos_session")).toMatch(/^freshbos_session=/);
+    expect(extractCookie(first.headers, "bosbooks_session")).toMatch(/^bosbooks_session=/);
     app.setCookie(ownerCookie);
     const member = (await app.request("GET", "/api/team-members")).json.data.find(
       (m: { email: string }) => m.email === "leaver@example.com",
@@ -1243,7 +1255,7 @@ describe("OIDC automatic provisioning limits", () => {
       name: "Lee Leaver",
     });
     expect(oidcError(back)).toMatch(/removed/i);
-    expect(extractCookie(back.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(back.headers, "bosbooks_session")).toBe("");
     // Same email, a new provider identity: refused too.
     const again = await login({
       sub: "leaver-8",
@@ -1251,7 +1263,7 @@ describe("OIDC automatic provisioning limits", () => {
       email_verified: true,
       name: "Lee Leaver",
     });
-    expect(extractCookie(again.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(again.headers, "bosbooks_session")).toBe("");
   });
 
   it("lets in only the allowed email domains, and needs them for a shared issuer like Google", async ({
@@ -1280,7 +1292,7 @@ describe("OIDC automatic provisioning limits", () => {
     // The allowed domain on the email, but not a Workspace account of it (no `hd`): refused.
     const personal = await login({ sub: "g-2", email: "pat@example.com", email_verified: true });
     expect(oidcError(personal)).toMatch(/domain/i);
-    expect(extractCookie(personal.headers, "freshbos_session")).toBe("");
+    expect(extractCookie(personal.headers, "bosbooks_session")).toBe("");
     // A Workspace account of the allowed domain: provisioned.
     const member = await login({
       sub: "g-3",
@@ -1290,6 +1302,6 @@ describe("OIDC automatic provisioning limits", () => {
       name: "Lee Example",
     });
     expect(oidcError(member)).toBe("");
-    expect(extractCookie(member.headers, "freshbos_session")).toMatch(/^freshbos_session=/);
+    expect(extractCookie(member.headers, "bosbooks_session")).toMatch(/^bosbooks_session=/);
   });
 });

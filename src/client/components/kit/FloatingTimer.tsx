@@ -38,13 +38,13 @@ import { acceptsIncoming, newTabId, readTimerStamp, stampTimer } from "./timer-t
 
 export type { TimerPreset } from "../../../shared/timer";
 
-const STORAGE_KEY = "freshbos:timer:v2";
+const STORAGE_KEY = "bosbooks:timer:v2";
 const LEGACY_STORAGE_KEY = "fb:floating-timer:v1";
 const SERVER_POLL_MS = 15_000;
 const NOTE_SYNC_DEBOUNCE_MS = 350;
 /** One timer per business: its client, project and entry ids are that business's (#747). */
 const storageKey = () => businessStorageKey(STORAGE_KEY);
-const OPEN_EVENT = "freshbos:open-timer";
+const OPEN_EVENT = "bosbooks:open-timer";
 
 type StoredTimerState = {
   open: boolean;
@@ -779,7 +779,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     // The window is reused and keeps the tab it was first opened from: name this tab's business.
     const w = window.open(
       business ? `/timer?business=${encodeURIComponent(business)}` : "/timer",
-      "freshbos-timer",
+      "bosbooks-timer",
       "popup=yes,width=380,height=560,resizable=yes,scrollbars=yes",
     );
     if (!w) {

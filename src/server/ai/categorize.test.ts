@@ -195,7 +195,7 @@ describe("Workers AI status (Settings → AI)", () => {
     const status = await ownerStatus();
     const body = await status();
     expect(body.workersAiAvailable).toBe(false);
-    expect(body.workersAiProblem).toMatch(/FRESHBOS_REMOTE_BINDINGS=1/);
+    expect(body.workersAiProblem).toMatch(/BOSBOOKS_REMOTE_BINDINGS=1/);
     expect(body.problem).toMatch(/local development/);
   });
 

@@ -47,7 +47,7 @@ describe("client portal team-email and non-admin contact checks", () => {
 
     // Even if a portal session row existed for a team member's email, activeClientFor rejects it.
     const rawSession = createClientPortalSession(t.sqlite, "c-acme", "morgan@example.com", "test");
-    b.cookie = `freshbos_client_portal=${encodeURIComponent(rawSession.token)}`;
+    b.cookie = `bosbooks_client_portal=${encodeURIComponent(rawSession.token)}`;
     const sess = await b.call("GET", "/api/portal/session");
     expect(sess.status).toBe(200);
     expect(sess.json.authenticated).toBe(false);
@@ -108,7 +108,7 @@ describe("client portal team-email and non-admin contact checks", () => {
       expect(sent.length).toBe(before);
 
       const rawSession = createClientPortalSession(t.sqlite, clientSourceId, email, "test");
-      b.cookie = `freshbos_client_portal=${encodeURIComponent(rawSession.token)}`;
+      b.cookie = `bosbooks_client_portal=${encodeURIComponent(rawSession.token)}`;
       const sess = await b.call("GET", "/api/portal/session");
       expect(sess.status).toBe(200);
       expect(sess.json.authenticated).toBe(false);

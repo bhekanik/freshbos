@@ -378,7 +378,7 @@ const CATEGORIES: Array<{ group: string; reports: ReportDef[] }> = [
 ];
 
 const ALL_REPORTS: ReportDef[] = CATEGORIES.flatMap((c) => c.reports);
-const FAVORITES_STORAGE_KEY = "freshbos:favorite-reports";
+const FAVORITES_STORAGE_KEY = "bosbooks:favorite-reports";
 const LEGACY_FAVORITES_STORAGE_KEY = "fb_favorite_reports_v1";
 
 function loadFavorites(): string[] {

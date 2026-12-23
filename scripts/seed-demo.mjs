@@ -9,7 +9,7 @@
  *
  * It refuses to run unless the install still needs first-run setup, so it never mixes demo data
  * into real books. Start from an empty database, e.g.
- *   FRESHBOS_PERSIST_DIR=/tmp/fb-demo pnpm run dev
+ *   BOSBOOKS_PERSIST_DIR=/tmp/fb-demo pnpm run dev
  *
  * All names, companies and addresses are made up; emails use the reserved example.com domain.
  */
@@ -45,7 +45,7 @@ async function api(method, path, body) {
   });
   for (const c of res.headers.getSetCookie?.() ?? []) {
     const pair = c.split(";")[0];
-    if (pair.startsWith("freshbos_session=")) cookie = pair.endsWith("=") ? "" : pair;
+    if (/^(bosbooks|freshbos)_session=/.test(pair)) cookie = pair.endsWith("=") ? "" : pair;
   }
   const text = await res.text();
   let json = null;
@@ -68,7 +68,7 @@ if (status?.needsSetup !== true) {
   console.error(
     "✗ This install is already set up. The demo seed only runs on a fresh, empty install.",
   );
-  console.error("  Start one with: FRESHBOS_PERSIST_DIR=/tmp/fb-demo pnpm run dev");
+  console.error("  Start one with: BOSBOOKS_PERSIST_DIR=/tmp/fb-demo pnpm run dev");
   process.exit(1);
 }
 if (status.setupCodeRequired && !setupCode) {

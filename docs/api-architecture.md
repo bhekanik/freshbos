@@ -35,18 +35,25 @@ picks the object from the request:
 
 - **Public links:** the token's prefix (`<business id>.<random>`).
 - **Checkout links and the client portal:** `?business=`.
-- **Staff requests:** the `X-Freshbos-Business` header, then `?business=`, then
-  the `freshbos_business` cookie.
+- **Staff requests:** the `X-BosBooks-Business` header, then `?business=`, then
+  the `bosbooks_business` cookie.
 - **Nothing named:** business #1. Every link made before there were several
   businesses still works.
 
-An unknown id answers 404. The exception is the `freshbos_business` cookie, which only
+An unknown id answers 404. The exception is the `bosbooks_business` cookie, which only
 remembers the business opened last: if that business is gone, or the person no longer belongs to
 it, the cookie is ignored and cleared, and the request goes to business #1. Signing in, the
 session check and signing out always answer, whatever business a tab names. Business #1 can be
 named by its own id too; `GET /api/businesses` gives it as `businessId`. The object checks the id again. Someone signed in who
 isn't a member of that business gets 403. Another business's R2 objects live
 under `b/<business id>/` (`businessBucketKey` in `src/server/file-storage.ts`).
+
+Cookies and headers were named `freshbos…` before the rename to BosBooks (`freshbos_session`,
+`freshbos.two_factor`, `freshbos_business`, `freshbos_client_portal`, `freshbos_oidc_state`,
+`X-Freshbos-Business`, …). Every `/api` request still accepts the old names (the new name wins
+when both are sent), an answer that sets a `bosbooks…` cookie also expires the old one the browser
+sent, and `X-BosBooks-Business-Switched` and `X-BosBooks-Not-Member` are repeated under their old
+names (`src/server/legacy-names.ts`).
 
 Someone who already has a login is invited without a second one: the invitation
 waits in their business menu. The invite's answer is the same as for a new login
@@ -272,7 +279,7 @@ ADMIN_SEED_TOKEN=... pnpm run auth:set-password --email owner@example.com --url 
 ```
 
 The script (`src/scripts/set-password.ts`) prompts for the new password (or
-reads `FRESHBOS_NEW_PASSWORD`) and calls `POST /api/admin/set-password` with
+reads `BOSBOOKS_NEW_PASSWORD`) and calls `POST /api/admin/set-password` with
 `Authorization: Bearer <ADMIN_SEED_TOKEN>` and `{ identifier, password }`. The
 op signs the user out everywhere and activates an invited member. `--url`
 defaults to `APP_URL`, then `http://localhost:5173`.

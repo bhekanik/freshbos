@@ -5,7 +5,7 @@
  * - Uses the non-sensitive `drive.file` scope (BosBooks only sees folders and files it creates).
  * - Resumable uploads (`uploadType=resumable`) in multiples of 256 KiB, holding only one chunk in
  *   memory at a time so the 128 MB Durable Object limit holds.
- * - Maps logical keys (`backups/freshbos-<time>/database.sql.enc`, `files/<key>.enc`) to nested
+ * - Maps logical keys (`backups/bosbooks-<time>/database.sql.enc`, `files/<key>.enc`) to nested
  *   Drive folders under the chosen root folder ID, caching folder IDs per client instance.
  * - Enforces HTTPS + public host SSRF guards + no-redirect protections (allowing only HTTP 308
  *   "Resume Incomplete" during resumable chunk uploads).
@@ -985,7 +985,7 @@ export function createGoogleDriveClient(
     },
 
     async testConnection(prefix: string): Promise<void> {
-      const key = `${prefix}.freshbos-connection-test`;
+      const key = `${prefix}.bosbooks-connection-test`;
       await this.putBytes(key, new TextEncoder().encode("BosBooks connection test\n"));
       await this.list(prefix, "/");
       await this.delete(key);

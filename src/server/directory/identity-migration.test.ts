@@ -338,7 +338,7 @@ describe("copying sign-in data to the directory", { timeout: 30_000 }, () => {
     const cookieFor = (token: string) => {
       const secret = directory.service.meta("better_auth_secret")!;
       const signed = `${token}.${createHmac("sha256", secret).update(token).digest("base64")}`;
-      return `freshbos_session=${encodeURIComponent(signed)}`;
+      return `bosbooks_session=${encodeURIComponent(signed)}`;
     };
     app.setCookie(cookieFor(late));
     expect((await app.request("GET", "/api/resources/clients")).status).toBe(200);
@@ -397,7 +397,7 @@ describe("copying sign-in data to the directory", { timeout: 30_000 }, () => {
     expect(dump(sqlite)).toEqual(before.legacy);
     // The previous version reads them: the same sessions, tokens and passwords work there.
     const sessionToken = (cookie: string) =>
-      decodeURIComponent(/freshbos_session=([^;]+)/.exec(cookie)![1]!).split(".")[0]!;
+      decodeURIComponent(/bosbooks_session=([^;]+)/.exec(cookie)![1]!).split(".")[0]!;
     expect(getSession(sqlite, sessionToken(before.ownerCookie))?.userSourceId).toBeTruthy();
     expect(getApiToken(sqlite, before.pat)).toBeTruthy();
     expect(verifyPassword(sqlite, before.employeeId, EMPLOYEE.password)).toBe(true);

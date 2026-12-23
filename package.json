@@ -1,5 +1,5 @@
 {
-  "name": "freshbos",
+  "name": "bosbooks",
   "version": "0.8.25",
   "private": true,
   "description": "Open-source, self-hosted invoicing and accounting for small businesses. Import from FreshBooks.",
@@ -14,6 +14,7 @@
     "deploy": "cf deploy --durable-objects-code-update-mode immediate",
     "deploy:demo": "node scripts/deploy-demo.mjs",
     "deploy:website": "node scripts/deploy-website.mjs",
+    "update:bosbooks": "bash scripts/update-freshbos.sh",
     "update:freshbos": "bash scripts/update-freshbos.sh",
     "cf-typegen": "cf workers types",
     "check": "cf workers types && vp check",

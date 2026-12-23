@@ -1277,7 +1277,7 @@ type McpResourceDef = {
 
 const MCP_RESOURCES: McpResourceDef[] = [
   {
-    uri: "freshbos://business",
+    uri: "bosbooks://business",
     name: "Business Profile",
     description: "Current BosBooks business profile, currency, address, and tax configuration.",
     mimeType: "application/json",
@@ -1285,7 +1285,7 @@ const MCP_RESOURCES: McpResourceDef[] = [
     read: (ctx) => runOp(ctx, business.getProfile),
   },
   {
-    uri: "freshbos://dashboard",
+    uri: "bosbooks://dashboard",
     name: "Dashboard Summary",
     description:
       "High-level KPI summary (outstanding invoices, P&L by month, spending by category, unbilled time).",
@@ -1294,7 +1294,7 @@ const MCP_RESOURCES: McpResourceDef[] = [
     read: (ctx) => runOp(ctx, reporting.dashboard, {}),
   },
   {
-    uri: "freshbos://schema/resources",
+    uri: "bosbooks://schema/resources",
     name: "BosBooks Schema Catalog",
     description: "Supported BosBooks resource names and financial report types.",
     mimeType: "application/json",
@@ -1454,7 +1454,9 @@ async function handleSingleMessage(ctx: OpContext, msg: unknown): Promise<JsonRp
 
   if (method === "resources/read") {
     const uri = typeof params.uri === "string" ? params.uri : "";
-    const resource = MCP_RESOURCES.find((r) => r.uri === uri);
+    // freshbos://… are the URIs from before the rename to BosBooks; clients may have saved them.
+    const wanted = uri.startsWith("freshbos://") ? `bosbooks://${uri.slice(11)}` : uri;
+    const resource = MCP_RESOURCES.find((r) => r.uri === wanted);
     if (!resource) {
       return rpcErr(id, ERR_INVALID_PARAMS, `Unknown resource URI: ${uri}`);
     }
@@ -1473,7 +1475,7 @@ async function handleSingleMessage(ctx: OpContext, msg: unknown): Promise<JsonRp
       return rpcOk(id, {
         contents: [
           {
-            uri: resource.uri,
+            uri,
             mimeType: resource.mimeType,
             text: JSON.stringify(data, null, 2),
           },

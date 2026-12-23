@@ -941,7 +941,7 @@ export async function autoBillInvoice(
       description: `Invoice ${inv.invoiceNumber ?? invoiceSourceId}`,
       idempotencyKey: autoBillIdempotencyKey(invoiceSourceId, attempt),
       metadata: {
-        freshbos_kind: "autobill",
+        bosbooks_kind: "autobill",
         invoice_source_id: invoiceSourceId,
         autobill_attempt: String(attempt),
         payment_method_type: card.methodType ?? "card",

@@ -285,7 +285,7 @@ async function payMany(
       const label = cardLabel(card);
       const method = isBankMethodType(card.methodType) ? ("bank" as const) : ("card" as const);
       const metadata: Record<string, string> = {
-        freshbos_kind: PORTAL_SAVED_KIND,
+        bosbooks_kind: PORTAL_SAVED_KIND,
         client_source_id: client.sourceId,
         invoice_count: String(allocations.length),
         charged_by: `${session.email} (client portal)`.slice(0, 100),

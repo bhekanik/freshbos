@@ -29,7 +29,7 @@ way to reach the `freshbos` Worker or its data.
    pnpm run deploy:demo --secrets-file ../freshbos-demo-secrets.json
    ```
 
-`deploy:demo` builds with `FRESHBOS_DEMO=1`, checks that the build is the `freshbos-demo` Worker with the
+`deploy:demo` builds with `BOSBOOKS_DEMO=1`, checks that the build is the `freshbos-demo` Worker with the
 `freshbos-demo-files` bucket, and only then uploads that build. Add `--dry-run` to see what it would
 deploy. Later deploys don't need the secrets file: `pnpm run deploy:demo`.
 
@@ -108,7 +108,7 @@ Turnstile, Stripe, PayPal's sandbox and your own Sentry, if you set one (`src/se
 ## Try it locally
 
 ```sh
-FRESHBOS_DEMO=1 FRESHBOS_PERSIST_DIR=/tmp/freshbos-demo pnpm run dev
+BOSBOOKS_DEMO=1 BOSBOOKS_PERSIST_DIR=/tmp/freshbos-demo pnpm run dev
 ```
 
 Local development uses Turnstile's always-pass test keys. A deployed demo refuses those keys.

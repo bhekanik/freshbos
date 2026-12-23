@@ -113,7 +113,7 @@ it("restores sign-in data only for logins that belong to this business alone", a
       "/api/auth/tokens",
       { name: "Script" },
       {
-        "x-freshbos-business": businessId,
+        "x-bosbooks-business": businessId,
       },
     )
   ).json.token as string;

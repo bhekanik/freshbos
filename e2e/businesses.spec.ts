@@ -224,7 +224,7 @@ test("a new expense starts in the currency last used in that business", async ({
   const name = uniq("Maple Studio");
   const made = await p.request.post("/api/businesses", {
     data: { name, country: "CA", currency: "CAD", timezone: "UTC" },
-    headers: { Origin: new URL(p.url()).origin, "X-Freshbos-Business": owner.home.id },
+    headers: { Origin: new URL(p.url()).origin, "X-BosBooks-Business": owner.home.id },
   });
   expect(made.status()).toBe(201);
   const total = p.getByRole("textbox", { name: /^Total \(tax included\)/ });
@@ -311,7 +311,7 @@ test("an existing login is invited to a second business: accept, roles per busin
     .poll(async () => (await myBusinesses(pat.page, patHome)).data.map((b) => b.name))
     .not.toContain(betaName);
   const after = await pat.page.request.get("/api/resources/clients", {
-    headers: { "X-Freshbos-Business": beta },
+    headers: { "X-BosBooks-Business": beta },
     failOnStatusCode: false,
   });
   expect([403, 404]).toContain(after.status());
@@ -557,11 +557,11 @@ test("API tokens and the MCP address belong to one business", async ({ page, bro
   const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const bearer = { Authorization: `Bearer ${made.token}` };
   const there = await anon.request.get(`${base}/api/resources/clients`, {
-    headers: { ...bearer, "X-Freshbos-Business": beta },
+    headers: { ...bearer, "X-BosBooks-Business": beta },
   });
   expect(there.status()).toBe(200);
   const elsewhere = await anon.request.get(`${base}/api/resources/clients`, {
-    headers: { ...bearer, "X-Freshbos-Business": home },
+    headers: { ...bearer, "X-BosBooks-Business": home },
     failOnStatusCode: false,
   });
   expect([401, 403]).toContain(elsewhere.status());
@@ -663,7 +663,7 @@ test("Backups work on the business you're in; BACKUP_TOKEN exports the business 
     for (;;) {
       const res = await anon.request.post(`${base}/api/admin/export`, {
         data: { table: "clients", afterRowid: after, limit: 2000 },
-        headers: { Authorization: `Bearer ${token}`, "X-Freshbos-Business": businessId },
+        headers: { Authorization: `Bearer ${token}`, "X-BosBooks-Business": businessId },
       });
       expect(res.status()).toBe(200);
       const page = (await res.json()) as { rows: unknown[]; nextAfterRowid: number | null };
@@ -676,12 +676,12 @@ test("Backups work on the business you're in; BACKUP_TOKEN exports the business 
   expect(await exportRows(home)).not.toContain(org);
   // The token reads the export only: no other admin op, and no books.
   const listed = await anon.request.get(`${base}/api/admin/export`, {
-    headers: { Authorization: `Bearer ${token}`, "X-Freshbos-Business": beta },
+    headers: { Authorization: `Bearer ${token}`, "X-BosBooks-Business": beta },
   });
   expect(listed.status()).toBe(200);
   expect(JSON.stringify(await listed.json())).toContain('"clients"');
   const books = await anon.request.get(`${base}/api/resources/clients`, {
-    headers: { Authorization: `Bearer ${token}`, "X-Freshbos-Business": beta },
+    headers: { Authorization: `Bearer ${token}`, "X-BosBooks-Business": beta },
     failOnStatusCode: false,
   });
   expect(books.status()).toBe(401);

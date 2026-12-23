@@ -125,7 +125,7 @@ const seedOf = (d: ReturnType<typeof startedDemo>) => ({
 const metaFor = (d: ReturnType<typeof startedDemo>) => ({
   method: "GET",
   url: "https://demo.example.com/api/resources/invoices",
-  cookie: `freshbos_session=${encodeURIComponent(d.signed)}`,
+  cookie: `bosbooks_session=${encodeURIComponent(d.signed)}`,
   authorization: null,
   userAgent: null,
   forwardedProto: null,

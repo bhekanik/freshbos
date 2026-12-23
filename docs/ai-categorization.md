@@ -64,7 +64,7 @@ Workers AI has no local simulator, so `pnpm run dev` leaves remote bindings off 
 
 ```sh
 pnpm exec cf auth login
-FRESHBOS_REMOTE_BINDINGS=1 pnpm run dev
+BOSBOOKS_REMOTE_BINDINGS=1 pnpm run dev
 # If your login has more than one Cloudflare account, also set CLOUDFLARE_ACCOUNT_ID.
 ```
 

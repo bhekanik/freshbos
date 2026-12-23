@@ -12,8 +12,8 @@
  *   member's choice of business never moves a client's link.
  * - Checkout links and the client portal carry `?business=` (or the header), not the staff cookie.
  * - Webhooks and the MCP endpoint carry it in the path: `/api/webhooks/stripe/<id>`, `/api/mcp/<id>`.
- * - Everything else: the `X-Freshbos-Business` header (each tab sends the business it shows), then
- *   `?business=`, then the `freshbos_business` cookie (the business switched to last).
+ * - Everything else: the `X-BosBooks-Business` header (each tab sends the business it shows), then
+ *   `?business=`, then the `bosbooks_business` cookie (the business switched to last).
  */
 import { exports } from "cloudflare:workers";
 import { requestedBusinessWithSource } from "./business-id";

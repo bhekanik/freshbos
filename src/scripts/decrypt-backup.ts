@@ -6,7 +6,7 @@
  *
  * `--in` is one `.enc` file or a folder (every `.enc` file under it is decrypted, keeping the
  * folders). Each is written to `--out` without the `.enc`. The passphrase is read from
- * BACKUP_PASSPHRASE, or asked for. Then restore `backups/freshbos-<time>/database.sql` with
+ * BACKUP_PASSPHRASE, or asked for. Then restore `backups/bosbooks-<time>/database.sql` with
  * `pnpm run restore`, and upload `files/` to the new R2 bucket (docs/offsite-backups.md).
  */
 import { createReadStream, createWriteStream } from "node:fs";

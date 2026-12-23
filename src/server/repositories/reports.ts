@@ -146,7 +146,7 @@ import { daysOverdue, isReceivableInvoice } from "../../shared/receivables";
 import { invoiceListStatus } from "../../shared/invoice-list";
 import type { DepositSettings } from "../../shared/invoice-list";
 import { booksCached, memoOn, requestCached } from "./request-cache";
-import { IMPORT_ADJUSTMENT_KEY } from "../../shared/late-payments";
+import { IMPORT_ADJUSTMENT_KEY, LEGACY_IMPORT_ADJUSTMENT_KEY } from "../../shared/late-payments";
 import {
   isRecurringActive,
   loadRecurringEvents,
@@ -1112,7 +1112,7 @@ function loadEnrichedInvoicesAndLinesUncached(
       taxRate2: invoiceLines.taxRate2,
       taxAmount2: invoiceLines.taxAmount2,
       lateFee: sql<number>`case when json_valid(${invoiceLines.rawJson}) and json_type(${invoiceLines.rawJson}, '$.late_fee') = 'true' then 1 else 0 end`,
-      importAdjustment: sql<number>`case when json_valid(${invoiceLines.rawJson}) and json_type(${invoiceLines.rawJson}, ${`$.${IMPORT_ADJUSTMENT_KEY}`}) = 'true' then 1 else 0 end`,
+      importAdjustment: sql<number>`case when json_valid(${invoiceLines.rawJson}) and (json_type(${invoiceLines.rawJson}, ${`$.${IMPORT_ADJUSTMENT_KEY}`}) = 'true' or json_type(${invoiceLines.rawJson}, ${`$.${LEGACY_IMPORT_ADJUSTMENT_KEY}`}) = 'true') then 1 else 0 end`,
     })
     .from(invoiceLines)
     .all()

@@ -45,7 +45,13 @@ import type { TeamMemberRecord } from "../services/auth-service";
 import { checkDestination, dohResolver } from "./destination";
 import type { HostResolver } from "./destination";
 
-export const SIGNATURE_HEADER = "Freshbos-Signature";
+export const SIGNATURE_HEADER = "BosBooks-Signature";
+/**
+ * Every delivery also carries the headers under their names from before the rename to BosBooks
+ * (`Freshbos-Signature`, …), with the same values, so receivers written for them keep working.
+ * Deprecated: receivers should read the `BosBooks-` names.
+ */
+export const LEGACY_HEADER_PREFIX = "Freshbos-";
 /** Retry delays after each failed attempt. The last failure (attempt 8) marks the delivery failed. */
 export const RETRY_DELAYS_MS = [
   60_000,
@@ -112,18 +118,28 @@ export function generateWebhookSecret(): string {
   return `whsec_${randomBytes(32).toString("base64url")}`;
 }
 
+/** `BosBooks-<name>` headers, each also sent as the deprecated `Freshbos-<name>`. */
+function deliveryHeaders(values: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(values)) {
+    headers[`BosBooks-${name}`] = value;
+    headers[`${LEGACY_HEADER_PREFIX}${name}`] = value;
+  }
+  return headers;
+}
+
 /** Hex HMAC-SHA256 of `<timestamp>.<body>` with the webhook's secret. */
 export function signWebhookPayload(secret: string, timestamp: number, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
 }
 
-/** The `Freshbos-Signature` header value: `t=<unix seconds>,v1=<hex signature>`. */
+/** The `BosBooks-Signature` header value: `t=<unix seconds>,v1=<hex signature>`. */
 export function signatureHeader(secret: string, timestamp: number, body: string): string {
   return `t=${timestamp},v1=${signWebhookPayload(secret, timestamp, body)}`;
 }
 
 /**
- * Checks a `Freshbos-Signature` header the way a receiver should: the signature matches and the
+ * Checks a `BosBooks-Signature` header the way a receiver should: the signature matches and the
  * timestamp is within `toleranceSeconds` of now (default five minutes), so an old request can't be
  * replayed. Exported for tests and as the reference for docs/webhooks.md.
  */
@@ -611,10 +627,12 @@ async function attempt(
       headers: {
         "content-type": "application/json",
         "user-agent": `${APP_NAME}-Webhooks/1.0`,
-        [SIGNATURE_HEADER]: signatureHeader(secret, timestamp, row.payload),
-        "Freshbos-Event": row.event_name,
-        "Freshbos-Event-Id": row.event_id,
-        "Freshbos-Delivery": row.source_id,
+        ...deliveryHeaders({
+          Signature: signatureHeader(secret, timestamp, row.payload),
+          Event: row.event_name,
+          "Event-Id": row.event_id,
+          Delivery: row.source_id,
+        }),
       },
       body: row.payload,
     });

@@ -73,7 +73,7 @@ const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
 
 /**
  * Links straight to this copy's Update Freshbos pull request and workflow, when the repository is
- * known: the FRESHBOS_REPOSITORY variable ("owner/name"), else the repository the build came from.
+ * known: the BOSBOOKS_REPOSITORY variable ("owner/name"; FRESHBOS_REPOSITORY before the rename), else the repository the build came from.
  * No GitHub token: the pull request link filters open pull requests on the update branch to the
  * repository's workflow bot, `compare` opens a same-repository pull request when Actions cannot,
  * and the workflow page has the "Run workflow" button.
@@ -81,7 +81,7 @@ const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
 export function updateLinks(
   vars: Record<string, unknown> | undefined,
 ): { pullRequest: string; runWorkflow: string; compare: string } | null {
-  const configured = String(vars?.FRESHBOS_REPOSITORY ?? "").trim();
+  const configured = String(vars?.BOSBOOKS_REPOSITORY ?? vars?.FRESHBOS_REPOSITORY ?? "").trim();
   const repo = REPOSITORY_NAME.test(configured) ? configured : APP_REPOSITORY;
   const upstream = new URL(REPO_URL).pathname.replaceAll(/^\/|\/$/g, "");
   if (!REPOSITORY_NAME.test(repo) || repo.toLowerCase() === upstream.toLowerCase()) return null;

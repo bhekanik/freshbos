@@ -19,7 +19,7 @@ function originOf(r: Requester): string {
 }
 
 /**
- * Calls the API in one business (`X-Freshbos-Business`, as each tab sends), whatever business the
+ * Calls the API in one business (`X-BosBooks-Business`, as each tab sends), whatever business the
  * context's cookie remembers. Like helpers.ts api(), writes send a matching Origin.
  */
 export async function apiIn<T = any>(
@@ -34,7 +34,7 @@ export async function apiIn<T = any>(
     method,
     data: body,
     headers: {
-      "X-Freshbos-Business": businessId,
+      "X-BosBooks-Business": businessId,
       ...(method === "GET" ? {} : { Origin: originOf(r) }),
       ...headers,
     },
@@ -69,7 +69,7 @@ export type MyBusiness = {
 /** The signed-in person's businesses and invitations (GET /api/businesses). */
 export async function myBusinesses(r: Requester, businessId?: string) {
   const res = await requestOf(r).get("/api/businesses", {
-    headers: businessId ? { "X-Freshbos-Business": businessId } : {},
+    headers: businessId ? { "X-BosBooks-Business": businessId } : {},
   });
   expect(res.status()).toBe(200);
   return (await res.json()) as { data: MyBusiness[]; canCreate: boolean };
@@ -90,7 +90,7 @@ export async function primaryBusinessId(r: Requester): Promise<string> {
 export async function createBusiness(r: Requester, name: string, from?: string): Promise<string> {
   const res = await requestOf(r).post("/api/businesses", {
     data: { name, country: "US", currency: "USD", timezone: "UTC" },
-    headers: { Origin: originOf(r), ...(from ? { "X-Freshbos-Business": from } : {}) },
+    headers: { Origin: originOf(r), ...(from ? { "X-BosBooks-Business": from } : {}) },
     failOnStatusCode: false,
   });
   const text = await res.text();

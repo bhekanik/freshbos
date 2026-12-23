@@ -15,7 +15,7 @@ import {
   verifyPassword,
 } from "../services/auth-store";
 import { originOf } from "../auth/mcp-http";
-import { createFreshbosAuth } from "./better-auth";
+import { createBosBooksAuth } from "./better-auth";
 
 /** The identity database Better Auth runs on (the directory's), and outbound fetch for CIMD. */
 export type AuthStoreDeps = {
@@ -126,12 +126,12 @@ export function authSecret(services: Pick<AuthStoreDeps, "sqlite">): string {
   return secret;
 }
 
-type FreshbosAuth = ReturnType<typeof createFreshbosAuth>;
+type BosBooksAuth = ReturnType<typeof createBosBooksAuth>;
 /** Keyed by the database handle: ops may get a copy of the services object (see executeOp). */
-const instances = new WeakMap<object, Map<string, FreshbosAuth>>();
+const instances = new WeakMap<object, Map<string, BosBooksAuth>>();
 
 /** One Better Auth instance per identity database and public origin. */
-export function authFor(services: AuthStoreDeps, origin: string): FreshbosAuth {
+export function authFor(services: AuthStoreDeps, origin: string): BosBooksAuth {
   let byOrigin = instances.get(services.sqlite);
   if (!byOrigin) {
     byOrigin = new Map();
@@ -139,7 +139,7 @@ export function authFor(services: AuthStoreDeps, origin: string): FreshbosAuth {
   }
   let auth = byOrigin.get(origin);
   if (!auth) {
-    auth = createFreshbosAuth({
+    auth = createBosBooksAuth({
       db: services.db,
       sqlite: services.sqlite,
       origin,
@@ -245,7 +245,9 @@ const twoFactorFailureKey = (userId: string) => `2fa-fail:${userId}`;
  */
 function pendingTwoFactorUser(services: AuthRequestDeps, request: Request): string | null {
   const cookie = request.headers.get("cookie") ?? "";
-  const match = /(?:^|;\s*)freshbos\.two_factor=([^;]+)/.exec(cookie);
+  const match =
+    /(?:^|;\s*)bosbooks\.two_factor=([^;]+)/.exec(cookie) ??
+    /(?:^|;\s*)freshbos\.two_factor=([^;]+)/.exec(cookie);
   if (!match) return null;
   let value: string;
   try {
@@ -268,7 +270,7 @@ function pendingTwoFactorUser(services: AuthRequestDeps, request: Request): stri
  */
 async function runTwoFactorSignIn(
   services: AuthRequestDeps,
-  auth: FreshbosAuth,
+  auth: BosBooksAuth,
   request: Request,
   path: string,
 ): Promise<Response> {
@@ -324,7 +326,7 @@ async function runTwoFactorSignIn(
 /** A signed-in member's code (turning two-factor on): the audit of runAudited. */
 async function runSignedInCode(
   services: AuthRequestDeps,
-  auth: FreshbosAuth,
+  auth: BosBooksAuth,
   request: Request,
   userId: string,
   path: string,
@@ -350,7 +352,7 @@ function twoFactorOn(services: AuthRequestDeps, userId: string): boolean {
  */
 async function runAudited(
   services: AuthRequestDeps,
-  auth: FreshbosAuth,
+  auth: BosBooksAuth,
   request: Request,
 ): Promise<Response> {
   const path = new URL(request.url).pathname;

@@ -13,10 +13,15 @@ passphrase before it leaves BosBooks, so the storage provider can't read it.
 Each backup is a folder in the bucket:
 
 ```
-<folder>/backups/freshbos-2026-12-20T02-00-00-000Z/database.sql.enc
-<folder>/backups/freshbos-2026-12-20T02-00-00-000Z/manifest.json.enc
+<folder>/backups/bosbooks-2026-12-20T02-00-00-000Z/database.sql.enc
+<folder>/backups/bosbooks-2026-12-20T02-00-00-000Z/manifest.json.enc
 <folder>/files/receipts/....pdf.enc
 ```
+
+Backups made before the rename to BosBooks are in `freshbos-<time>` folders. They're listed,
+kept and restored alongside the new ones, newest first by time, and count towards the copies to
+keep. A destination saved before the rename keeps its folder (`freshbos` by default then); a new
+one defaults to `bosbooks`.
 
 - `database.sql.enc`: the same `database.sql` as **Download backup** and `pnpm run backup`
   (every record, password hashes, bank credentials and Settings secrets), encrypted.
@@ -115,14 +120,14 @@ Use a different Cloudflare account from the one BosBooks runs on, so one account
 take both.
 
 1. In the other account: **Storage & databases → R2 → Create bucket** (for example
-   `freshbos-backup`).
+   `bosbooks-backup`).
 2. **R2 → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to
    that bucket only. Copy the **Access Key ID** and **Secret Access Key**.
 3. In BosBooks:
    - Endpoint: `https://<account id>.r2.cloudflarestorage.com` (shown on the token page as the
      S3 endpoint, without the bucket)
    - Region: `auto`
-   - Bucket: `freshbos-backup`
+   - Bucket: `bosbooks-backup`
 
 ### Backblaze B2
 
@@ -147,12 +152,12 @@ take both.
        {
          "Effect": "Allow",
          "Action": ["s3:ListBucket"],
-         "Resource": "arn:aws:s3:::freshbos-backup"
+         "Resource": "arn:aws:s3:::bosbooks-backup"
        },
        {
          "Effect": "Allow",
          "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
-         "Resource": "arn:aws:s3:::freshbos-backup/*"
+         "Resource": "arn:aws:s3:::bosbooks-backup/*"
        }
      ]
    }
@@ -201,17 +206,17 @@ running BosBooks to restore into (the same one, or a new deployment: see
 
 1. **Download the folder** from your storage:
    - From **Google Drive**: open the `BosBooks Backups` folder (`Freshbos Backups` if it was connected before the rename) in Google Drive (or use
-     [rclone](https://rclone.org/)), download the `backups/freshbos-<time>/` folder you want and
+     [rclone](https://rclone.org/)), download the `backups/bosbooks-<time>/` (or older `freshbos-<time>/`) folder you want and
      the `files/` folder, and unzip them into `./offsite` so `./offsite/backups/...` and
      `./offsite/files/...` sit side by side.
    - From an **S3-compatible bucket**, for example with the
      [AWS CLI](https://aws.amazon.com/cli/) or [rclone](https://rclone.org/):
 
      ```sh
-     aws s3 sync s3://freshbos-backup/freshbos ./offsite --endpoint-url https://<account id>.r2.cloudflarestorage.com
+     aws s3 sync s3://bosbooks-backup/bosbooks ./offsite --endpoint-url https://<account id>.r2.cloudflarestorage.com
      ```
 
-   You only need one `backups/freshbos-<time>/` folder (the newest is usually right) and `files/`.
+   You only need one `backups/bosbooks-<time>/` (or `freshbos-<time>/`) folder (the newest is usually right) and `files/`.
 
 2. **Decrypt it.** Every `.enc` file under the folder is decrypted into `./restored`, keeping the
    folders:
@@ -232,7 +237,7 @@ running BosBooks to restore into (the same one, or a new deployment: see
 3. **Restore the database**, from the command line:
 
    ```sh
-   ADMIN_SEED_TOKEN=... pnpm run restore --url https://books.example.com --file restored/backups/freshbos-<time>/database.sql --yes
+   ADMIN_SEED_TOKEN=... pnpm run restore --url https://books.example.com --file restored/backups/bosbooks-<time>/database.sql --yes
    ```
 
    or in **Settings → Backups → Restore from backup** with that `database.sql`.

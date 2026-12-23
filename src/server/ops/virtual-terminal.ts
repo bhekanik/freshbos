@@ -15,6 +15,7 @@
  * - POST /api/invoices/:sourceId/charge/confirm: reads the PaymentIntent back from Stripe and records
  *   the payment if it succeeded (the webhook does the same; whichever is first records it, once).
  */
+import { metadataKind } from "../payments/metadata";
 import { stripeCurrencyProblem } from "../payments/stripe-currencies";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -254,7 +255,7 @@ async function createCharge(ctx: OpContext, input: z.infer<typeof ChargeInput>) 
             null,
           email: client?.email || null,
           idempotencyKey: `freshbos-customer-${inv.clientSourceId}`,
-          metadata: { freshbos_client_source_id: inv.clientSourceId },
+          metadata: { bosbooks_client_source_id: inv.clientSourceId },
         });
       }
     }
@@ -266,7 +267,7 @@ async function createCharge(ctx: OpContext, input: z.infer<typeof ChargeInput>) 
       description: `Invoice ${inv.invoiceNumber ?? inv.sourceId}`,
       idempotencyKey,
       metadata: {
-        freshbos_kind: VIRTUAL_TERMINAL_KIND,
+        bosbooks_kind: VIRTUAL_TERMINAL_KIND,
         invoice_source_id: inv.sourceId,
         charged_by: chargedBy(auth),
         // Who charged it: they aren't told about their own payment, even when the webhook records it (#762).
@@ -602,7 +603,7 @@ export async function chargeSavedMethod(
         description: `Invoice ${inv.invoiceNumber ?? inv.sourceId}`,
         idempotencyKey: `${actor.keyPrefix}-${inv.sourceId}-${requestId}-${amountMinor}`,
         metadata: {
-          freshbos_kind: VIRTUAL_TERMINAL_KIND,
+          bosbooks_kind: VIRTUAL_TERMINAL_KIND,
           invoice_source_id: inv.sourceId,
           charged_by: actor.chargedBy,
           saved_method: "1",
@@ -729,7 +730,7 @@ export const confirm = defineOp({
     // this one's, even for an invoice with the same id here (#826).
     if (
       !intent ||
-      meta.freshbos_kind !== VIRTUAL_TERMINAL_KIND ||
+      metadataKind(meta) !== VIRTUAL_TERMINAL_KIND ||
       meta.invoice_source_id !== sourceId ||
       stripeObjectOfOtherBusiness(intent, stripe.business ?? "")
     )
