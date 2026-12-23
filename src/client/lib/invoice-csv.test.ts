@@ -270,12 +270,13 @@ describe("clients", () => {
 
   it("matches by company, full name or email, archived ones too, an active one first", () => {
     const clients = [
-      client("1", { organization: "Acme Inc.", visibilityState: 2 }),
+      client("1", { organization: "Acme Inc.", visibilityState: 2, email: "old@example.com" }),
       client("2", { organization: "ACME INC.", email: "jane@example.com" }),
       client("3", { firstName: "Sam", lastName: "Lee", visibilityState: 2 }),
     ];
     const match = (name: string, email?: string) => plan(csv(name, email), { clients })[0].client;
     expect(match("acme inc.")?.sourceId).toBe("2");
+    expect(match("acme inc.", "old@example.com")?.sourceId).toBe("1");
     expect(match("Sam Lee")?.sourceId).toBe("3");
     expect(match("", "JANE@example.com")?.sourceId).toBe("2");
     // Another company with the same address is another client.

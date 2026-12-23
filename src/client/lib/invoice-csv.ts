@@ -260,11 +260,10 @@ function clientLookup(clients: ClientRow[]) {
     }
   return (name: string, email: string): ClientRow[] => {
     let found = [...(byKey.get(lc(name || email))?.values() ?? [])];
-    // An archived client is only meant when no active one is.
-    const active = found.filter((c) => Number(c.visibilityState ?? 0) !== 2);
-    if (active.length) found = active;
     const sameEmail = found.filter((c) => email && lc(c.email ?? "") === lc(email));
-    return found.length > 1 && sameEmail.length ? sameEmail : found;
+    if (sameEmail.length) found = sameEmail;
+    const active = found.filter((c) => Number(c.visibilityState ?? 0) !== 2);
+    return active.length ? active : found;
   };
 }
 
