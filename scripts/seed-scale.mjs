@@ -259,11 +259,9 @@ async function createTemplates() {
   const recurring = await create("recurringProfiles", {
     clientSourceId: client.sourceId,
     createDate: "2026-01-01",
+    nextDate: todayIso, // a past date is refused
     frequency: "m",
     lines: [{ name: "Retainer", qty: 1, unitCost: 500 }],
-  }).catch((err) => {
-    console.warn(`  (recurring template skipped: ${err.message})`);
-    return null;
   });
   return {
     client,
@@ -727,16 +725,14 @@ function fillDatabase(file, t) {
     step("audit events", events);
 
     // Recurring profiles, all due today (for the alarm's recurring step).
-    if (t.recurring) {
-      const profileRow = one("recurring_profiles", t.recurring.sourceId);
-      for (let i = 1; i < N.recurringProfiles; i += 1)
-        copy("recurring_profiles", profileRow, {
-          source_id: `scale-recurring-${i}`,
-          client_source_id: pick(clientIds),
-          next_date: todayIso,
-        });
-      step("recurring profiles", N.recurringProfiles);
-    }
+    const profileRow = one("recurring_profiles", t.recurring.sourceId);
+    for (let i = 1; i < N.recurringProfiles; i += 1)
+      copy("recurring_profiles", profileRow, {
+        source_id: `scale-recurring-${i}`,
+        client_source_id: pick(clientIds),
+        next_date: todayIso,
+      });
+    step("recurring profiles", N.recurringProfiles);
   })();
   db.pragma("wal_checkpoint(TRUNCATE)");
   db.close();
