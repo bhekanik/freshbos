@@ -4122,9 +4122,7 @@ export function RecurringTemplatesPage() {
         columns={columns}
         rowKey={(r) => r.sourceId}
         loading={templates.isLoading}
-        onRowClick={(r) => {
-          editTemplate(r);
-        }}
+        onRowClick={editTemplate}
         searchPlaceholder="Search templates"
         filterPredicate={(r, q) => {
           const raw = (r.rawJson ?? {}) as Raw;
@@ -4140,9 +4138,7 @@ export function RecurringTemplatesPage() {
             ? "No recurring templates yet. Click + to create one."
             : `No ${view} recurring templates.`
         }
-        onEditRow={(r) => {
-          editTemplate(r);
-        }}
+        onEditRow={editTemplate}
         // One confirmation, ours: a deleted template can be restored, so it isn't "can't be undone".
         confirmDelete={false}
         onDeleteRow={

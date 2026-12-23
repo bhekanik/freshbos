@@ -3,7 +3,7 @@
  * on, unticking a row after it keeps the rest, and the list's search, sort, paging, filters and
  * view live in the URL so Back and a link bring them back.
  */
-import { api, createClient, createInvoice, expect, test, uniq } from "./helpers";
+import { api, create, createClient, createInvoice, expect, test, uniq } from "./helpers";
 
 async function books(page: import("@playwright/test").Page, count: number, drafts: number) {
   const client = await createClient(page);
@@ -117,4 +117,20 @@ test("Expenses keep their Advanced Search and search through Back", async ({ pag
   await page.getByTitle("Advanced Search").click();
   const billable = page.locator(".adv-panel select").filter({ hasText: "Non-Billable" });
   await expect(billable).toHaveValue("billable");
+});
+
+test("the selection bar has no Edit where a click on the row already edits", async ({ page }) => {
+  const bar = page.locator(".ui-bulk-bar");
+  await page.goto("/team-members");
+  await page.getByRole("checkbox", { name: "Select row 1", exact: true }).check();
+  await expect(bar.getByRole("button", { name: "Archive" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await page.locator("tbody tr").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  // A vendor's row opens the vendor, so Edit stays there.
+  await create(page, "billVendors", { name: uniq("Vendor") });
+  await page.goto("/vendors");
+  await page.getByRole("checkbox", { name: "Select row 1", exact: true }).check();
+  await expect(bar.getByRole("button", { name: "Edit" })).toBeVisible();
 });

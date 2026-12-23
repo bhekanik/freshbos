@@ -225,8 +225,8 @@ export function MileagePage() {
         loading={trips.isLoading}
         loadError={trips.data ? undefined : trips.error}
         onRetry={() => void trips.refetch()}
-        onRowClick={(t) => setEditing(t)}
-        onEditRow={(t) => setEditing(t)}
+        onRowClick={setEditing}
+        onEditRow={setEditing}
         onDeleteRow={remove}
         onQuickAdd={() => setEditing("new")}
         quickAddTitle="Log Trip"

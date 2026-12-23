@@ -741,7 +741,8 @@ export function ListTable<T>({
       }));
     }
     const items: BulkBarAction[] = [];
-    if (onEditRow && selectedRows.length === 1)
+    // Not where a click on the row already does the same.
+    if (onEditRow && onEditRow !== onRowClick && selectedRows.length === 1)
       items.push({ key: "edit", label: "Edit", icon: <Edit2 size={13} /> });
     if (onBulkMarkPaid)
       items.push({ key: "mark-paid", label: "Mark as Paid", icon: <CheckCircle2 size={13} /> });
