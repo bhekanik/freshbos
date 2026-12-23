@@ -1,0 +1,144 @@
+import type { Page } from "@playwright/test";
+import { api, createClient, expect, test, uniq } from "./helpers";
+
+// Invoices → More Actions → Import Invoices, with another app's export (#1251).
+
+const HEAD =
+  "*InvoiceNo,*Customer,*InvoiceDate,*DueDate,Item(Product/Service),ItemDescription,ItemQuantity,ItemRate,*ItemAmount,Tax Name,Tax Rate,Invoice Total";
+
+async function openImport(page: Page, csv: string) {
+  await page.goto("/invoices");
+  await page.getByRole("button", { name: "More Actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Import Invoices" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "invoices.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  return dialog;
+}
+
+const byNumber = async (page: Page, numbers: string[]) =>
+  (
+    await api(
+      page,
+      "GET",
+      `/api/invoices/list?numbers=${encodeURIComponent(JSON.stringify(numbers))}`,
+    )
+  ).data.rows as Array<{ sourceId: string; invoiceNumber: string }>;
+
+test("an export becomes invoices with their lines, and importing it again adds nothing", async ({
+  page,
+}) => {
+  const known = await createClient(page);
+  const newName = uniq("Rocket Supplies");
+  const [a, b, c] = ["A", "B", "C"].map((n) => uniq(n).replaceAll(" ", "-"));
+  const csv = `${HEAD}
+${a},${known.organization},25/09/2025,25/10/2025,Design,Home page,2,150.00,300.00,HST,13,452.00
+${a},${known.organization},25/09/2025,25/10/2025,Hosting,,1,100.00,100.00,HST,13,452.00
+${b},${newName},03/10/2025,02/11/2025,Support,October,1.5,80.00,120.00,,,120.00
+${b},${newName},03/10/2025,02/11/2025,Travel,,1,30.00,30.00,,,
+${c},${newName},04/10/2025,03/11/2025,Support,November,1,300.00,300.00,,,270.00
+`.replace(",120.00\n", ",150.00\n");
+
+  const dialog = await openImport(page, csv);
+  await expect(dialog.getByText("2 ready, 1 differs from the file.")).toBeVisible();
+  await expect(dialog.getByText(`1 new client will be added: ${newName}.`)).toBeVisible();
+  await expect(
+    dialog.getByRole("cell", { name: "The file's total is 270.00, BosBooks works out 300.00" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Import 2 invoices" }).click();
+
+  // The window stays open to say what happened.
+  await expect(dialog.getByText("Imported 2 sent invoices and added 1 client.")).toBeVisible();
+  await expect(dialog.getByText(`Line 6 (${c}): The file's total is 270.00`)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  const rows = await byNumber(page, [a, b, c]);
+  expect(rows.map((r) => r.invoiceNumber).sort()).toEqual([a, b]);
+  const first = (
+    await api(
+      page,
+      "GET",
+      `/api/resources/invoices/${rows.find((r) => r.invoiceNumber === a)!.sourceId}`,
+    )
+  ).data;
+  expect(first).toMatchObject({
+    clientSourceId: known.sourceId,
+    createDate: "2025-09-25",
+    dueDate: "2025-10-25",
+    amount: "452.00",
+  });
+  expect(first.lines).toHaveLength(2);
+
+  const again = await openImport(page, csv);
+  await expect(
+    again.getByText("0 ready, 2 already in BosBooks, 1 differs from the file."),
+  ).toBeVisible();
+  await expect(again.getByRole("button", { name: "Import 0 invoices" })).toBeDisabled();
+  // The one left out can still be imported on purpose; the others stay as they are.
+  await again.getByRole("checkbox").check();
+  await again.getByRole("button", { name: "Import 1 invoice" }).click();
+  await expect(again.getByText("Skipped 2 invoices already in BosBooks.")).toBeVisible();
+  await expect(
+    again.getByText("Check 1 imported invoice that differs from the file:"),
+  ).toBeVisible();
+  expect(await byNumber(page, [a, b, c])).toHaveLength(3);
+});
+
+test("a phone shows why an invoice can't be imported without scrolling sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const dialog = await openImport(
+    page,
+    `Invoice Number,Date,Client,Amount\n${uniq("INV20250000").replace(" ", "")},,${uniq("Rocket Supplies")},10\n`,
+  );
+  const reason = dialog.getByText("Missing issue date").first();
+  await reason.scrollIntoViewIfNeeded();
+  const [text, list] = [
+    await reason.boundingBox(),
+    await dialog.locator(".table-wrap").boundingBox(),
+  ];
+  expect(await dialog.locator(".table-wrap").evaluate((el) => el.scrollLeft)).toBe(0);
+  expect(text!.x + text!.width).toBeLessThanOrEqual(list!.x + list!.width);
+});
+
+test("dates that could be read two ways are asked about, and Stop keeps what was imported", async ({
+  page,
+}) => {
+  const client = await createClient(page);
+  const prefix = uniq("S").replaceAll(" ", "-");
+  const numbers = Array.from({ length: 30 }, (_, i) => `${prefix}-${i}`);
+  const csv = `Invoice Number,Date,Client,Amount\n${numbers
+    .map((n) => `${n},03/04/2025,${client.organization},10`)
+    .join("\n")}`;
+
+  const dialog = await openImport(page, csv);
+  await expect(dialog.getByRole("alert")).toContainText("could be day/month or month/day");
+  await expect(dialog.getByRole("button", { name: /^Import \d/ })).toBeDisabled();
+  await dialog.getByLabel("Dates are written").selectOption({ label: "Day first (31/01/2026)" });
+  await expect(dialog.getByText("30 ready.")).toBeVisible();
+
+  // Slowed down, so that Stop lands in the middle.
+  await page.route("**/api/resources/invoices", async (route) => {
+    await new Promise((r) => setTimeout(r, 100));
+    await route.continue();
+  });
+  await dialog.getByRole("button", { name: "Import 30 invoices" }).click();
+  await expect(dialog.getByRole("button", { name: /^Importing [3-9] of 30/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "Stop" }).click();
+  await expect(dialog.getByText(/^Stopped with \d+ invoices to go/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.unroute("**/api/resources/invoices");
+  const kept = (await byNumber(page, numbers)).length;
+  expect(kept).toBeGreaterThan(2);
+  expect(kept).toBeLessThan(30);
+
+  const again = await openImport(page, csv);
+  await again.getByLabel("Dates are written").selectOption({ label: "Day first (31/01/2026)" });
+  await again.getByRole("button", { name: `Import ${30 - kept} invoice` }).click();
+  await expect(again.getByText(`Skipped ${kept} invoices already in BosBooks.`)).toBeVisible();
+  expect(await byNumber(page, numbers)).toHaveLength(30);
+});

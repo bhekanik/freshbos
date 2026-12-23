@@ -48,11 +48,14 @@ import {
   apiSend,
   clientNameMap,
   emailGreetingName,
+  fetchInvoicesByNumbers,
   invalidateFinancialViews,
+  invalidateResource,
   useCreateResource,
   useDeleteResource,
   useResource,
   useResourceList,
+  useSettingsSection,
   useUpdateResource,
 } from "../lib/api";
 import type { ClientRow, GenericRow, InvoiceRow, PaymentRow, Raw } from "../lib/api";
@@ -93,9 +96,6 @@ import {
   roundMoney,
   settleDecimals,
   storedMoney,
-  currencyMinor,
-  formatCurrencyMinor,
-  roundMinorToCurrency,
 } from "../../shared/money";
 import {
   AssignProjectModal,
@@ -186,8 +186,19 @@ import {
   formatMoneyWhole,
   totalsByCurrency,
 } from "./documents/locale";
-import { exportCsv, parseCsv, readFileText } from "../lib/csv";
-import { defaultCurrency, formatDate, money, moneyWithCode } from "../lib/format";
+import { exportCsv, parseCsvRecords, readFileText } from "../lib/csv";
+import { OTHER_APPS_GUIDE_URL } from "../lib/docs-links";
+import {
+  guessInvoiceColumns,
+  importedInvoiceBody,
+  INVOICE_CSV_COLUMNS,
+  invoiceDateOrder,
+  newClientBody,
+  newClientKey,
+  planInvoiceImport,
+} from "../lib/invoice-csv";
+import type { DateOrder, InvoiceCsvMapping, PlannedInvoice } from "../lib/invoice-csv";
+import { defaultCurrency, defaultLocale, formatDate, money, moneyWithCode } from "../lib/format";
 import { markInvoicePaid, recordBulkPayment } from "../lib/mark-paid";
 import {
   invoiceMoreActions,
@@ -1637,200 +1648,213 @@ export function InvoicesPage() {
       )}
 
       {/* CSV Import Modal */}
-      {showImportModal && (
-        <ImportInvoicesCsvModal
-          onClose={() => setShowImportModal(false)}
-          onImported={() => {
-            setShowImportModal(false);
-            qc.invalidateQueries({ queryKey: ["resources", "invoices"] });
-            void invalidateFinancialViews(qc);
-          }}
-        />
-      )}
+      {showImportModal && <ImportInvoicesCsvModal onClose={() => setShowImportModal(false)} />}
     </>
   );
 }
 
-type CsvImportRow = {
-  line: number;
-  clientName: string;
-  client?: ClientRow;
-  description: string;
-  amount: number;
-  currency: string;
-  dueDate: string;
-  problem?: string;
+/** The most invoices the preview lists; the ones that need a look come first. */
+const MAX_IMPORT_PREVIEW = 200;
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+type InvoiceImportResult = {
+  sent: number;
+  drafts: number;
+  clients: number;
+  existed: number;
+  /** Ready ones not reached because the import was stopped. */
+  left: number;
+  /** "Line 3 (INV-7): …" for each that wasn't imported. */
+  notImported: string[];
+  /** Imported although they differ from the file. */
+  differing: string[];
 };
 
-const CSV_COLUMNS: Array<{
-  key: "client" | "description" | "amount" | "currency" | "dueDate";
-  label: string;
-  aliases: string[];
-}> = [
-  {
-    key: "client",
-    label: "Client",
-    aliases: ["client", "client name", "organization", "company", "customer"],
-  },
-  {
-    key: "description",
-    label: "Description",
-    aliases: ["description", "item", "line", "details", "memo"],
-  },
-  { key: "amount", label: "Amount", aliases: ["amount", "total", "price", "unit cost"] },
-  { key: "currency", label: "Currency", aliases: ["currency", "currency code", "cur"] },
-  { key: "dueDate", label: "Due date", aliases: ["duedate", "due date", "due", "due_date"] },
-];
-
-function guessColumn(headers: string[], aliases: string[]): string {
-  const norm = (v: string) => v.trim().toLowerCase().replaceAll(/[_-]+/g, " ");
-  return headers.find((h) => aliases.includes(norm(h))) ?? "";
-}
-
-function ImportInvoicesCsvModal({
-  onClose,
-  onImported,
-}: {
-  onClose: () => void;
-  onImported: () => void;
-}) {
-  const createInvoice = useCreateResource<InvoiceRow>("invoices");
+function ImportInvoicesCsvModal({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
   const toast = useToast();
   const [csvText, setCsvText] = useState("");
-  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<Partial<InvoiceCsvMapping>>({});
+  const [chosenOrder, setChosenOrder] = useState<DateOrder | "">("");
+  const [status, setStatus] = useState<"sent" | "draft">("sent");
+  const [withDiffering, setWithDiffering] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [result, setResult] = useState<{ imported: number; failed: string[] } | null>(null);
-
-  const parsed = useMemo(() => parseCsv(csvText), [csvText]);
-  const headers = useMemo(() => (parsed[0] ? Object.keys(parsed[0]) : []), [parsed]);
-  const columnFor = (key: string) =>
-    mapping[key] ?? guessColumn(headers, CSV_COLUMNS.find((c) => c.key === key)?.aliases ?? []);
-  // Only the clients the file names, matched on the server (#492).
-  const clientColumn = columnFor("client");
-  const namedClients = useClientsNamed(
-    useMemo(
-      () => (clientColumn ? parsed.map((r) => r[clientColumn] ?? "") : []),
-      [parsed, clientColumn],
-    ),
+  const [result, setResult] = useState<InvoiceImportResult | null>(null);
+  // Stop, or leaving the page: the invoice being saved is finished, and no other is started.
+  const stopped = useRef(false);
+  useEffect(
+    () => () => {
+      stopped.current = true;
+    },
+    [],
   );
-  const clients = useMemo(() => namedClients.data ?? [], [namedClients.data]);
 
-  const rows: CsvImportRow[] = useMemo(() => {
-    const lc = (v: string) => v.trim().toLowerCase();
-    return parsed.map((r, i) => {
-      const get = (key: string) => {
-        const col = columnFor(key);
-        return col ? (r[col] ?? "").trim() : "";
-      };
-      const clientName = get("client");
-      const rawAmount = get("amount")
-        .replaceAll(/[^\d.,-]/g, "")
-        .replaceAll(/,(?=\d{3}(\D|$))/g, "");
-      const parsedAmount = Number(rawAmount.replace(",", "."));
-      const currency = (get("currency") || defaultCurrency()).toUpperCase();
-      // Rounded to what the currency keeps (whole yen, KWD fils), as the expense import does: the
-      // server refuses a rate with more decimals than a typed one may have (#717).
-      let amount = parsedAmount;
-      if (Number.isFinite(parsedAmount) && /^[A-Z]{3}$/.test(currency)) {
-        try {
-          amount = Number(
-            formatCurrencyMinor(
-              roundMinorToCurrency(currencyMinor(parsedAmount, currency), currency),
-              currency,
-            ),
-          );
-        } catch {
-          amount = parsedAmount;
-        }
-      }
-      const dueDate = get("dueDate");
-      const matches = clientName
-        ? clients.filter(
-            (c) =>
-              lc(c.organization ?? "") === lc(clientName) ||
-              lc(`${c.firstName ?? ""} ${c.lastName ?? ""}`) === lc(clientName) ||
-              (c.email ? lc(c.email) === lc(clientName) : false),
-          )
-        : [];
-      let problem: string | undefined;
-      if (!clientName) problem = "Missing client";
-      else if (matches.length === 0)
-        problem = `No client named "${clientName}". Create the client first.`;
-      else if (matches.length > 1) problem = `More than one client matches "${clientName}"`;
-      else if (!rawAmount || !Number.isFinite(amount) || amount <= 0)
-        problem = `Invalid amount "${get("amount")}"`;
-      else if (!/^[A-Z]{3}$/.test(currency)) problem = `Invalid currency "${currency}"`;
-      else if (
-        dueDate &&
-        (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(Date.parse(dueDate)))
-      )
-        problem = `Due date "${dueDate}" must be YYYY-MM-DD`;
-      return {
-        line: i + 2,
-        clientName,
-        client: matches.length === 1 ? matches[0] : undefined,
-        description: get("description"),
-        amount,
-        currency,
-        dueDate,
-        problem,
-      };
-    });
-  }, [parsed, clients, mapping, headers]);
+  const { rows, lines } = useMemo(() => parseCsvRecords(csvText), [csvText]);
+  const headers = useMemo(() => Object.keys(rows[0] ?? {}), [rows]);
+  const mapping = useMemo(() => ({ ...guessInvoiceColumns(rows), ...chosen }), [rows, chosen]);
+  const fileOrder = useMemo(() => invoiceDateOrder(rows, mapping), [rows, mapping]);
+  const dateOrder = fileOrder === "ask" ? chosenOrder || null : fileOrder;
 
-  const validRows = rows.filter((r) => !r.problem);
-  const invalidRows = rows.filter((r) => r.problem);
-  const missingRequired = CSV_COLUMNS.filter(
-    (c) => c.key === "client" || c.key === "amount",
-  ).filter((c) => !columnFor(c.key));
+  // Only the clients and invoice numbers the file names, matched on the server (#492).
+  const names = useMemo(
+    () =>
+      rows.flatMap((r) =>
+        [r[mapping.client], ...(r[mapping.email] ?? "").split(/[;,\s]+/)].filter((v): v is string =>
+          Boolean(v),
+        ),
+      ),
+    [rows, mapping],
+  );
+  const namedClients = useClientsNamed(names, { includeArchived: true });
+  const numbers = useMemo(
+    () => Array.from(new Set(rows.map((r) => r[mapping.number] ?? "").filter(Boolean))),
+    [rows, mapping],
+  );
+  const usedNumbers = useQuery({
+    // Under ["resources", "invoices"], so importing refreshes it.
+    queryKey: ["resources", "invoices", "used-numbers", numbers],
+    enabled: numbers.length > 0,
+    staleTime: 0,
+    queryFn: async () =>
+      (await fetchInvoicesByNumbers(numbers, { anyStatus: true })).map((i) =>
+        (i.invoiceNumber ?? "").trim(),
+      ),
+  });
+  const lockDate = useSettingsSection<{ financialLockDate?: string | null }>("accounting").data
+    ?.financialLockDate;
+  // Nothing is imported before both answers are in: a client that wasn't found would be made twice.
+  const lookupError =
+    (names.length > 0 && namedClients.error) || (numbers.length > 0 && usedNumbers.error);
+  const lookedUp =
+    (names.length === 0 || (namedClients.isSuccess && !namedClients.isFetching)) &&
+    (numbers.length === 0 || (usedNumbers.isSuccess && !usedNumbers.isFetching));
+
+  const plan = useMemo(
+    () =>
+      planInvoiceImport(rows, {
+        lines,
+        mapping,
+        dateOrder,
+        defaultCurrency: defaultCurrency(),
+        locale: defaultLocale(),
+        clients: namedClients.data ?? [],
+        usedNumbers: new Set(usedNumbers.data),
+        lockDate,
+        formatDate,
+      }),
+    [rows, lines, mapping, dateOrder, namedClients.data, usedNumbers.data, lockDate],
+  );
+  const clientNames = useMemo(() => clientNameMap(namedClients.data), [namedClients.data]);
+
+  const existing = plan.filter((i) => i.exists);
+  const refused = plan.filter((i) => !i.exists && i.problem);
+  const differing = plan.filter((i) => !i.exists && !i.problem && i.differs);
+  const matching = plan.filter((i) => !i.exists && !i.problem && !i.differs);
+  const ready = withDiffering ? [...matching, ...differing] : matching;
+  const leftOut = withDiffering ? refused : [...refused, ...differing];
+  const newClients = Array.from(
+    new Map(
+      ready.filter((i) => !i.client).map((i) => [newClientKey(i), i.clientName || i.email]),
+    ).values(),
+  );
+  const missingRequired = [
+    ...(mapping.client || mapping.email ? [] : ["client"]),
+    ...(mapping.amount || mapping.rate ? [] : ["amount or rate"]),
+  ];
+  const canImport =
+    lookedUp &&
+    ready.length > 0 &&
+    missingRequired.length === 0 &&
+    !(fileOrder === "ask" && !chosenOrder);
+
+  const named = (i: PlannedInvoice) => `Line ${i.line}${i.number ? ` (${i.number})` : ""}`;
 
   const handleImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (namedClients.isFetching || validRows.length === 0 || missingRequired.length > 0) return;
+    if (!canImport || progress) return;
     if (
-      invalidRows.length > 0 &&
+      leftOut.length > 0 &&
       !window.confirm(
-        `${invalidRows.length} row(s) have problems and will be skipped. Import the other ${validRows.length}?`,
+        `${plural(leftOut.length, "invoice")} won't be imported. Import the other ${ready.length}?`,
       )
     )
       return;
-    setProgress({ done: 0, total: validRows.length });
-    const failed: string[] = [];
-    let imported = 0;
-    for (const row of validRows) {
+    stopped.current = false;
+    // Oldest first, then the rows without a number, which take the next free one: before the others,
+    // they could take a number that the file uses further down.
+    const queue = [...ready].sort(
+      (a, b) =>
+        Number(!a.number) - Number(!b.number) ||
+        (a.number ? a.issueDate.localeCompare(b.issueDate) : 0) ||
+        a.line - b.line,
+    );
+    const failed: Array<{ line: number; text: string }> = leftOut.map((i) => ({
+      line: i.line,
+      text: `${named(i)}: ${i.problem ?? i.differs}`,
+    }));
+    const made = new Map<string, string>();
+    const imported: PlannedInvoice[] = [];
+    let tried = 0;
+    setProgress({ done: 0, total: queue.length });
+    for (const inv of queue) {
+      if (stopped.current) break;
+      tried++;
       try {
-        await createInvoice.mutateAsync({
-          clientSourceId: row.client!.sourceId,
-          currencyCode: row.currency,
-          ...(row.dueDate ? { dueDate: row.dueDate } : {}),
-          status: "draft",
-          description: row.description,
-          lines: [
-            { name: row.description || "Services", description: "", qty: 1, unitCost: row.amount },
-          ],
-        });
-        imported++;
+        const key = newClientKey(inv);
+        let clientId = inv.client?.sourceId ?? made.get(key);
+        if (!clientId) {
+          clientId = (
+            await apiSend<{ data: ClientRow }>("/api/resources/clients", "POST", newClientBody(inv))
+          ).data.sourceId;
+          made.set(key, clientId);
+        }
+        await apiSend(
+          "/api/resources/invoices",
+          "POST",
+          importedInvoiceBody(inv, clientId, status),
+        );
+        imported.push(inv);
       } catch (err) {
-        failed.push(`Line ${row.line}: ${err instanceof Error ? err.message : String(err)}`);
+        failed.push({
+          line: inv.line,
+          text: `${named(inv)}: ${err instanceof Error ? err.message : String(err)}`,
+        });
       }
-      setProgress({ done: imported + failed.length, total: validRows.length });
+      setProgress({ done: tried, total: queue.length });
     }
+    // Once at the end: refreshing every list after each invoice would slow a long import down.
+    if (made.size > 0) invalidateResource(qc, "clients");
+    if (imported.length > 0) invalidateResource(qc, "invoices");
+    const sent = status === "sent" ? imported.filter((i) => i.number).length : 0;
     setProgress(null);
     setResult({
-      imported,
-      failed: [...failed, ...invalidRows.map((r) => `Line ${r.line}: skipped (${r.problem})`)],
+      sent,
+      drafts: imported.length - sent,
+      clients: made.size,
+      existed: existing.length,
+      left: queue.length - tried,
+      notImported: failed.sort((a, b) => a.line - b.line).map((f) => f.text),
+      differing: imported.filter((i) => i.differs).map((i) => `${named(i)}: ${i.differs}`),
     });
-    if (imported > 0) {
-      toast(`Imported ${imported} invoice(s) as drafts`, "success");
-      onImported();
-    }
+    if (imported.length > 0) toast(`Imported ${plural(imported.length, "invoice")}`, "success");
   };
 
   const importing = progress !== null;
+  const listStyle = {
+    fontSize: 12.5,
+    margin: "8px 0 0",
+    paddingLeft: 18,
+    maxHeight: 200,
+    overflow: "auto",
+  };
 
   return (
     <ModalBackdrop className="modal-backdrop" onClose={importing ? undefined : onClose}>
-      <DialogBox onClose={importing ? () => {} : onClose} style={{ maxWidth: 760 }}>
+      <DialogBox
+        onClose={importing ? () => {} : onClose}
+        style={{ width: "min(860px, calc(100vw - 32px))" }}
+      >
         <div className="modal-head">
           <h3>Import Invoices from CSV</h3>
           <button
@@ -1846,28 +1870,58 @@ function ImportInvoicesCsvModal({
         {result ? (
           <>
             <div className="modal-body">
-              <p>
-                Imported <strong>{result.imported}</strong> invoice(s) as drafts.
-                {result.failed.length > 0
-                  ? ` ${result.failed.length} row(s) were not imported:`
+              <p style={{ margin: 0 }}>
+                Imported{" "}
+                <strong>
+                  {[
+                    ...(result.sent > 0 || result.drafts === 0
+                      ? [plural(result.sent, "sent invoice")]
+                      : []),
+                    ...(result.drafts > 0 ? [plural(result.drafts, "draft")] : []),
+                  ].join(" and ")}
+                </strong>
+                {result.clients > 0 ? ` and added ${plural(result.clients, "client")}` : ""}.
+                {result.existed > 0
+                  ? ` Skipped ${plural(result.existed, "invoice")} already in BosBooks.`
                   : ""}
               </p>
-              {result.failed.length > 0 ? (
-                <ul
-                  role="alert"
-                  style={{
-                    color: "var(--danger-text)",
-                    fontSize: 12.5,
-                    margin: "8px 0 0",
-                    paddingLeft: 18,
-                    maxHeight: 200,
-                    overflow: "auto",
-                  }}
-                >
-                  {result.failed.map((r, i) => (
-                    <li key={i}>{r}</li>
-                  ))}
-                </ul>
+              {result.left > 0 ? (
+                <p style={{ margin: 0 }}>
+                  Stopped with {plural(result.left, "invoice")} to go. Import the same file again to
+                  add the rest: numbers already imported are skipped.
+                </p>
+              ) : null}
+              {result.sent > 0 ? (
+                <p style={{ margin: 0 }}>
+                  They show as unpaid. To record what was paid, go to{" "}
+                  <Link to="/payments">Payments</Link> → More Actions → Import Payments (CSV), which
+                  finds each invoice by its number.
+                </p>
+              ) : null}
+              {result.differing.length > 0 ? (
+                <div>
+                  <p style={{ margin: 0 }}>
+                    Check {plural(result.differing.length, "imported invoice")} that{" "}
+                    {result.differing.length === 1 ? "differs" : "differ"} from the file:
+                  </p>
+                  <ul style={listStyle}>
+                    {result.differing.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {result.notImported.length > 0 ? (
+                <div role="alert">
+                  <p style={{ margin: 0 }}>
+                    {plural(result.notImported.length, "invoice")} not imported:
+                  </p>
+                  <ul style={{ ...listStyle, color: "var(--danger-text)" }}>
+                    {result.notImported.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
               ) : null}
             </div>
             <div className="modal-foot">
@@ -1880,8 +1934,13 @@ function ImportInvoicesCsvModal({
           <form onSubmit={handleImport}>
             <div className="modal-body">
               <p className="muted" style={{ margin: 0 }}>
-                Upload a <code>.csv</code> file or paste rows. The first line must be a header row.
-                Each row becomes a draft invoice for an existing client.
+                Upload a <code>.csv</code> file, such as{" "}
+                <a href={OTHER_APPS_GUIDE_URL} target="_blank" rel="noreferrer">
+                  an export from another invoicing app
+                </a>
+                , or paste rows. The first line must be a header row. Rows with the same invoice
+                number become one invoice; a row without a number becomes a draft. Nobody is
+                emailed.
               </p>
               <div className="field" style={{ marginBottom: 12 }}>
                 <label htmlFor="invoice-import-file" id="invoice-import-file-label">
@@ -1895,7 +1954,9 @@ function ImportInvoicesCsvModal({
                     if (!file) return;
                     readFileText(file)
                       .then((text) => {
-                        setMapping({});
+                        setChosen({});
+                        setChosenOrder("");
+                        setWithDiffering(false);
                         setCsvText(text);
                       })
                       .catch(() => toast("Couldn't read that file", "error"));
@@ -1910,25 +1971,24 @@ function ImportInvoicesCsvModal({
                   rows={4}
                   value={csvText}
                   placeholder={
-                    "client,description,amount,currency,dueDate\nAcme Inc.,Consulting services,1200.00,USD,2026-01-31"
+                    "invoice number,issue date,due date,client,description,quantity,rate,currency\nINV-001,2026-01-01,2026-01-31,Acme Inc.,Consulting services,8,150.00,USD"
                   }
                   onChange={(e) => setCsvText(e.target.value)}
                   style={{ fontFamily: "var(--mono)", fontSize: 12 }}
                 />
               </div>
 
-              {headers.length > 0 ? (
+              {headers.length > 0 && rows.length > 0 ? (
                 <>
                   <div
-                    className="phone-stack"
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(5, 1fr)",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
                       gap: 8,
                       margin: "12px 0",
                     }}
                   >
-                    {CSV_COLUMNS.map((c) => (
+                    {INVOICE_CSV_COLUMNS.map((c) => (
                       <div className="field" key={c.key}>
                         <label htmlFor={`invoice-import-${c.key}`}>
                           {c.label}
@@ -1937,8 +1997,8 @@ function ImportInvoicesCsvModal({
                         <select
                           id={`invoice-import-${c.key}`}
                           className="select"
-                          value={columnFor(c.key)}
-                          onChange={(e) => setMapping((m) => ({ ...m, [c.key]: e.target.value }))}
+                          value={mapping[c.key]}
+                          onChange={(e) => setChosen((m) => ({ ...m, [c.key]: e.target.value }))}
                         >
                           <option value="">— None —</option>
                           {headers.map((h) => (
@@ -1949,53 +2009,161 @@ function ImportInvoicesCsvModal({
                         </select>
                       </div>
                     ))}
+                    {fileOrder === "ask" ? (
+                      <div className="field">
+                        <label htmlFor="invoice-import-dates">Dates are written *</label>
+                        <select
+                          id="invoice-import-dates"
+                          className="select"
+                          value={chosenOrder}
+                          onChange={(e) => setChosenOrder(e.target.value as DateOrder | "")}
+                        >
+                          <option value="">— Choose —</option>
+                          <option value="day">Day first (31/01/2026)</option>
+                          <option value="month">Month first (01/31/2026)</option>
+                        </select>
+                      </div>
+                    ) : null}
+                    {numbers.length > 0 ? (
+                      <div className="field">
+                        <label htmlFor="invoice-import-status">Import as</label>
+                        <select
+                          id="invoice-import-status"
+                          className="select"
+                          value={status}
+                          onChange={(e) => setStatus(e.target.value as "sent" | "draft")}
+                        >
+                          <option value="sent">Sent</option>
+                          <option value="draft">Draft</option>
+                        </select>
+                      </div>
+                    ) : null}
                   </div>
                   {missingRequired.length > 0 ? (
                     <p role="alert" style={{ color: "var(--danger-text)", fontSize: 12.5 }}>
-                      Choose which column holds the{" "}
-                      {missingRequired.map((c) => c.label.toLowerCase()).join(" and ")}.
+                      Choose which column holds the {missingRequired.join(" and the ")}.
                     </p>
-                  ) : (
-                    <div className="table-wrap" style={{ maxHeight: 240, overflow: "auto" }}>
-                      <table className="tbl">
-                        <thead>
-                          <tr>
-                            <th>Line</th>
-                            <th>Client</th>
-                            <th>Description</th>
-                            <th className="num">Amount</th>
-                            <th>Due</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map((r) => (
-                            <tr key={r.line} style={{ cursor: "default" }}>
-                              <td>{r.line}</td>
-                              <td>{r.clientName || "—"}</td>
-                              <td>{r.description || "—"}</td>
-                              <td className="num">
-                                {Number.isFinite(r.amount) && r.amount > 0
-                                  ? money(
-                                      r.amount,
-                                      /^[A-Z]{3}$/.test(r.currency) ? r.currency : undefined,
-                                    )
-                                  : "—"}
-                              </td>
-                              <td>{r.dueDate || "—"}</td>
-                              <td
-                                style={{
-                                  color: r.problem ? "var(--danger)" : "var(--success)",
-                                  fontSize: 12,
-                                }}
-                              >
-                                {r.problem ?? "Ready"}
-                              </td>
+                  ) : lookupError ? (
+                    <p role="alert" style={{ color: "var(--danger-text)", fontSize: 12.5 }}>
+                      Couldn't look up your clients and invoices: {errorMessage(lookupError)}
+                    </p>
+                  ) : fileOrder === "ask" && !chosenOrder ? (
+                    <p role="alert" style={{ color: "var(--danger-text)", fontSize: 12.5 }}>
+                      The dates in this file could be day/month or month/day. Choose how they are
+                      written.
+                    </p>
+                  ) : lookedUp ? (
+                    <>
+                      <p style={{ margin: 0 }}>
+                        <strong>{matching.length} ready</strong>
+                        {existing.length > 0 ? `, ${existing.length} already in BosBooks` : ""}
+                        {differing.length > 0
+                          ? `, ${differing.length} ${differing.length === 1 ? "differs" : "differ"} from the file`
+                          : ""}
+                        {refused.length > 0 ? `, ${refused.length} can't be imported` : ""}.
+                        {ready.some((i) => i.number)
+                          ? " New invoices will continue from the imported numbers."
+                          : ""}
+                      </p>
+                      {newClients.length > 0 ? (
+                        <p style={{ margin: 0, maxHeight: 80, overflow: "auto" }}>
+                          {plural(newClients.length, "new client")} will be added:{" "}
+                          {newClients.join(", ")}.
+                        </p>
+                      ) : null}
+                      {differing.length > 0 ? (
+                        <label
+                          style={{
+                            display: "flex",
+                            gap: 8,
+                            alignItems: "flex-start",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={withDiffering}
+                            disabled={importing}
+                            onChange={(e) => setWithDiffering(e.target.checked)}
+                          />
+                          Also import {plural(differing.length, "invoice")} that{" "}
+                          {differing.length === 1 ? "differs" : "differ"} from the file
+                        </label>
+                      ) : null}
+                      <div className="table-wrap" style={{ maxHeight: 300, overflow: "auto" }}>
+                        <table className="tbl">
+                          <thead>
+                            <tr>
+                              <th>Line</th>
+                              <th>Invoice</th>
+                              <th>Client</th>
+                              <th>Issued</th>
+                              <th>Due</th>
+                              <th className="num">Lines</th>
+                              <th className="num">Total</th>
+                              <th>Status</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {[...refused, ...differing, ...matching, ...existing]
+                              .slice(0, MAX_IMPORT_PREVIEW)
+                              .map((i) => {
+                                const clientName =
+                                  (i.client && clientNames.get(i.client.sourceId)) ||
+                                  i.clientName ||
+                                  i.email ||
+                                  "—";
+                                const total = i.total ? money(i.total, i.currency) : "—";
+                                const statusText = i.exists
+                                  ? "Already in BosBooks"
+                                  : (i.problem ?? i.differs ?? "Ready");
+                                const statusStyle = {
+                                  color: i.exists
+                                    ? "var(--text-muted)"
+                                    : i.problem || i.differs
+                                      ? "var(--danger-text)"
+                                      : "var(--success)",
+                                  fontSize: 12,
+                                };
+                                return (
+                                  <tr key={i.line} style={{ cursor: "default" }}>
+                                    <td>{i.line}</td>
+                                    <td>
+                                      {i.number || "—"}
+                                      <NarrowRowSummary>
+                                        {/* What the window has left beside the Line column. */}
+                                        <span style={{ width: "calc(100vw - 170px)" }}>
+                                          {clientName}
+                                        </span>
+                                        <span>{total}</span>
+                                        <span style={{ ...statusStyle, fontWeight: 400 }}>
+                                          {statusText}
+                                        </span>
+                                      </NarrowRowSummary>
+                                    </td>
+                                    <td>{clientName}</td>
+                                    <td style={{ whiteSpace: "nowrap" }}>
+                                      {i.issueDate ? formatDate(i.issueDate) : "—"}
+                                    </td>
+                                    <td style={{ whiteSpace: "nowrap" }}>
+                                      {i.dueDate ? formatDate(i.dueDate) : "—"}
+                                    </td>
+                                    <td className="num">{i.lines.length}</td>
+                                    <td className="num">{total}</td>
+                                    <td style={{ ...statusStyle, minWidth: 160 }}>{statusText}</td>
+                                  </tr>
+                                );
+                              })}
+                          </tbody>
+                        </table>
+                      </div>
+                      {plan.length > MAX_IMPORT_PREVIEW ? (
+                        <p className="muted" style={{ margin: 0 }}>
+                          …and {plan.length - MAX_IMPORT_PREVIEW} more.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Loading />
                   )}
                 </>
               ) : csvText.trim() ? (
@@ -2006,22 +2174,23 @@ function ImportInvoicesCsvModal({
               ) : null}
             </div>
             <div className="modal-foot">
-              <button type="button" className="btn" onClick={onClose} disabled={importing}>
-                Cancel
-              </button>
               <button
-                type="submit"
-                className="btn primary"
-                disabled={
-                  importing ||
-                  namedClients.isFetching ||
-                  validRows.length === 0 ||
-                  missingRequired.length > 0
+                type="button"
+                className="btn"
+                onClick={
+                  importing
+                    ? () => {
+                        stopped.current = true;
+                      }
+                    : onClose
                 }
               >
+                {importing ? "Stop" : "Cancel"}
+              </button>
+              <button type="submit" className="btn primary" disabled={importing || !canImport}>
                 {progress
                   ? `Importing ${progress.done} of ${progress.total}…`
-                  : `Import ${validRows.length} invoice${validRows.length === 1 ? "" : "s"}`}
+                  : `Import ${plural(ready.length, "invoice")}`}
               </button>
             </div>
           </form>
