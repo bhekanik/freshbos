@@ -835,15 +835,11 @@ export function InvoiceFormPage() {
   );
 
   const handleCreateInlineClient = useInlineClientCreator();
-  const today = useToday();
   // FreshBooks' "Make Recurring": saving makes a recurring template from this invoice instead.
   const [makeRecurring, setMakeRecurring] = useState(false);
-  const businessTermsDays = useBusinessProfile().paymentTermsDays;
-  const [recurring, setRecurring] = useState<TemplateSettingsValues>(() =>
-    templateSettingsFrom(null, today, businessTermsDays),
-  );
+  const [client, setClient] = useState<PaperClientInfo | undefined>();
+  const [recurring, setRecurring] = useTemplateSettings(null, client ?? preselectedClient);
   const saveRecurring = useSaveRecurringTemplate();
-  const [recurringClientId, setRecurringClientId] = useState<string | undefined>();
   const [recurringOnlinePayments, setRecurringOnlinePayments] = useState(true);
 
   const handleSaveDraft = async (doc: PaperDocumentData) => {
@@ -931,7 +927,7 @@ export function InvoiceFormPage() {
         // fee of its own (each invoice it makes gets the client's), so they're hidden, as in the
         // template editor, rather than shown and dropped.
         recurringTemplate={makeRecurring}
-        onClientChange={setRecurringClientId}
+        onClientChange={setClient}
         onOnlinePaymentsChange={setRecurringOnlinePayments}
         settingsSlot={
           <RecurringTemplateSettings
@@ -940,7 +936,7 @@ export function InvoiceFormPage() {
             enabled={makeRecurring}
             onToggle={setMakeRecurring}
             onlinePaymentsEnabled={recurringOnlinePayments}
-            clientSourceId={recurringClientId}
+            clientSourceId={client?.id}
           />
         }
       />
@@ -1387,14 +1383,35 @@ export function templateEditorData(
 }
 
 /**
+ * The settings of a stored template (`tpl`) or a new one. A new template is due on its client's
+ * payment terms, else the business's (#735), whichever client is picked, until the number of days
+ * is typed.
+ */
+function useTemplateSettings(
+  tpl: RecurringTemplateRow | null | undefined,
+  client: PaperClientInfo | undefined,
+): [TemplateSettingsValues, (next: TemplateSettingsValues) => void] {
+  const today = useToday();
+  const businessTermsDays = useBusinessProfile().paymentTermsDays;
+  const termsDays = client?.paymentTermsDays ?? businessTermsDays;
+  const [edited, setEdited] = useState<TemplateSettingsValues | null>(null);
+  const [dueTyped, setDueTyped] = useState(false);
+  const settings = edited ?? templateSettingsFrom(tpl, today, termsDays);
+  const value = tpl || dueTyped ? settings : { ...settings, dueOffsetDays: String(termsDays) };
+  const onChange = (next: TemplateSettingsValues) => {
+    if (next.dueOffsetDays !== value.dueOffsetDays) setDueTyped(true);
+    setEdited(next);
+  };
+  return [value, onChange];
+}
+
+/**
  * New and Edit Recurring Template: the invoice editor, with the template's schedule and delivery in
  * its settings panel. `/recurring-templates/new?fromInvoice=` starts from an invoice ("Make
  * Recurring" on an invoice or its duplicate).
  */
 function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
   const navigate = useNavigate();
-  const today = useToday();
-  const business = useBusinessProfile();
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const fromInvoiceId =
     !templateId && typeof search.fromInvoice === "string" ? search.fromInvoice : undefined;
@@ -1418,15 +1435,15 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
   const [saving, setSaving] = useState(false);
   const tpl = template.data?.data;
   const loadedVersion = useLoadedVersion(template.data?.version);
-  const [clientId, setClientId] = useState<string | undefined>();
   const [onlinePayments, setOnlinePayments] = useState(true);
-  const [settings, setSettings] = useState<TemplateSettingsValues | null>(null);
-  // A new template is due on its client's payment terms, else the business's (#735).
-  const businessTermsDays = business.paymentTermsDays;
-  const termsDays =
-    paperClients.find((c) => c.id === (clientId ?? preselectedClientId))?.paymentTermsDays ??
-    businessTermsDays;
-  const effectiveSettings = settings ?? templateSettingsFrom(tpl, today, termsDays);
+  // The client chosen in the editor (its picker searches the server, so the client isn't in
+  // `paperClients`), else the one the template starts with.
+  const [client, setClient] = useState<PaperClientInfo | undefined>();
+  const startClientId = fromInvoice.data?.data?.clientSourceId ?? preselectedClientId;
+  const [effectiveSettings, setSettings] = useTemplateSettings(
+    tpl,
+    client ?? paperClients.find((c) => c.id === startClientId),
+  );
 
   if ((templateId && template.isLoading) || (fromInvoiceId && fromInvoice.isLoading))
     return <Loading />;
@@ -1515,7 +1532,7 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
       onSaveDraft={onSave}
       onSend={onSave}
       onCreateInlineClient={createInlineClient}
-      onClientChange={setClientId}
+      onClientChange={setClient}
       onOnlinePaymentsChange={setOnlinePayments}
       settingsSlot={
         <RecurringTemplateSettings
@@ -1523,7 +1540,7 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
           onChange={setSettings}
           onlinePaymentsEnabled={onlinePayments}
           showStatus={Boolean(tpl)}
-          clientSourceId={clientId}
+          clientSourceId={client?.id}
           templateSourceId={tpl?.sourceId}
         />
       }
