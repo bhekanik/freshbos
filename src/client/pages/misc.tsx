@@ -2494,8 +2494,6 @@ export function TeamMembersPage() {
             illustration: "client-magic",
             description:
               "Manage Team Member information for free. You can also assign roles to collaborate more efficiently.",
-            ctaLabel: "View Roles",
-            onCtaClick: () => setRolesModalOpen(true),
           },
           {
             title: "Track Everything",
@@ -2514,8 +2512,6 @@ export function TeamMembersPage() {
             illustration: "proposal-ribbon",
             description:
               "Control what each person can see and do with roles and per-member permissions.",
-            ctaLabel: "View Roles",
-            onCtaClick: () => setRolesModalOpen(true),
           },
         ]}
       />

@@ -134,3 +134,12 @@ test("the selection bar has no Edit where a click on the row already edits", asy
   await page.getByRole("checkbox", { name: "Select row 1", exact: true }).check();
   await expect(bar.getByRole("button", { name: "Edit" })).toBeVisible();
 });
+
+test("Team Members has one way to view roles even with the introduction open", async ({ page }) => {
+  await page.goto("/team-members");
+  await expect(page.getByRole("region", { name: "Teams Make Collaboration Easier" })).toBeVisible();
+  const roles = page.getByRole("button", { name: /^View Roles/ });
+  await expect(roles).toHaveCount(1);
+  await roles.click();
+  await expect(page.getByRole("dialog")).toContainText("Access Matrix");
+});
