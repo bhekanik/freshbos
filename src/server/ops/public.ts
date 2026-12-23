@@ -1148,11 +1148,16 @@ function estimateDocument(ctx: OpContext, est: EstimateRow, token: string) {
       publicDocumentUrl("estimate", token),
     ),
   };
-  // Opening the page marks it viewed. Only the offer, not that status, needs fresh consent.
+  // What the client agrees to. Not how the page looks, its language or that it was viewed: those
+  // change without the offer changing, and mustn't refuse a signature.
   const contentHash = sha256Hex(
     JSON.stringify({
-      ...document,
-      estimate: { ...document.estimate, status: undefined },
+      estimate: { ...document.estimate, status: undefined, style: undefined },
+      lines: document.lines,
+      totals: document.totals,
+      business: document.business.name,
+      deposit,
+      attachments: document.attachments,
     }),
   );
   return { ...document, contentHash };

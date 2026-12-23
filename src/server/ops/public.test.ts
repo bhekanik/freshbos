@@ -354,7 +354,11 @@ describe("public estimate portal", () => {
       .run();
     expect(await accept(priced)).toMatchObject({ status: 409 });
     const current = await view();
+    // Changes around the offer, not to it, don't ask the client to read it again.
     await t.run("public.estimateViewed", { token }, "POST", url + "/viewed");
+    writeSettingsSection(t.db, "brand", { accentColor: "#ff0000" });
+    writeSettingsSection(t.db, "business", { ...TEST_BUSINESS, dateFormat: "dd/mm/yyyy" });
+    createTypedResource(t.db, "taxes", { name: "HST", amount: "13", number: "123" });
     expect(await accept(current)).toMatchObject({ status: 200 });
     expect(
       t.db.select().from(estimates).where(eq(estimates.sourceId, "offer")).get()!.rawJson,
