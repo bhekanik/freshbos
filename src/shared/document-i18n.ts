@@ -199,6 +199,7 @@ const EN = {
   yourFullName: "Your full name",
   signConsent: "I agree to sign this document electronically and accept its terms.",
   submitting: "Submitting…",
+  documentChanged: "This document changed. Please review it again before signing.",
   acceptError: "We couldn't record your acceptance. Please check your connection and try again.",
   // Default emails (used only when the business hasn't saved its own template)
   fromBusiness: "{document} {number} from {business}",
@@ -697,6 +698,7 @@ const FR: Dictionary = {
   yourFullName: "Votre nom complet",
   signConsent: "J'accepte de signer ce document électroniquement et d'en accepter les conditions.",
   submitting: "Envoi…",
+  documentChanged: "Ce document a changé. Veuillez le relire avant de signer.",
   acceptError:
     "Nous n'avons pas pu enregistrer votre acceptation. Vérifiez votre connexion et réessayez.",
   fromBusiness: "{document} {number} – {business}",
@@ -1201,6 +1203,7 @@ const ES: Dictionary = {
   yourFullName: "Su nombre completo",
   signConsent: "Acepto firmar este documento electrónicamente y acepto sus condiciones.",
   submitting: "Enviando…",
+  documentChanged: "Este documento ha cambiado. Revíselo de nuevo antes de firmar.",
   acceptError: "No pudimos registrar su aceptación. Compruebe su conexión e inténtelo de nuevo.",
   fromBusiness: "{document} {number} de {business}",
   emailGreeting: "Hola, {name}:",
@@ -1702,6 +1705,8 @@ const DE: Dictionary = {
   signConsent:
     "Ich bin damit einverstanden, dieses Dokument elektronisch zu unterschreiben, und akzeptiere seine Bedingungen.",
   submitting: "Wird gesendet…",
+  documentChanged:
+    "Dieses Dokument wurde geändert. Bitte prüfen Sie es vor der Unterschrift erneut.",
   acceptError:
     "Ihre Annahme konnte nicht gespeichert werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   fromBusiness: "{document} {number} von {business}",
@@ -2212,6 +2217,7 @@ const IT: Dictionary = {
   yourFullName: "Il tuo nome completo",
   signConsent: "Accetto di firmare questo documento elettronicamente e ne accetto le condizioni.",
   submitting: "Invio in corso…",
+  documentChanged: "Questo documento è cambiato. Rileggilo prima di firmare.",
   acceptError:
     "Non è stato possibile registrare la tua accettazione. Controlla la connessione e riprova.",
   fromBusiness: "{document} {number} da {business}",
@@ -2716,6 +2722,7 @@ const NL: Dictionary = {
   signConsent:
     "Ik ga ermee akkoord dit document elektronisch te ondertekenen en accepteer de voorwaarden.",
   submitting: "Bezig met verzenden…",
+  documentChanged: "Dit document is gewijzigd. Controleer het opnieuw voordat u ondertekent.",
   acceptError:
     "We konden uw acceptatie niet vastleggen. Controleer uw verbinding en probeer het opnieuw.",
   fromBusiness: "{document} {number} van {business}",
@@ -3212,6 +3219,7 @@ const PT: Dictionary = {
   yourFullName: "Seu nome completo",
   signConsent: "Concordo em assinar este documento eletronicamente e aceito suas condições.",
   submitting: "Enviando…",
+  documentChanged: "Este documento mudou. Revise-o novamente antes de assinar.",
   acceptError: "Não foi possível registrar sua aceitação. Verifique sua conexão e tente novamente.",
   fromBusiness: "{document} {number} de {business}",
   emailGreeting: "Olá, {name},",
@@ -3707,6 +3715,7 @@ const SV: Dictionary = {
   yourFullName: "Ditt fullständiga namn",
   signConsent: "Jag godkänner att signera dokumentet elektroniskt och accepterar villkoren.",
   submitting: "Skickar…",
+  documentChanged: "Dokumentet har ändrats. Läs igenom det igen innan du skriver under.",
   acceptError: "Vi kunde inte spara ditt godkännande. Kontrollera anslutningen och försök igen.",
   fromBusiness: "{document} {number} från {business}",
   emailGreeting: "Hej {name},",
@@ -4199,6 +4208,7 @@ const DA: Dictionary = {
   yourFullName: "Dit fulde navn",
   signConsent: "Jeg accepterer at underskrive dokumentet elektronisk og accepterer betingelserne.",
   submitting: "Sender…",
+  documentChanged: "Dokumentet er ændret. Gennemgå det igen, før du underskriver.",
   acceptError: "Vi kunne ikke gemme din accept. Tjek din forbindelse, og prøv igen.",
   fromBusiness: "{document} {number} fra {business}",
   emailGreeting: "Hej {name}",
@@ -4691,6 +4701,7 @@ const NB: Dictionary = {
   yourFullName: "Fullt navn",
   signConsent: "Jeg godtar å signere dokumentet elektronisk og godtar vilkårene.",
   submitting: "Sender…",
+  documentChanged: "Dokumentet er endret. Se gjennom det på nytt før du signerer.",
   acceptError: "Vi kunne ikke lagre godkjenningen din. Sjekk tilkoblingen og prøv igjen.",
   fromBusiness: "{document} {number} fra {business}",
   emailGreeting: "Hei {name},",
@@ -5182,6 +5193,7 @@ const HR: Dictionary = {
   yourFullName: "Vaše puno ime",
   signConsent: "Pristajem elektronički potpisati ovaj dokument i prihvaćam njegove uvjete.",
   submitting: "Slanje…",
+  documentChanged: "Dokument je izmijenjen. Ponovno ga pregledajte prije potpisivanja.",
   acceptError: "Nismo uspjeli zabilježiti vaše prihvaćanje. Provjerite vezu i pokušajte ponovno.",
   fromBusiness: "{document} {number} – {business}",
   emailGreeting: "Dobar dan, {name},",
@@ -5678,6 +5690,7 @@ const ET: Dictionary = {
   signConsent:
     "Nõustun selle dokumendi elektroonilise allkirjastamisega ja kinnitan selle tingimused.",
   submitting: "Saatmine…",
+  documentChanged: "Dokument on muutunud. Vaadake see enne allkirjastamist uuesti üle.",
   acceptError: "Teie kinnitust ei õnnestunud salvestada. Kontrollige ühendust ja proovige uuesti.",
   fromBusiness: "{document} {number} – {business}",
   emailGreeting: "Tere, {name}!",
@@ -6162,6 +6175,7 @@ const EL: Dictionary = {
   yourFullName: "Το ονοματεπώνυμό σας",
   signConsent: "Συμφωνώ να υπογράψω ηλεκτρονικά αυτό το έγγραφο και αποδέχομαι τους όρους του.",
   submitting: "Υποβολή…",
+  documentChanged: "Το έγγραφο άλλαξε. Ελέγξτε το ξανά πριν υπογράψετε.",
   acceptError:
     "Δεν ήταν δυνατή η καταγραφή της αποδοχής σας. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
   fromBusiness: "{document} {number} – {business}",
@@ -6670,6 +6684,7 @@ const RO: Dictionary = {
   yourFullName: "Numele dvs. complet",
   signConsent: "Sunt de acord să semnez electronic acest document și accept condițiile acestuia.",
   submitting: "Se trimite…",
+  documentChanged: "Documentul s-a modificat. Verificați-l din nou înainte de a semna.",
   acceptError: "Nu am putut înregistra acceptarea dvs. Verificați conexiunea și încercați din nou.",
   fromBusiness: "{document} {number} de la {business}",
   emailGreeting: "Bună ziua, {name},",
@@ -7173,6 +7188,7 @@ const RU: Dictionary = {
   yourFullName: "Ваше полное имя",
   signConsent: "Я соглашаюсь подписать этот документ в электронном виде и принимаю его условия.",
   submitting: "Отправка…",
+  documentChanged: "Документ изменился. Проверьте его ещё раз перед подписанием.",
   acceptError: "Не удалось сохранить ваше согласие. Проверьте подключение и повторите попытку.",
   fromBusiness: "{document} {number} – {business}",
   emailGreeting: "Здравствуйте, {name}!",

@@ -94,7 +94,9 @@ async function run(step) {
     return (await api("GET", "/api/resources/expenseCategories")).data;
   // The client accepts through the client portal.
   const share = await api("GET", `/api/estimates/${step.sourceId}/share-link`);
+  const { data } = await api("GET", `/api/public/estimates/${share.token}`);
   return api("POST", `/api/public/estimates/${share.token}/accept`, {
+    contentHash: data.contentHash,
     signerName: step.signerName,
   });
 }
