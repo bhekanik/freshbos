@@ -1170,8 +1170,9 @@ function statementSignature(
   date: string | null | undefined,
   amount: number | string | null | undefined,
   merchant: string | null | undefined,
+  currency: string | null,
 ) {
-  return `${date ?? ""}|${parseMinor(amount ?? 0, 3)}|${normalizeMerchantKey(merchant)}`;
+  return `${currency?.toUpperCase()}|${date ?? ""}|${parseMinor(amount ?? 0, 3)}|${normalizeMerchantKey(merchant)}`;
 }
 
 function slugify(value: string | null | undefined): string {
@@ -1466,18 +1467,24 @@ function parseStatement(
   const existingExpenses = db.select().from(expenses).all();
   const txById = new Map(existingBankTxs.map((tx) => [tx.sourceId, tx]));
 
-  type ExistingLine = { txId?: string; expId?: string; moneyIn?: boolean };
+  type ExistingLine = {
+    txId?: string;
+    expId?: string;
+    moneyIn?: boolean;
+    currency?: string | null;
+  };
   const existingByFitId = new Map<string, ExistingLine[]>();
-  const existingBySig = new Map<string, ExistingLine>();
+  const existingBySig = new Map<string, ExistingLine[]>();
   // FreshBooks ids aren't bank FITIDs. Even an exact vendor match uses up just one imported line.
   const importedLines: typeof existingBankTxs = [];
   const importedExpenses = new Set<string>();
-  const importedBySig = new Map<string, ExistingLine[]>();
-  const bySignature = (sig: string, currency: string) =>
-    importedBySig.get(`${currency}|${sig}`)?.pop() ?? existingBySig.get(sig);
   // An id made up here leaves out the sign, so a refund and its charge can share it in one account.
-  const byMadeUpId = (id: string, isCharge: boolean) =>
-    existingByFitId.get(id)?.find((line) => !line.moneyIn === isCharge);
+  const byMadeUpId = (id: string, isCharge: boolean, currency: string) =>
+    existingByFitId
+      .get(id)
+      ?.find(
+        (line) => !line.moneyIn === isCharge && (!line.currency || line.currency === currency),
+      );
 
   for (const tx of existingBankTxs) {
     const raw = isRecord(tx.rawJson) ? tx.rawJson : {};
@@ -1489,25 +1496,29 @@ function parseStatement(
       txId: tx.sourceId,
       expId: tx.matchedExpenseSourceId ?? undefined,
       moneyIn: Number(tx.amount) < 0,
+      currency: tx.currencyCode?.toUpperCase(),
     };
-    const sig = statementSignature(tx.date, tx.amount, tx.merchant || tx.description);
+    const sig = statementSignature(
+      tx.date,
+      tx.amount,
+      tx.merchant || tx.description,
+      tx.currencyCode,
+    );
+    const matches = existingBySig.get(sig) ?? [];
+    matches.push(entry);
+    existingBySig.set(sig, matches);
     if (imported) {
       importedLines.push(tx);
-      const key = `${tx.currencyCode?.toUpperCase()}|${sig}`;
-      const matches = importedBySig.get(key) ?? [];
-      matches.push(entry);
-      importedBySig.set(key, matches);
       continue;
     }
     const fitIdKey = bankTxFitId(tx);
     const list = existingByFitId.get(fitIdKey) ?? [];
     list.push(entry);
     existingByFitId.set(fitIdKey, list);
-    existingBySig.set(sig, entry);
   }
   const oppositeImported = (date: string, amount: number, name: string, currency: string) => {
-    const sig = statementSignature(date, -amount, name);
-    return Boolean(existingBySig.get(sig)?.txId || importedBySig.has(`${currency}|${sig}`));
+    const sig = statementSignature(date, -amount, name, currency);
+    return Boolean(existingBySig.get(sig)?.[0]?.txId);
   };
   // One of several records of another transaction: it is accounted for already.
   const matchedWithOthers = new Set(multipleMatchIds(db, "expense"));
@@ -1534,17 +1545,41 @@ function parseStatement(
           txId: tx?.sourceId,
           expId: exp.sourceId,
           moneyIn: tx ? Number(tx.amount) < 0 : false,
+          currency: exp.currencyCode?.toUpperCase(),
         });
       existingByFitId.set(key, list);
     }
-    const sig = statementSignature(exp.date, exp.amount, exp.vendor || exp.notes);
+    const sig = statementSignature(exp.date, exp.amount, exp.vendor || exp.notes, exp.currencyCode);
     if (!existingBySig.has(sig)) {
-      existingBySig.set(sig, { expId: exp.sourceId });
+      existingBySig.set(sig, [{ expId: exp.sourceId }]);
     }
   }
 
   // Lines of the account that a row of the file is already the same as.
   const taken = new Set<string>();
+  // Reserve IDs first: a longer download may put an identical new row before a known one.
+  function matchRemaining(rows: ParsedStatementTransaction[]) {
+    for (const row of rows) {
+      if (row.isDuplicate || row.matchedExpenseSourceId) continue;
+      const sig = statementSignature(
+        row.date,
+        row.amount,
+        row.merchant || row.description,
+        row.currencyCode,
+      );
+      const matches = existingBySig.get(sig);
+      let match = matches?.pop();
+      while (match?.txId && taken.has(match.txId)) match = matches?.pop();
+      if (!match) continue;
+      row.matchedExpenseSourceId = match.expId ?? null;
+      if (match.txId) {
+        taken.add(match.txId);
+        row.isDuplicate = true;
+        row.possibleDuplicateOf = null;
+      }
+    }
+    markImportedExpenses(rows, importedLines, taken);
+  }
 
   const maxRows = isDemoDatabase(db) ? DEMO_MAX_STATEMENT_ROWS : MAX_STATEMENT_ROWS;
   // For a file that doesn't name its currency.
@@ -1612,12 +1647,10 @@ function parseStatement(
         currencyCode,
       });
 
-      const sig = statementSignature(dtPosted, normalizedAmount, merchant || description);
-      const dupMatch =
-        (bankFitId
-          ? existingByFitId.get(bankFitId)?.[0]
-          : (byMadeUpId(fitId, isCharge) ?? byMadeUpId(legacyFitId, isCharge))) ??
-        bySignature(sig, currencyCode);
+      const dupMatch = bankFitId
+        ? existingByFitId.get(bankFitId)?.[0]
+        : (byMadeUpId(fitId, isCharge, currencyCode) ??
+          byMadeUpId(legacyFitId, isCharge, currencyCode));
 
       if (dupMatch?.txId) taken.add(dupMatch.txId);
       if (!bankFitId) madeUpFitIds?.add(transactions.length);
@@ -1642,7 +1675,7 @@ function parseStatement(
       });
     }
 
-    markImportedExpenses(transactions, importedLines, taken);
+    matchRemaining(transactions);
     return {
       formatDetected: "ofx",
       bankConnectionSourceId,
@@ -1685,14 +1718,11 @@ function parseStatement(
       currencyCode: rowCurrency,
     });
 
-    const sig = statementSignature(date, amount, merchant || description);
     const dupMatch =
-      byMadeUpId(fitId, isCharge) ??
-      byMadeUpId(legacyFitId, isCharge) ??
-      bySignature(sig, rowCurrency);
+      byMadeUpId(fitId, isCharge, rowCurrency) ?? byMadeUpId(legacyFitId, isCharge, rowCurrency);
     // Read the other way by an import of another file, or by an older version.
     const swapped = dupMatch?.txId ? null : otherReading(row.rawDate, date);
-    const swappedSig = statementSignature(swapped, amount, merchant || description);
+    const swappedSig = statementSignature(swapped, amount, merchant || description, rowCurrency);
 
     if (dupMatch?.txId) taken.add(dupMatch.txId);
     madeUpFitIds?.add(transactions.length);
@@ -1707,13 +1737,13 @@ function parseStatement(
       trnType: isCharge ? "DEBIT" : "CREDIT",
       ...cat,
       isDuplicate: Boolean(dupMatch?.txId),
-      possibleDuplicateOf: swapped && existingBySig.get(swappedSig)?.txId ? swapped : null,
+      possibleDuplicateOf: swapped && existingBySig.get(swappedSig)?.[0]?.txId ? swapped : null,
       isOppositeImported: oppositeImported(date, amount, merchant || description, rowCurrency),
       matchedExpenseSourceId: dupMatch?.expId ?? null,
     });
   }
 
-  markImportedExpenses(transactions, importedLines, taken);
+  matchRemaining(transactions);
   return {
     formatDetected: "csv",
     bankConnectionSourceId,

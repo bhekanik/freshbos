@@ -267,6 +267,13 @@ describe("an account from a FreshBooks import (#1272)", () => {
     });
     expect(await intoIt(file)).toMatchObject({ importedTransactionsCount: 0 });
     expect(expenseCount()).toBe(2);
+    const longer = file + "2026-11-05,Vendor 1,-20.00\n";
+    expect(await intoIt(longer)).toMatchObject({
+      importedTransactionsCount: 1,
+      createdExpensesCount: 1,
+    });
+    expect(await intoIt(longer)).toMatchObject({ importedTransactionsCount: 0 });
+    expect(expenseCount()).toBe(3);
   });
 
   it("keeps a different currency even when the vendor, date and number match", async () => {
