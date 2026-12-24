@@ -137,7 +137,11 @@ function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: numb
       ? parseMinor(money(line.amount).amount, decimals)
       : 0,
   );
-  const subtotalMinor = lineMinor.reduce((a, b) => a + Math.max(0, b), 0);
+  // A return (a negative line) takes its share back, as it does on an invoice made here.
+  const subtotalMinor = Math.max(
+    0,
+    lineMinor.reduce((a, b) => a + b, 0),
+  );
   const totalMinor = Math.abs(parseMinor(money(raw.discount_total).amount, decimals));
   const percent = Number(stringOrNull(raw.discount_value) ?? 0);
   const discountMinor = Math.min(
@@ -148,10 +152,7 @@ function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: numb
         ? Math.round((subtotalMinor * percent) / 100)
         : 0,
   );
-  return spreadDiscountMinor(
-    lineMinor.map((m) => Math.max(0, m)),
-    discountMinor,
-  );
+  return spreadDiscountMinor(lineMinor, discountMinor);
 }
 
 /** Exact `max(0, a - b)` as a fixed-decimal string. */
