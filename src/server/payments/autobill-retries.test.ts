@@ -35,6 +35,8 @@ function fakeStripe(
     /** Status Stripe reports for an existing PaymentIntent (GET or cancel). */
     intentStatus?: Record<string, string>;
     session?: { status: string; payment_status?: string; intent?: string };
+    /** Stripe can't be reached. */
+    down?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -47,6 +49,7 @@ function fakeStripe(
     "fetch",
     vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = new URL(String(url));
+      if (opts.down) throw new TypeError("fetch failed");
       const method = init?.method ?? "GET";
       const headers = new Headers(init?.headers);
       const params = new URLSearchParams(method === "POST" ? String(init?.body ?? "") : u.search);
@@ -877,6 +880,51 @@ describe("retrying failed automatic charges", () => {
     ).toBe(200);
     expect((await s.t.request("POST", `/api/invoices/${inv}/autopay`, {})).status).toBe(403);
     expect(stripe.charges()).toHaveLength(1);
+  });
+});
+
+describe("a scheduled retry due while Stripe can't be reached", () => {
+  const HOUR = 60 * 60 * 1000;
+  async function declinedOnce() {
+    const s = await setup();
+    const opts = { charges: ["decline", "succeed"] as ChargeOutcome[], down: false };
+    const stripe = fakeStripe(opts);
+    s.saveMethod("card");
+    const inv = s.sentInvoice(100);
+    await s.charge(inv);
+    opts.down = true;
+    return { s, opts, stripe, inv, due: Date.parse(s.retryRows(inv)[0].dueAt) };
+  }
+
+  it("waits an hour, says so on the invoice, and charges once Stripe is back", async () => {
+    const { s, opts, stripe, inv, due } = await declinedOnce();
+    expect(await s.retries(new Date(due))).toBe(due + HOUR);
+    const autopay = (await s.t.request("GET", `/api/invoices/${inv}/autopay`)).json.data;
+    expect(autopay).toMatchObject({
+      status: "retrying",
+      retryAt: new Date(due + HOUR).toISOString(),
+    });
+    opts.down = false;
+    await s.retries(new Date(due + HOUR));
+    expect(stripe.charges()).toHaveLength(2);
+    expect(s.retryRows(inv)[0].status).toBe("done");
+  });
+
+  it("stops after two days and tells the owner nothing was charged", async () => {
+    const { s, stripe, inv, due } = await declinedOnce();
+    let at: number | null = due;
+    let runs = 0;
+    while (at !== null && runs < 100) {
+      runs++;
+      at = await s.retries(new Date(at));
+    }
+    expect(runs).toBe(49);
+    expect(stripe.charges()).toHaveLength(1);
+    expect(s.state(inv).status).toBe("failed");
+    expect(s.events("invoice.autobill_failed").at(-1)).toMatchObject({
+      attempted: false,
+      message: expect.stringMatching(/couldn't reach Stripe .*nothing was charged/),
+    });
   });
 });
 
