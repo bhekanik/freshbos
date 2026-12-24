@@ -44,7 +44,7 @@ import {
   useInlineCreateTax,
 } from "../components/kit/paper-editor-modals";
 
-type TaxSlot = { name: string; percent: string | null; amount: string };
+type TaxSlot = { name: string; percent: string | null; amount: string; manual?: boolean };
 
 function rawOf(row: GenericRow | null): Record<string, unknown> {
   const raw = row?.rawJson as unknown;
@@ -437,7 +437,7 @@ export function OtherIncomeForm({
                   disabled={!slot.name}
                   placeholder={slot.name ? (suggested[i] ?? "0.00") : "—"}
                   value={slot.name ? slot.amount : ""}
-                  onValueChange={(_, text) => setSlot(i, { amount: text })}
+                  onValueChange={(_, text) => setSlot(i, { amount: text, manual: true })}
                 />
               </div>
             </Fragment>

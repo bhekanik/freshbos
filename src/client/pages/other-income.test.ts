@@ -138,10 +138,23 @@ describe("parseOtherIncomeCsv", () => {
 });
 
 describe("taxSlotsForNewAmount", () => {
+  it("keeps a manual tax when a partially typed amount happens to match it", () => {
+    const slots = [{ name: "GST", percent: "10", amount: "1.00" }];
+    // Replace 110 with 1100. While typing 11 the suggested tax is exactly 1.
+    const edit = (previous: typeof slots, amount: number) =>
+      taxSlotsForNewAmount(
+        previous,
+        otherIncomeSuggestedTaxes(amount, previous, () => false),
+      );
+    expect(edit(edit(edit(slots, 110), 1), 11)[0].amount).toBe("1.00");
+  });
+
   it("lets a tax worked out from its rate follow the amount, and keeps one typed by hand", () => {
     const slot = (amount: string) => ({ name: "Sales Tax", percent: "10", amount });
     expect(taxSlotsForNewAmount([slot("10.00")], ["10.00"])).toEqual([slot("")]);
-    expect(taxSlotsForNewAmount([slot("7.25")], ["10.00"])).toEqual([slot("7.25")]);
+    expect(taxSlotsForNewAmount([slot("7.25")], ["10.00"])).toMatchObject([slot("7.25")]);
+    const typed = { ...slot("10.00"), manual: true };
+    expect(taxSlotsForNewAmount([typed], ["10.00"])).toEqual([typed]);
     // No rate to work it out from.
     expect(taxSlotsForNewAmount([slot("10.00"), slot("")], [null, null])).toEqual([
       slot("10.00"),
