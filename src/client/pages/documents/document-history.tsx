@@ -61,7 +61,7 @@ export function DocumentHistory({
               aria-label="Comment"
               aria-invalid={tooLong || undefined}
               rows={3}
-              placeholder="Write a comment for your team..."
+              placeholder="Write a comment..."
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
