@@ -107,7 +107,7 @@ export function importExpense(ctx: ImportContext, raw: JsonRecord) {
       backgroundJobSourceId: stringOrNull(raw.background_jobid),
       vendor: stringOrNull(raw.vendor),
       notes: stringOrNull(raw.notes),
-      currencyCode: amount.code,
+      currencyCode: amount.code ?? stringOrNull(raw.currency_code),
       amount: amount.amount,
       date: stringOrNull(raw.date),
       bankName: stringOrNull(raw.bank_name),

@@ -242,19 +242,26 @@ const both = { ...gst, taxName2: "PST", taxAmount2: "7" };
 const switched = { taxName1: "PST", taxAmount1: "7", taxName2: "GST", taxAmount2: "5" };
 const qst = { ...gst, taxName2: "QST", taxAmount2: "7.5", compounded_tax: true };
 
-function importDocument(endpoint: string, gross: number, lines: unknown[], discount = 0) {
-  const context = {
-    sqlite: app.sqlite,
-    importedAt: "2026-12-01T00:00:00.000Z",
-    identity: {
-      userSourceId: "1",
-      businessSourceId: "1",
-      accountSourceId: "1",
-      baseCurrency: "CAD",
-      timezone: "America/Vancouver",
+function importRecord(endpoint: string, record: Record<string, unknown>) {
+  importDomainRecord(
+    {
+      sqlite: app.sqlite,
+      importedAt: "2026-12-01T00:00:00.000Z",
+      identity: {
+        userSourceId: "1",
+        businessSourceId: "1",
+        accountSourceId: "1",
+        baseCurrency: "CAD",
+        timezone: "America/Vancouver",
+      },
     },
-  };
-  importDomainRecord(context, endpoint, {
+    endpoint,
+    record,
+  );
+}
+
+function importDocument(endpoint: string, gross: number, lines: unknown[], discount = 0) {
+  importRecord(endpoint, {
     id: 3,
     invoiceid: 3,
     creditid: 3,
@@ -317,4 +324,23 @@ it("applies an invoice discount to the sale before tax and leaves the late fee a
   const lines = [line(10000, gst), { ...line(1000), name: "Late Fee" }];
   expect(importDocument("invoices", 10450, lines, 1000)).toEqual({ GST: [9000, 450] });
   expect(app.sqlite.prepare("SELECT count(*) AS n FROM invoice_lines").get()).toEqual({ n: 2 });
+});
+
+it("counts expense tax in the expense currency when its amount has no code", () => {
+  importRecord("expenses", {
+    id: 4,
+    date: "2026-11-01",
+    currency_code: "USD",
+    amount: "105.00",
+    taxName1: "GST",
+    taxPercent1: "5",
+    taxAmount1: { amount: "5.00", code: "USD" },
+  });
+  const usd = runReport(app.db, "tax-summary", {
+    currency: "USD",
+    start: "2026-11-01",
+    end: endDec,
+  });
+  expect(card(usd, "Taxes Paid (Expenses)")).toBe(500);
+  expect(card(report("tax-summary", endDec), "Taxes Paid (Expenses)")).toBe(0);
 });
