@@ -1338,10 +1338,10 @@ export function PaymentsPage() {
                   </div>
                   <div className="field">
                     <label htmlFor="pay-notes">Internal Notes</label>
-                    <input
+                    <textarea
                       id="pay-notes"
-                      type="text"
-                      className="input"
+                      rows={1}
+                      className="input note-input"
                       placeholder="Add payment notes…"
                       value={payNotes}
                       onChange={(e) => setPayNotes(e.target.value)}
@@ -2430,8 +2430,9 @@ function NewCreditNoteModal({
           onChange={setDescription}
           placeholder="e.g. Service credit"
           full
+          multiline
         />
-        <TextField label="Internal Notes" value={notes} onChange={setNotes} full />
+        <TextField label="Internal Notes" value={notes} onChange={setNotes} full multiline />
       </div>
       <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
         <span style={{ fontSize: 13, fontWeight: 700 }}>Line Items</span>
