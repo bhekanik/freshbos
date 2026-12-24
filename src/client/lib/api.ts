@@ -112,6 +112,7 @@ export type ClientRow = {
 };
 
 export type InvoiceRow = {
+  paymentPending?: boolean;
   id: number;
   sourceId: string;
   clientSourceId: string | null;

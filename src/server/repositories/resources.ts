@@ -13,6 +13,7 @@ import {
   isKnownCurrency,
   unknownCurrencyMessage,
 } from "../../shared/currencies";
+import { paymentInProgress } from "../payments/saved-cards";
 import { and, asc, desc, eq, getTableName, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { transactionsMatchedTo, unmatchFromOthers } from "./bank-match-records";
@@ -1979,6 +1980,7 @@ function formatInvoiceRow(
   const projectRef = raw.projectSourceId ?? raw.project_id ?? raw.projectid;
   return {
     ...inv,
+    paymentPending: paymentInProgress(inv),
     projectSourceId:
       projectRef !== undefined && projectRef !== null && projectRef !== "" && projectRef !== 0
         ? String(projectRef)

@@ -680,7 +680,10 @@ export async function reconcilePayPalOrder(
         orderId: note.id,
         status: "paid",
       });
-    if (pending) return later();
+    if (pending) {
+      if (!note.capturing) updateOrderNote(ctx, invoiceSourceId, note.id, { capturing: true });
+      return later();
+    }
     settle();
     return recorded > 0 ? "recorded" : "settled";
   }

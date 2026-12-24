@@ -10,6 +10,7 @@ import {
   runPayPalReconcileStep,
 } from "../ops/paypal";
 import { getPayPalConfig } from "../ops/public-shared";
+import { paymentInProgress } from "./saved-cards";
 import { createTypedResource } from "../repositories/resources";
 import { getOrCreatePublicToken } from "../services/auth-store";
 import {
@@ -506,8 +507,13 @@ describe("PayPal", () => {
     fakePayPal({ captureStatus: "PENDING" });
     const inv = s.sentInvoice(100);
     const p = s.portal(inv);
+    const clearing = () =>
+      paymentInProgress(
+        s.t.db.select().from(schema.invoices).where(eq(schema.invoices.sourceId, inv)).get()!,
+      );
     await p.pay();
     expect((await p.capture("ORDER1")).json).toMatchObject({ status: "pending", recorded: 0 });
+    expect(clearing()).toBe(true);
     expect(s.payments(inv)).toHaveLength(0);
     const res = await s.webhook({
       id: "WH-EVT-2",
@@ -522,6 +528,7 @@ describe("PayPal", () => {
     });
     expect(res.status).toBe(200);
     expect(s.payments(inv)).toHaveLength(1);
+    expect(clearing()).toBe(false);
   });
 
   it("keeps a capture for a deleted invoice as the client's credit, once, and tells the owner", async () => {

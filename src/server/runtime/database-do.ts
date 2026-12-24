@@ -793,6 +793,13 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
     } catch (err) {
       console.error(`[${APP_NAME}] Recording skipped locked dates failed`, err);
     }
+    // Check for a missed Checkout webhook before deciding whether a late fee is due.
+    const checkoutsAt = await runCheckoutReconcileStep({
+      db: this.db,
+      sqlite: this.sqlite!,
+      services: this.services,
+      stripe: getStripeCheckoutConfig(this.services),
+    });
     // After recurring invoices, so an invoice issued today is looked at too.
     let remindersAt: number | null = null;
     try {
@@ -811,13 +818,6 @@ export class FreshbosDatabaseDO extends DurableObject<WorkerEnv> {
       sqlite: this.sqlite!,
       stripe: getStripeCheckoutConfig(this.services),
       recordEvent: this.services.recordEvent,
-    });
-    // Checkouts paid while their webhook was missed are recorded; expired ones are forgotten. Never throws.
-    const checkoutsAt = await runCheckoutReconcileStep({
-      db: this.db,
-      sqlite: this.sqlite!,
-      services: this.services,
-      stripe: getStripeCheckoutConfig(this.services),
     });
     // Cards and bank accounts saved without a payment whose webhook was missed. Never throws.
     const cardSetupsAt = await runCardSetupReconcileStep({
