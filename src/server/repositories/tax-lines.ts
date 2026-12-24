@@ -213,31 +213,51 @@ export function creditNoteTaxLines(db: DatabaseClient, baseCurrency: string): Ta
       .filter((cn) => isSalesCreditNote(cn, prepaymentAsCash))
       .map((cn) => [cn.sourceId, cn]),
   );
+  const byNote = new Map<string, Array<typeof creditNoteLines.$inferSelect>>();
+  for (const l of db.select().from(creditNoteLines).orderBy(creditNoteLines.id).all()) {
+    if (!notes.has(l.creditNoteSourceId)) continue;
+    const lines = byNote.get(l.creditNoteSourceId) ?? [];
+    lines.push(l);
+    byNote.set(l.creditNoteSourceId, lines);
+  }
   const out: TaxLine[] = [];
-  for (const l of db.select().from(creditNoteLines).all()) {
-    const cn = notes.get(l.creditNoteSourceId);
-    if (!cn) continue;
+  for (const [id, lines] of byNote) {
+    const cn = notes.get(id)!;
     const currency = (cn.currencyCode || baseCurrency).toUpperCase();
-    const slots: Array<[string | null, string | null]> = [
-      [l.taxName1, l.taxAmount1],
-      [l.taxName2, l.taxAmount2],
-    ];
-    for (const [name, amount] of slots) {
-      const minor = minorIn(amount, currency);
-      // A named 0% tax still takes the credited sales off its taxable amount (#970).
-      if (minor === 0 && !name?.trim()) continue;
-      out.push({
-        source: "credit-note",
-        sourceId: cn.sourceId,
-        date: (cn.date ?? "").slice(0, 10),
-        currencyCode: currency,
-        taxName: name?.trim() || "Tax",
-        rate: null,
-        owedMinor: -minor,
-        taxableMinor: -minorIn(l.amount, currency),
-        lineKey: `credit-note:${cn.sourceId}:${l.id}`,
-      });
-    }
+    // Imports carry FreshBooks' own bases and taxAmountN rates. A local edit replaces
+    // the lines with normalized subtotals and explicit taxRateN fields.
+    const imported =
+      Array.isArray((cn.rawJson as Record<string, unknown>)?.lines) &&
+      (lines[0].rawJson as Record<string, unknown>)?.lineSubtotal == null;
+    const bases =
+      imported || cn.amount == null
+        ? lines.map((l) => minorIn(l.amount, currency))
+        : invoiceLineBasesMinor(cn.amount, lines, currency);
+    lines.forEach((l, i) => {
+      const raw = (l.rawJson ?? {}) as Record<string, unknown>;
+      for (const slot of [1, 2] as const) {
+        const name = l[`taxName${slot}`];
+        const amount = l[`taxAmount${slot}`];
+        const rate =
+          raw[`taxRate${slot}`] ??
+          raw[`taxPercent${slot}`] ??
+          (imported ? raw[`taxAmount${slot}`] : null);
+        const minor = minorIn(amount, currency);
+        // A named 0% tax still takes the credited sales off its taxable amount (#970).
+        if (minor === 0 && !name?.trim()) continue;
+        out.push({
+          source: "credit-note",
+          sourceId: cn.sourceId,
+          date: (cn.date ?? "").slice(0, 10),
+          currencyCode: currency,
+          taxName: name?.trim() || "Tax",
+          rate: rate == null ? null : String(rate),
+          owedMinor: -minor,
+          taxableMinor: -bases[i],
+          lineKey: `credit-note:${cn.sourceId}:${l.id}`,
+        });
+      }
+    });
   }
   return out;
 }
