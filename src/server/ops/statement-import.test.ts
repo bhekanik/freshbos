@@ -248,6 +248,16 @@ describe("an account from a FreshBooks import (#1272)", () => {
     });
   });
 
+  it("pairs both weekly charges when the first posts closer to the second expense", async () => {
+    importExpenses([1, "20.00", "2026-11-24"], [2, "20.00", "2026-12-01"]);
+    const file = "2026-12-05,SHOP B,-20.00\n2026-11-28,SHOP A,-20.00\n";
+    expect(await intoIt(file)).toMatchObject({
+      skippedPossibleDuplicatesCount: 2,
+      createdExpensesCount: 0,
+    });
+    expect(expenseCount()).toBe(2);
+  });
+
   it("imports them when the caller says so, and leaves accounts of its own alone", async () => {
     importExpenses([1, "20.00", "2026-11-05"]);
     expect(

@@ -1354,7 +1354,7 @@ export function parseStatementRaw(
 /**
  * A FreshBooks import brings an account's money out as expenses (#1272), under FreshBooks' own ids
  * and vendor names, so the bank's row for one of them is a possible duplicate by its amount and a
- * nearby date. Each expense accounts for one row, the closest in date.
+ * nearby date. Match in date order so a late posting can't take the next week's only match.
  */
 function markImportedExpenses(
   rows: ParsedStatementTransaction[],
@@ -1364,28 +1364,58 @@ function markImportedExpenses(
   const day = (date: string | null) => Date.parse(`${date?.slice(0, 10)}T00:00:00Z`) / 86_400_000;
   const key = (currency: string | null, amount: number | string | null) =>
     `${currency?.toUpperCase()} ${storedMoney(amount ?? 0, currency ?? "")}`;
-  const byAmount = new Map<string, typeof lines>();
+  const byAmount = new Map<
+    string,
+    {
+      dates: number[];
+      charges: { day: number; row: ParsedStatementTransaction }[];
+    }
+  >();
   for (const line of lines) {
     const raw = isRecord(line.rawJson) ? line.rawJson : {};
     if (!raw.expenseSourceId || raw.fit_id || taken.has(line.sourceId)) continue;
+    const date = day(line.date);
+    if (!Number.isFinite(date)) continue;
     const k = key(line.currencyCode, line.amount);
-    byAmount.set(k, [...(byAmount.get(k) ?? []), line]);
+    const group = byAmount.get(k) ?? { dates: [], charges: [] };
+    group.dates.push(date);
+    byAmount.set(k, group);
   }
-  const pairs = rows.flatMap((row) =>
-    row.isDuplicate || row.possibleDuplicateOf
-      ? []
-      : (byAmount.get(key(row.currencyCode, row.amount)) ?? []).map((line) => ({
-          row,
-          line,
-          days: Math.abs(day(row.date) - day(line.date)),
-        })),
-  );
-  for (const { row, line } of pairs
-    .filter((p) => p.days <= MAX_DUPLICATE_DAYS)
-    .sort((a, b) => a.days - b.days)) {
-    if (row.possibleDuplicateOf || taken.has(line.sourceId)) continue;
-    row.possibleDuplicateOf = line.date;
-    taken.add(line.sourceId);
+  if (!byAmount.size) return;
+  for (const row of rows) {
+    if (row.isDuplicate || row.possibleDuplicateOf) continue;
+    byAmount.get(key(row.currencyCode, row.amount))?.charges.push({ day: day(row.date), row });
+  }
+
+  const closest = (first: number, last: number, distance: (index: number) => number) => {
+    while (last > first && distance(last - 1) <= distance(last)) last--;
+    return last;
+  };
+  for (const { dates, charges } of byAmount.values()) {
+    dates.sort((a, b) => a - b);
+    charges.sort((a, b) => a.day - b.day);
+    // Reserve the earliest possible pairs, without building every combination of equal amounts.
+    const pairs: [number, number][] = [];
+    let i = 0,
+      j = 0;
+    while (i < dates.length && j < charges.length) {
+      const gap = charges[j].day - dates[i];
+      if (gap > MAX_DUPLICATE_DAYS) i++;
+      else if (gap < -MAX_DUPLICATE_DAYS) j++;
+      else pairs.push([i++, j++]);
+    }
+    // Prefer a closer spare date or row where that still leaves every earlier pair intact.
+    i = dates.length - 1;
+    j = charges.length - 1;
+    for (const [firstDate, firstRow] of pairs.reverse()) {
+      i = closest(firstDate, i, (k) => Math.abs(dates[k] - charges[firstRow].day));
+      j = closest(firstRow, j, (k) => Math.abs(charges[k].day - dates[i]));
+      charges[j].row.possibleDuplicateOf = new Date(dates[i] * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      i--;
+      j--;
+    }
   }
 }
 
