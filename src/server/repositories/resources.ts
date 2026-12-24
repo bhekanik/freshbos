@@ -13173,6 +13173,8 @@ function updateTypedResourceImpl(
         frequency,
         start_date: startDate,
         next_issue_date: nextIssueDate,
+        // Saved again: a period that couldn't be billed is tried again now, not tomorrow.
+        issue_error: undefined,
         ...retainerDeliveryRaw(body),
       };
       db.update(retainers)

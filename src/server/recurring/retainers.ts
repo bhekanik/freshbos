@@ -19,7 +19,7 @@
 import { trackAutomaticChanges } from "../audit/record-changes";
 import { and, eq } from "drizzle-orm";
 import type { DatabaseClient } from "../../db/client";
-import { retainerPeriods, retainers } from "../../db/schema";
+import { clients, retainerPeriods, retainers } from "../../db/schema";
 import { loadReportBusinessInfo, businessToday } from "../repositories/business-info";
 import { isDateLocked } from "../repositories/lock-date";
 import { addLockedSkip } from "./locked-skips";
@@ -31,7 +31,11 @@ import {
   clientBillingBlock,
   deletedClientIds,
   deliverIssuedInvoice,
+  errorText,
+  failedToday,
+  issuedCount,
   moreDue,
+  reportCutOff,
   RECURRING_ACTOR,
   nextIssueDate,
   parseFrequency,
@@ -117,16 +121,23 @@ export function dueRetainers(
     .from(retainers)
     .where(sourceId ? eq(retainers.sourceId, sourceId) : undefined)
     .all()
-    .filter((r) => isDueCandidate(r, deletedClients) && r.nextIssueDate!.slice(0, 10) <= today);
+    .filter((r) => {
+      if (!isDueCandidate(r, deletedClients)) return false;
+      const next = r.nextIssueDate!.slice(0, 10);
+      return next <= today && !failedToday(r, next, today);
+    });
 }
 
 /** When the alarm should next run for retainers: now if a period is due, else early on the next start. */
 export function retainersPendingAt(db: DatabaseClient, now = Date.now()): number | null {
   let earliest: string | null = null;
+  const today = businessToday(loadReportBusinessInfo(db));
   const deletedClients = deletedClientIds(db);
   for (const r of db.select().from(retainers).all()) {
     if (!isDueCandidate(r, deletedClients)) continue;
-    const d = r.nextIssueDate!.slice(0, 10);
+    const next = r.nextIssueDate!.slice(0, 10);
+    // A period that failed today is tried again tomorrow.
+    const d = failedToday(r, next, today) ? addDays(today, 1) : next;
     if (!earliest || d < earliest) earliest = d;
   }
   return scheduleAlarmAt(db, earliest, now);
@@ -140,6 +151,8 @@ export type RetainerIssueResult = {
   sent: boolean;
   sendError?: string;
   skipped?: "already-issued";
+  /** Invoices made by a run cut off before it counted them (reportCutOff). */
+  recoveredCount?: number;
 };
 
 /** Writes the period row; false when it already exists (the period was issued before). */
@@ -182,10 +195,10 @@ function feeLine(r: Retainer, periodStart: string, periodEnd: string) {
 
 /** Creates the invoice for one period of a retainer. Idempotent per (retainer, period start). */
 async function issuePeriod(
-  deps: Deps,
+  deps: Deps & { recordEvent?: RecordEvent },
   r: Retainer,
   periodStart: string,
-  opts: { send: boolean; invoiceDate?: string; recordEvent?: RecordEvent },
+  opts: { send: boolean; invoiceDate?: string; recordEvent?: RecordEvent; issuedBefore?: number },
 ): Promise<RetainerIssueResult> {
   const periodEnd = retainerPeriodEnd(r, periodStart);
   const base: RetainerIssueResult = {
@@ -195,21 +208,41 @@ async function issuePeriod(
     invoiceSourceId: null,
     sent: false,
   };
-  if (!claimPeriod(deps, r, periodStart, periodEnd)) return { ...base, skipped: "already-issued" };
+  if (!claimPeriod(deps, r, periodStart, periodEnd)) {
+    const made = deps.db
+      .select({ invoiceSourceId: retainerPeriods.invoiceSourceId })
+      .from(retainerPeriods)
+      .where(eqPeriod(r.sourceId, periodStart))
+      .get();
+    const recoveredCount = reportCutOff(
+      deps,
+      made?.invoiceSourceId ?? undefined,
+      { retainerSourceId: r.sourceId },
+      opts.recordEvent ?? deps.recordEvent,
+    );
+    return { ...base, skipped: "already-issued", recoveredCount };
+  }
   const issueDate = opts.invoiceDate ?? periodStart;
-  const invoice = withStoredAmounts(() =>
-    createTypedResource(deps.db, "invoices", {
-      clientSourceId: r.clientSourceId,
-      currencyCode: r.currencyCode ?? undefined,
-      createDate: issueDate,
-      dueDate: addDays(issueDate, DUE_DAYS),
-      status: "draft",
-      description: r.description || r.title || "Retainer",
-      notes: r.notes ?? undefined,
-      terms: r.terms ?? undefined,
-      lines: [feeLine(r, periodStart, periodEnd)],
-    }),
-  ) as Record<string, unknown> | undefined;
+  let invoice: Record<string, unknown> | undefined;
+  try {
+    invoice = withStoredAmounts(() =>
+      createTypedResource(deps.db, "invoices", {
+        clientSourceId: r.clientSourceId,
+        currencyCode: r.currencyCode ?? undefined,
+        createDate: issueDate,
+        dueDate: addDays(issueDate, DUE_DAYS),
+        status: "draft",
+        description: r.description || r.title || "Retainer",
+        notes: r.notes ?? undefined,
+        terms: r.terms ?? undefined,
+        lines: [feeLine(r, periodStart, periodEnd)],
+      }),
+    ) as Record<string, unknown> | undefined;
+  } catch (err) {
+    // Nothing was billed for this period: release it, so it is tried again, as a template's date is.
+    deps.db.delete(retainerPeriods).where(eqPeriod(r.sourceId, periodStart)).run();
+    throw err;
+  }
   const invoiceSourceId = invoice ? String(invoice.sourceId) : null;
   deps.db
     .update(retainerPeriods)
@@ -224,6 +257,7 @@ async function issuePeriod(
   audit.watch("invoices", invoiceSourceId);
   const delivered = await deliverIssuedInvoice(deps, invoiceSourceId, {
     send: opts.send,
+    issuedBefore: opts.issuedBefore,
     clientSourceId: r.clientSourceId,
     includePdf: rawOf(r).include_pdf !== false,
     retainerSourceId: r.sourceId,
@@ -244,7 +278,14 @@ function eqPeriod(retainerSourceId: string, periodStart: string) {
  * Moves a retainer on past `issued` new periods. `before` is the retainer when they were started: while
  * they were emailed it may have been paused, edited or invoiced by hand, and that stays.
  */
-function advance(db: DatabaseClient, before: Retainer, nextStart: string, issued: number) {
+function advance(
+  db: DatabaseClient,
+  before: Retainer,
+  nextStart: string,
+  issued: number,
+  /** The period whose invoice couldn't be made: tried again tomorrow (failedToday). */
+  failed: { issueDate: string; failedOn: string; message: string } | null,
+) {
   const r = loadRetainer(db, before.sourceId) ?? before;
   const next = r.nextIssueDate === before.nextIssueDate ? nextStart : r.nextIssueDate;
   const raw = rawOf(r);
@@ -253,6 +294,8 @@ function advance(db: DatabaseClient, before: Retainer, nextStart: string, issued
   const finished = total > 0 && count >= total;
   raw.next_issue_date = finished ? null : next;
   raw.occurrences = count;
+  delete raw.issue_error;
+  if (failed) raw.issue_error = failed;
   db.update(retainers)
     .set({
       nextIssueDate: finished ? null : next,
@@ -334,6 +377,7 @@ export async function runRetainer(
     rawOf(r).send_email === true &&
     !moreDue(deps.db, dates, next, today, already, total);
   const results: RetainerIssueResult[] = [];
+  let failed: { issueDate: string; error: unknown } | null = null;
   for (let i = 0; i < dates.length; i++) {
     // A missed period in locked books (Settings → Accounting) isn't back-dated into the closed period.
     if (isDateLocked(deps.db, dates[i])) {
@@ -348,15 +392,45 @@ export async function runRetainer(
       next = dates[i];
       break;
     }
-    results.push(
-      await issuePeriod(deps, r, dates[i], {
-        send: sendAutomatically && i === dates.length - 1,
-        recordEvent: opts.recordEvent,
-      }),
-    );
+    try {
+      results.push(
+        await issuePeriod(deps, r, dates[i], {
+          send: sendAutomatically && i === dates.length - 1,
+          issuedBefore: i === dates.length - 1 ? issuedCount(results) : 0,
+          recordEvent: opts.recordEvent,
+        }),
+      );
+    } catch (error) {
+      failed = { issueDate: dates[i], error };
+      next = dates[i];
+      break;
+    }
   }
-  advance(deps.db, r, next, results.filter((x) => x.invoiceSourceId).length);
+  advance(
+    deps.db,
+    r,
+    next,
+    issuedCount(results),
+    failed && {
+      issueDate: failed.issueDate,
+      failedOn: today,
+      message: errorText(failed.error),
+    },
+  );
+  if (failed) throw failed.error;
   return results;
+}
+
+/** The client a retainer bills, for messages to the owner. */
+function clientLabel(deps: Deps, r: Retainer): string {
+  const client = r.clientSourceId
+    ? deps.db
+        .select({ organization: clients.organization })
+        .from(clients)
+        .where(eq(clients.sourceId, r.clientSourceId))
+        .get()
+    : undefined;
+  return client?.organization || r.title || "a client";
 }
 
 /** Retainers processed per alarm step (matching recurring invoices). */
@@ -395,9 +469,13 @@ export async function runRetainersStep(
         });
       }
     } catch (err) {
-      deps.recordEvent("retainer.error", "recurring", {
+      deps.recordEvent("recurring.error", "recurring", {
+        // Saving runs the scheduler too. Its failure must reach the member who saved.
+        userSourceId: null,
         retainerSourceId: r.sourceId,
-        message: (err instanceof Error ? err.message : String(err)).slice(0, 300),
+        clientSourceId: r.clientSourceId,
+        label: clientLabel(deps, r),
+        message: errorText(err),
       });
     }
   }
@@ -416,7 +494,7 @@ function loadRetainer(db: DatabaseClient, sourceId: string): Retainer | undefine
  * retainer on. Refuses a period that hasn't started yet unless `early: true`.
  */
 export async function generateRetainerInvoice(
-  deps: Deps,
+  deps: Deps & { recordEvent?: RecordEvent },
   sourceId: string,
   body: { early?: unknown },
   today = businessToday(loadReportBusinessInfo(deps.db)),
@@ -440,7 +518,7 @@ export async function generateRetainerInvoice(
   const issued = await issuePeriod(deps, r, periodStart, { send: false, invoiceDate: today });
   const nextStart = issued.periodEnd;
   // Already issued (say by the alarm a moment ago): move on so the next call bills the next period.
-  advance(deps.db, r, nextStart, issued.invoiceSourceId ? 1 : 0);
+  advance(deps.db, r, nextStart, issuedCount([issued]), null);
   if (!issued.invoiceSourceId)
     return {
       ok: false,

@@ -30,8 +30,8 @@ import { paymentTermsDaysFor } from "../repositories/payment-terms";
 import { trackAutomaticChanges } from "../audit/record-changes";
 import { and, eq, sql } from "drizzle-orm";
 import type { DatabaseClient, SqliteDatabase } from "../../db/client";
-import { clients, recurringProfiles } from "../../db/schema";
-import { autoBillInvoice } from "../payments/saved-cards";
+import { clients, invoices, recurringProfiles } from "../../db/schema";
+import { autoBillInvoice, isDraftInvoice } from "../payments/saved-cards";
 import { oneAtATime } from "../payments/charge-lock";
 import type { AutoBillResult } from "../payments/saved-cards";
 import { loadReportBusinessInfo, businessToday } from "../repositories/business-info";
@@ -52,6 +52,7 @@ import { fromThousandths, toThousandths } from "../../shared/money";
 import { unbilledExpenseLines } from "../../shared/project-expenses";
 import type { ProjectExpenseRow } from "../../shared/project-expenses";
 import { clientDocumentLocale } from "../document-locale";
+import { perDatabase } from "../runtime/per-database";
 import { readSettings } from "../settings-store";
 import { sendEmail } from "../services/email-service";
 import type { StripeConfig } from "../stripe";
@@ -326,7 +327,10 @@ export function dueProfiles(
     .from(recurringProfiles)
     .where(sourceId ? eq(recurringProfiles.sourceId, sourceId) : undefined)
     .all()
-    .filter((p) => isActive(p, deletedClients) && p.nextDate! <= today && !failedToday(p, today));
+    .filter(
+      (p) =>
+        isActive(p, deletedClients) && p.nextDate! <= today && !failedToday(p, p.nextDate, today),
+    );
 }
 
 /**
@@ -340,7 +344,7 @@ export function recurringPendingAt(db: DatabaseClient, now = Date.now()): number
   for (const p of db.select().from(recurringProfiles).all()) {
     if (!isActive(p, deletedClients)) continue;
     // A date that failed today is tried again tomorrow.
-    const date = failedToday(p, today) ? addDays(today, 1) : p.nextDate!;
+    const date = failedToday(p, p.nextDate, today) ? addDays(today, 1) : p.nextDate!;
     if (!earliest || date < earliest) earliest = date;
   }
   return scheduleAlarmAt(db, earliest, now);
@@ -394,6 +398,8 @@ export type IssueResult = {
   /** Why it wasn't emailed when the template sends automatically (left as a draft). */
   sendError?: string;
   skipped?: "already-issued";
+  /** Invoices made by a run cut off before it counted them (reportCutOff). */
+  recoveredCount?: number;
   /** What happened when the template auto-bills the client's saved card. */
   autoBill?: AutoBillResult;
   /** Client credit applied to the new invoice (Settings → Recurring Templates), e.g. "25.00". */
@@ -577,7 +583,13 @@ async function issueOne(
   deps: Deps,
   profile: Profile,
   issueDate: string,
-  opts: { send: boolean; autoBill?: boolean; locale: string; recordEvent?: RecordEvent },
+  opts: {
+    send: boolean;
+    autoBill?: boolean;
+    locale: string;
+    recordEvent?: RecordEvent;
+    issuedBefore?: number;
+  },
 ): Promise<IssueResult> {
   const base: IssueResult = {
     profileSourceId: profile.sourceId,
@@ -585,8 +597,15 @@ async function issueOne(
     invoiceSourceId: null,
     sent: false,
   };
-  if (!claimRun(deps.sqlite, "recurring_runs", profile.sourceId, issueDate))
-    return { ...base, skipped: "already-issued" };
+  if (!claimRun(deps.sqlite, "recurring_runs", profile.sourceId, issueDate)) {
+    const recoveredCount = reportCutOff(
+      deps,
+      alreadyIssuedToday(deps.sqlite, profile.sourceId, issueDate)?.invoiceSourceId,
+      { profileSourceId: profile.sourceId },
+      opts.recordEvent,
+    );
+    return { ...base, skipped: "already-issued", recoveredCount };
+  }
 
   // Placeholders are filled in the client's language ("Période décembre 2026" for a French client),
   // like the rest of the invoice; otherwise in the business's locale.
@@ -650,6 +669,7 @@ async function issueOne(
   }
   const delivered = await deliverIssuedInvoice(deps, invoiceSourceId, {
     send: opts.send,
+    issuedBefore: opts.issuedBefore,
     autoBill: opts.autoBill,
     clientSourceId: profile.clientSourceId,
     includePdf: profile.includePdf !== false,
@@ -700,6 +720,57 @@ export const RECURRING_ACTOR = "System (recurring)";
 
 type Delivered = Pick<IssueResult, "sent" | "sendError" | "autoBill" | "creditApplied">;
 
+/** Invoices being delivered now. One marked as being delivered but not in here was cut off. */
+const deliveringIn = perDatabase(() => new Set<string>());
+
+/** Marks an invoice as being delivered (since when) in its raw JSON, or takes the mark off. */
+function markDelivering(db: DatabaseClient, invoiceSourceId: string, count: number): void {
+  db.update(invoices)
+    .set({
+      rawJson: count
+        ? sql`json_set(COALESCE(${invoices.rawJson}, '{}'), '$.delivering_since', ${new Date().toISOString()}, '$.delivering_count', ${count})`
+        : sql`json_remove(${invoices.rawJson}, '$.delivering_since', '$.delivering_count')`,
+    })
+    .where(eq(invoices.sourceId, invoiceSourceId))
+    .run();
+}
+
+/**
+ * A run found its invoice made already. When the run that made it was cut off while delivering it (the
+ * Worker restarted), the invoice is a draft nobody knows about: the owner is told, once. It isn't
+ * emailed again, since the client may have it. Returns the number of uncounted invoices, including
+ * earlier drafts made in the same catch-up run.
+ */
+export function reportCutOff(
+  deps: Deps,
+  invoiceSourceId: string | undefined,
+  source: { profileSourceId: string } | { retainerSourceId: string },
+  recordEvent?: RecordEvent,
+): number {
+  if (!invoiceSourceId || deliveringIn(deps.db).has(invoiceSourceId)) return 0;
+  const inv = deps.db.select().from(invoices).where(eq(invoices.sourceId, invoiceSourceId)).get();
+  if (!inv || !isRecord(inv.rawJson) || !inv.rawJson.delivering_since) return 0;
+  const count = Number(inv.rawJson.delivering_count) || 1;
+  markDelivering(deps.db, invoiceSourceId, 0);
+  if (inv.visibilityState || !isDraftInvoice(inv)) return count;
+  recordEvent?.("recurring.send_failed", "recurring", {
+    ...source,
+    invoiceSourceId,
+    interrupted: true,
+    // A repeat click only discovered the interruption. The member still needs the notice.
+    userSourceId: null,
+    message:
+      "BosBooks was interrupted while sending it, so it isn't known whether the client got the email.",
+  });
+  return count;
+}
+
+export function issuedCount(
+  results: Pick<IssueResult, "invoiceSourceId" | "recoveredCount">[],
+): number {
+  return results.reduce((count, r) => count + (r.invoiceSourceId ? 1 : (r.recoveredCount ?? 0)), 0);
+}
+
 /**
  * Delivers an invoice issued on schedule: applies the client's credits (when that's on), charges
  * the saved card (autoBill), then emails it and marks it sent (send), or leaves it a draft. A failed
@@ -718,8 +789,28 @@ export async function deliverIssuedInvoice(
     retainerSourceId?: string;
     /** The template's own recipients and message (templateEmail). */
     email?: { toEmail?: string; ccEmail?: string; subject?: string; body?: string };
+    issuedBefore?: number;
     recordEvent?: RecordEvent;
   },
+): Promise<Delivered> {
+  const delivering = deliveringIn(deps.db);
+  if (opts.send) {
+    delivering.add(invoiceSourceId);
+    markDelivering(deps.db, invoiceSourceId, (opts.issuedBefore ?? 0) + 1);
+  }
+  try {
+    const delivered = await deliver(deps, invoiceSourceId, opts);
+    if (opts.send) markDelivering(deps.db, invoiceSourceId, 0);
+    return delivered;
+  } finally {
+    delivering.delete(invoiceSourceId);
+  }
+}
+
+async function deliver(
+  deps: Deps,
+  invoiceSourceId: string,
+  opts: Parameters<typeof deliverIssuedInvoice>[2],
 ): Promise<Delivered> {
   const result: Delivered = { sent: false };
   const source = opts.retainerSourceId
@@ -831,6 +922,7 @@ export async function runProfile(
       results.push(
         await issueOne(deps, profile, dates[i], {
           send: Boolean(profile.sendEmail) && latest,
+          issuedBefore: latest ? issuedCount(results) : 0,
           autoBill: Boolean(profile.autoBill) && latest,
           locale,
           recordEvent: opts.recordEvent,
@@ -846,7 +938,7 @@ export async function runProfile(
   // edited or invoiced by hand. Dates moved meanwhile stay (one already issued isn't issued twice).
   const now = profileRow(deps.db, profile.sourceId) ?? profile;
   const moved = now.nextDate !== profile.nextDate;
-  const issued = (now.occurrences ?? 0) + results.filter((r) => r.invoiceSourceId).length;
+  const issued = (now.occurrences ?? 0) + issuedCount(results);
   const total = now.totalOccurrences ?? 0;
   const finished = !failed && total > 0 && issued >= total;
   const due = failed ? failed.issueDate : (stoppedAt ?? next);
@@ -904,7 +996,7 @@ function profileRow(db: DatabaseClient, sourceId: string): Profile | undefined {
   return db.select().from(recurringProfiles).where(eq(recurringProfiles.sourceId, sourceId)).get();
 }
 
-function errorText(err: unknown): string {
+export function errorText(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 300);
 }
 
@@ -912,10 +1004,14 @@ function errorText(err: unknown): string {
  * The issue date that failed today (rawJson.issue_error), so the scheduler waits until tomorrow to
  * try it again rather than retrying every few seconds. Saving the template clears it.
  */
-function failedToday(p: Profile, today: string): boolean {
+export function failedToday(
+  p: { rawJson: unknown },
+  nextDate: string | null,
+  today: string,
+): boolean {
   const raw = isRecord(p.rawJson) ? p.rawJson : {};
   const e = isRecord(raw.issue_error) ? raw.issue_error : null;
-  return Boolean(e && e.failedOn === today && e.issueDate === p.nextDate);
+  return Boolean(e && e.failedOn === today && e.issueDate === nextDate);
 }
 
 /** The client a template bills, for messages to the owner. */
@@ -1102,6 +1198,9 @@ export async function generateNow(
     locale,
     recordEvent,
   });
+  // A repeat click can discover the interrupted delivery before the alarm does.
+  if (!result.skipped || result.recoveredCount)
+    advanceGenerated(deps, profile, today, result.recoveredCount || 1);
   if (result.skipped)
     throw Object.assign(new Error("An invoice was already issued from this template today"), {
       status: 409,
@@ -1109,6 +1208,11 @@ export async function generateNow(
       // the editor's "issue it now" (#574), and the editor then opens that invoice instead.
       details: alreadyIssuedToday(deps.sqlite, profileSourceId, today),
     });
+  return result;
+}
+
+function advanceGenerated(deps: Deps, profile: Profile, today: string, count: number) {
+  const profileSourceId = profile.sourceId;
   // Counts as one of the template's invoices. When the next issue date is today, this is that run,
   // so the schedule moves on to the next date. When it is already past (a template dated in the past,
   // or paused through its dates), this invoice stands in for those missed dates too: the schedule
@@ -1118,7 +1222,7 @@ export async function generateNow(
   // it, while this invoice was emailed or charged.
   const now = profileRow(deps.db, profileSourceId) ?? profile;
   const raw = isRecord(now.rawJson) ? now.rawJson : {};
-  const issued = (now.occurrences ?? 0) + 1;
+  const issued = (now.occurrences ?? 0) + count;
   const total = now.totalOccurrences ?? 0;
   const finished = total > 0 && issued >= total;
   const anchorDay = Number(raw.anchor_day) || parseISO(now.nextDate ?? "")?.d;
@@ -1133,12 +1237,12 @@ export async function generateNow(
     .set({
       occurrences: issued,
       nextDate: finished ? null : next,
+      rawJson: { ...raw, occurrences_to_date: issued, next_date: finished ? null : next },
       status: finished ? "completed" : now.status,
     })
     .where(eq(recurringProfiles.sourceId, profileSourceId))
     .run();
   if (finished) recordRecurringHistory(deps.db, [profileSourceId], today);
-  return result;
 }
 
 export function getInvoiceFor(db: DatabaseClient, invoiceSourceId: string) {
