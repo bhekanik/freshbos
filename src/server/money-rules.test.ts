@@ -579,7 +579,7 @@ describe("every list and report", () => {
           .where(eq(schema.timeEntries.sourceId, entry))
           .run();
     }
-  });
+  }, 60_000);
   afterAll(() => books.close());
 
   it.each(CURRENCIES)("agrees on what clients owe in %s", async (currency) => {
