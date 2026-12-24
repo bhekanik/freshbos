@@ -126,7 +126,9 @@ pnpm run seed:demo  # optional: fill an empty install with fictional demo data
 
 ## Updating
 
-Owners and admins see a banner when a new release is out (and get an email for security releases when email is set up), and your copy gets a weekly **Update Freshbos** pull request: merge it to deploy. See [docs/updating.md](docs/updating.md).
+Owners and admins with Settings access see a banner for new releases. With email enabled, they also get security release alerts.
+
+If you used **Deploy to Cloudflare**, the **Update Freshbos** workflow checks weekly for releases. Verify that the update pull request comes from your own `freshbos-update` branch before merging it to deploy. For command-line installs, [update and redeploy from the CLI](docs/updating.md#if-you-deployed-with-the-cli).
 
 ## Docs
 
