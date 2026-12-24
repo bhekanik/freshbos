@@ -226,10 +226,7 @@ export function ItemsPage() {
 
   // Map serviceSourceId -> rate details from /api/resources/serviceRates
   const serviceRateMap = useMemo(() => {
-    const map = new Map<
-      string,
-      { rate: number; rateStr: string; currency: string; rateSourceId: string }
-    >();
+    const map = new Map<string, { rate: number; currency: string; rateSourceId: string }>();
     for (const sr of serviceRatesQuery.data ?? []) {
       const raw = (sr.rawJson ?? {}) as any;
       const svcId = String(
@@ -251,7 +248,6 @@ export function ItemsPage() {
       if (svcId) {
         map.set(svcId, {
           rate: rateNum,
-          rateStr: rateNum.toFixed(2),
           currency,
           rateSourceId: sr.sourceId,
         });
