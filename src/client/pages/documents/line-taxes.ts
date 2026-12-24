@@ -13,6 +13,12 @@ function rate(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** A stored line's quantity: 1 when it has none. A quantity of 0 is kept, since it bills nothing. */
+export function lineQty(l: Raw): number {
+  const qty = l.qty ?? l.quantity;
+  return qty === undefined || qty === null || qty === "" ? 1 : rate(qty);
+}
+
 /** Tax percent for tax slot 1 or 2 of a stored line. */
 export function lineTaxPercent(l: Raw, slot: 1 | 2): number {
   return rate(l[`taxPercent${slot}`] ?? l[`taxRate${slot}`] ?? l[`taxAmount${slot}`]);
