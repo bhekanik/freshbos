@@ -345,6 +345,12 @@ it("duplicates invoices and credits with their original tax rounding", async () 
   expect([fromForm.amount, copy.amount, copyCredit.amount]).toEqual(["21.21", "21.21", "21.21"]);
 });
 
+it("duplicates an imported credit at its original rates", async () => {
+  importDocument("creditNotes", 2280, [line(1010, qst), line(1010, qst)]);
+  const copy = await api("POST", "resources/creditNotes/3/actions/duplicate", {});
+  expect(copy.amount).toBe("22.80");
+});
+
 it("reads the taxes of an imported credit note as rates, not dollars", () => {
   expect(importDocument("creditNotes", 112_000, [line(100_000, both)])).toEqual({
     GST: [-100_000, -5000],
