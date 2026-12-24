@@ -94,6 +94,20 @@ it.each(["USD", "JPY", "KWD"])("two taxes, compound and fixed ones in %s", (curr
   expect(wrong.slice(0, 5)).toEqual([]);
 });
 
+it("adds a compound rate on top of a typed primary tax in either slot", () => {
+  const levy = { name: "Levy", amount: "5.00", percent: null };
+  const qst = { name: "QST", amount: "", percent: "10" };
+  for (const taxes of [
+    [levy, qst],
+    [qst, levy],
+  ]) {
+    const api = expenseAmounts(100, false, taxes, isCompound, "USD");
+    expect(api.total).toBe(115.5);
+    const form = expenseTaxesForEntry("100", taxes, false, isCompound, "USD");
+    expect(form.map((t) => Number(t.amount))).toEqual(api.taxes.map((t) => t.amount));
+  }
+});
+
 it("rounds a half up, as the tax and not as the subtotal", () => {
   // 0.09 at 20% is 1.5 cents of tax and 7.5 of subtotal.
   expect(both("0.09", [{ name: "VAT", percent: "20", amount: "" }], "USD")).toEqual({

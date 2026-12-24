@@ -3370,14 +3370,27 @@ function ExpenseForm({
                       ariaLabel={`Tax ${idx + 1} amount`}
                       value={t.amount}
                       currency={f.currencyCode}
-                      onChange={(val) =>
-                        setF((s) => ({
-                          ...s,
-                          taxes: s.taxes.map((item, i) =>
-                            i === idx ? { ...item, amount: val } : item,
-                          ),
-                        }))
-                      }
+                      onChange={(val) => {
+                        const taxes = f.taxes.map((item, i) =>
+                          i === idx ? { ...item, amount: val } : item,
+                        );
+                        // Refresh a dependent rate, but keep an amount overridden on the receipt.
+                        const other = 1 - idx;
+                        const calculated = (lines: ExpenseTaxEntry[]) =>
+                          withExpenseTaxAmounts(
+                            baseAmount,
+                            lines,
+                            isCompound,
+                            f.amountIncludesTax,
+                            f.currencyCode,
+                          );
+                        const refresh =
+                          !Number(t.percent) &&
+                          Number(taxes[other]?.percent) > 0 &&
+                          typedAmount(taxes[other].amount) ===
+                            typedAmount(calculated(f.taxes)[other].amount);
+                        set("taxes", refresh ? calculated(taxes) : taxes);
+                      }}
                     />
                     <button
                       type="button"

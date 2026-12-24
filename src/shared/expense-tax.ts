@@ -52,9 +52,16 @@ function amountsOn(
   isCompound: IsCompound,
   currency?: Currency,
 ): number[] {
+  // The rate calculation adds a rated primary itself. Include a fixed primary in its base.
+  const { compounded, swap } = lineCompounding(
+    { taxName1: taxes[0]?.name, taxName2: taxes[1]?.name },
+    isCompound,
+  );
+  const primary = taxes[swap ? 1 : 0];
+  const fixedBase = compounded && !rateOf(primary) ? cents(primary.amount, currency) : 0;
   const byRate = taxesOnAmountMinor(
-    subtotalMinor,
-    taxes.map((t) => ({ name: t.name, percent: t.percent })),
+    subtotalMinor + fixedBase,
+    taxes.map((t) => ({ name: t.name, percent: rateOf(t) })),
     isCompound,
     currency,
   );
