@@ -1535,13 +1535,23 @@ export function unwrapBody(body: Body, resource?: string): Body {
   const keep = resource ? INNER_OBJECT_FIELDS[resource] : undefined;
   const keys = keep ? WRAPPER_KEYS.filter((k) => !keep.has(k)) : WRAPPER_KEYS;
   const wrapper = keys.find((key) => isRecord(body[key]));
-  if (!wrapper) return body;
+  if (!wrapper) return withUpperCurrency(body);
   const flat: Body = { ...body, ...(body[wrapper] as Body) };
   const innerKeep = keep ?? (wrapper === "bill" ? INNER_OBJECT_FIELDS.bills : undefined);
   for (const key of keys) {
     if (!innerKeep?.has(key) && isRecord(flat[key])) delete flat[key];
   }
-  return flat;
+  return withUpperCurrency(flat);
+}
+
+/** The body with its currency codes in capitals, so "usd" and "USD" are never two currencies. */
+function withUpperCurrency(body: Body): Body {
+  const next: Body = { ...body };
+  for (const key of ["currencyCode", "currency_code", "unitCostCurrencyCode"])
+    if (typeof next[key] === "string") next[key] = next[key].trim().toUpperCase();
+  if (isRecord(next.amount) && typeof next.amount.code === "string")
+    next.amount = { ...next.amount, code: next.amount.code.trim().toUpperCase() };
+  return next;
 }
 
 function matchesVisibility(
@@ -5730,7 +5740,10 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
     .filter((c) => (c.visibilityState ?? 0) === 0);
 
   const today = businessToday(loadReportBusinessInfo(db));
-  const defaultCurr = client.currencyCode || baseCurrency;
+  // In capitals: records saved before "usd" was stored as USD count with the others.
+  const codeOf = (code: string | null) =>
+    (code || client.currencyCode || baseCurrency).toUpperCase();
+  const defaultCurr = codeOf(null);
 
   const draftByCurr = new Map<string, number>();
   const outByCurr = new Map<string, number>();
@@ -5739,7 +5752,7 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
   const creditByCurr = new Map<string, number>();
 
   for (const inv of clientInvs) {
-    const curr = inv.currencyCode || defaultCurr;
+    const curr = codeOf(inv.currencyCode);
     const amt = num(inv.amount);
     const out = num(inv.outstanding);
     const isDraft =
@@ -5763,7 +5776,7 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
   }
 
   for (const cn of activeCredits) {
-    const curr = cn.currencyCode || defaultCurr;
+    const curr = codeOf(cn.currencyCode);
     const rem = num(cn.remainingAmount ?? cn.amount);
     if (rem > 0) {
       creditByCurr.set(curr, (creditByCurr.get(curr) ?? 0) + rem);
@@ -8236,8 +8249,9 @@ function createTypedResourceImpl(
       const clientRow = clientSourceId
         ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
         : undefined;
-      const currency =
-        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency
+      ).toUpperCase();
       const givenInvoiceNumber = str(body.invoiceNumber ?? body.invoice_number);
       // As in FreshBooks, a number is used once, archived and deleted invoices included (#509).
       if (givenInvoiceNumber) assertDocumentNumberFree(db, "invoices", givenInvoiceNumber);
@@ -8514,8 +8528,9 @@ function createTypedResourceImpl(
       const clientRow = clientSourceId
         ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
         : undefined;
-      const currency =
-        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency
+      ).toUpperCase();
       const givenEstimateNumber = str(body.estimateNumber ?? body.estimate_number);
       // As in FreshBooks, a number is used once, archived and deleted estimates included (#509).
       if (givenEstimateNumber) assertDocumentNumberFree(db, "estimates", givenEstimateNumber);
@@ -8746,13 +8761,14 @@ function createTypedResourceImpl(
             .where(eq(invoices.sourceId, invoiceSourceId))
             .get()?.currencyCode
         : null;
-      const currency =
+      const currency = (
         str(
           body.currencyCode ??
             body.currency_code ??
             (isRecord(body.amount) ? body.amount.code : null) ??
             invoiceCurrency,
-        ) ?? baseCurrency;
+        ) ?? baseCurrency
+      ).toUpperCase();
       // A fraction in a whole-unit currency is accepted only as the exact residue left to settle
       // (checked below, once the invoice and credit are known; #508).
       const residue = isWholeUnitResidue(moneyInput(body.amount), currency);
@@ -9517,10 +9533,11 @@ function createTypedResourceImpl(
       const dueDate = str(body.dueDate ?? body.due_date) ?? issueDate;
       if (dueDate < issueDate) throw httpError(400, "The due date can't be before the issue date");
       const vendorRaw = vendorRow && isRecord(vendorRow.rawJson) ? vendorRow.rawJson : {};
-      const currency =
+      const currency = (
         str(body.currencyCode ?? body.currency_code) ??
         str(vendorRaw.currency_code) ??
-        baseCurrency;
+        baseCurrency
+      ).toUpperCase();
       // Subtotal and tax are kept apart (#160), as in FreshBooks: the bill posts its cost and its
       // recoverable tax separately, like a paid expense. `amount` is the total with tax.
       const money = billMoneyFromBody(db, body, currency);
@@ -9702,8 +9719,11 @@ function createTypedResourceImpl(
       const clientSourceId = requestedClient ?? sourceInvoice?.clientSourceId ?? null;
       const creditNumber = str(body.creditNumber ?? body.credit_number) ?? nextCreditNumber(db);
       const creditType = str(body.creditType ?? body.credit_type) ?? "goodwill";
-      const currency =
-        str(body.currencyCode ?? body.currency_code) ?? sourceInvoice?.currencyCode ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code) ??
+        sourceInvoice?.currencyCode ??
+        baseCurrency
+      ).toUpperCase();
 
       // Creating a credit note from an invoice defaults each line's project from the source
       // invoice line (or invoice-level project) when that project is valid for the client/currency.
@@ -12509,7 +12529,9 @@ function updateTypedResourceImpl(
       // An imported bill keeps what FreshBooks says was paid (see ensureBillPaidElsewhere).
       const paidElsewhereMinor = ensureBillPaidElsewhere(db, sourceId);
       const paidMinor = recordedBillPaidMinor(db, sourceId) + paidElsewhereMinor;
-      const prevCurrency = String(existing.currencyCode ?? prevRaw.currency_code ?? baseCurrency);
+      const prevCurrency = String(
+        existing.currencyCode ?? prevRaw.currency_code ?? baseCurrency,
+      ).toUpperCase();
       const currencyKey = sent("currencyCode", "currency_code");
       let currency = prevCurrency;
       if (currencyKey) {
@@ -14062,8 +14084,11 @@ function generateInvoiceFromTime(
     ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
     : undefined;
   // The invoice's currency: its lines round as it does (whole yen, fils for KWD, #616).
-  const currencyCode =
-    str(body.currencyCode) ?? client?.currencyCode ?? loadReportBusinessInfo(db).baseCurrency;
+  const currencyCode = (
+    str(body.currencyCode) ??
+    client?.currencyCode ??
+    loadReportBusinessInfo(db).baseCurrency
+  ).toUpperCase();
 
   // An override rate is an hourly rate: whole cents, like every hourly rate (HOURLY_RATE_DECIMALS).
   const explicitRate = normalizeHourlyRate(num(body.rate)) || null;

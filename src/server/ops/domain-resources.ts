@@ -1310,9 +1310,10 @@ async function updateResource(ctx: OpContext, input: z.infer<typeof UpdateResour
         );
       status = manualAccountStatus(body.status, current ?? "manual");
     }
-    const currencyCode = stringOrNull(
-      body.currencyCode ?? body.currency_code ?? existingRecord.currencyCode,
-    );
+    const currencyCode =
+      stringOrNull(
+        body.currencyCode ?? body.currency_code ?? existingRecord.currencyCode,
+      )?.toUpperCase() ?? null;
     const accountType = stringOrNull(
       body.accountType ?? body.account_type ?? existingRecord.accountType,
     );
@@ -1423,7 +1424,8 @@ async function updateResource(ctx: OpContext, input: z.infer<typeof UpdateResour
     // An expense match replaces any other match (payment, transfer, ...).
     if (newExpenseMatch && newExpenseMatch !== existingRecord.matchedExpenseSourceId)
       assertExpenseUnmatched(db, newExpenseMatch, sourceId);
-    const currencyCode = stringOrNull(body.currencyCode ?? existingRecord.currencyCode);
+    const currencyCode =
+      stringOrNull(body.currencyCode ?? existingRecord.currencyCode)?.toUpperCase() ?? null;
     const amount =
       body.amount !== undefined
         ? storedMoney(Number(body.amount) || 0, currencyCode)
