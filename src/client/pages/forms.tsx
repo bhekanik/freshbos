@@ -3254,6 +3254,7 @@ function ExpenseForm({
               onChange={(v) => set("description", v)}
               placeholder="What was this expense for?"
               full
+              multiline
             />
           </div>
 
@@ -4348,7 +4349,13 @@ export function ItemFormPage() {
             error={nameError}
           />
           <TextField label="SKU" value={f.sku} onChange={set("sku")} />
-          <TextField label="Description" value={f.description} onChange={set("description")} full />
+          <TextField
+            label="Description"
+            value={f.description}
+            onChange={set("description")}
+            full
+            multiline
+          />
           <Field label="Rate / Unit Cost">
             <MoneyInput
               currency={defaultCurrency()}
@@ -5494,7 +5501,13 @@ export function ItemEditPage() {
             error={nameError}
           />
           <TextField label="SKU" value={f.sku} onChange={set("sku")} />
-          <TextField label="Description" value={f.description} onChange={set("description")} full />
+          <TextField
+            label="Description"
+            value={f.description}
+            onChange={set("description")}
+            full
+            multiline
+          />
           <Field label="Rate / Unit Cost">
             <MoneyInput
               currency={defaultCurrency()}
@@ -5831,6 +5844,7 @@ export function AddPaymentPickerModal({ onClose }: { onClose: () => void }) {
         value={notes}
         onChange={setNotes}
         placeholder="Optional reference or check number"
+        multiline
       />
       <PaymentNotificationCheckbox checked={notifyClient} onChange={setNotifyClient} />
     </Modal>
@@ -6270,6 +6284,7 @@ export function PaymentModal({
         value={notes}
         onChange={setNotes}
         placeholder="e.g. Wire confirmation #"
+        multiline
       />
       {editing ? null : (
         <PaymentNotificationCheckbox checked={notifyClient} onChange={setNotifyClient} />

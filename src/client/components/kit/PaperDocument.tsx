@@ -2600,18 +2600,10 @@ export function PaperDocumentEditor({
                       boxSizing: "border-box",
                     }}
                   >
-                    <div
-                      style={{
-                        minWidth: 0,
-                        width: "100%",
-                        maxWidth: "100%",
-                        boxSizing: "border-box",
-                      }}
-                    >
+                    <div className="ui-paper-line-item">
                       <FreeTextCombobox
                         ariaLabel="Item name"
                         placeholder="Item name"
-                        style={{ marginBottom: 6 }}
                         inputStyle={{ fontWeight: 600 }}
                         value={line.name}
                         options={catalogOptions}
@@ -2627,18 +2619,14 @@ export function PaperDocumentEditor({
                         onPick={(opt) => applyCatalogChoice(idx, line, opt.value, opt.id)}
                         onChange={(val) => applyCatalogChoice(idx, line, val)}
                       />
-                      <input
-                        type="text"
-                        className="input"
+                      <textarea
+                        className="textarea"
                         placeholder="Optional line item description..."
                         style={{
                           fontSize: 12.5,
                           color: "#475569",
-                          height: 30,
-                          minWidth: 0,
-                          width: "100%",
-                          maxWidth: "100%",
-                          boxSizing: "border-box",
+                          minHeight: 50,
+                          padding: "6px 10px",
                         }}
                         value={line.description ?? ""}
                         onChange={(e) => updateLine(idx, { description: e.target.value })}

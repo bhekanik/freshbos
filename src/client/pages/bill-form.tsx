@@ -749,8 +749,9 @@ export function useBillForm({
               </div>
               <div className="bill-line-taxes">
                 <PhoneLabel>Description</PhoneLabel>
-                <input
-                  className="input"
+                <textarea
+                  className="input note-input"
+                  rows={1}
                   aria-label={`Description${n}`}
                   placeholder="Description"
                   value={l.description}
