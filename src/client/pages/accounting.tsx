@@ -12,7 +12,12 @@ import {
 } from "../lib/api";
 import type { GenericRow } from "../lib/api";
 import { changedFields } from "../lib/changed-fields";
-import { ListTable as DataTable, OnboardingBanner, StackedCell } from "../components/kit";
+import {
+  ListTable as DataTable,
+  NarrowRowSummary,
+  OnboardingBanner,
+  StackedCell,
+} from "../components/kit";
 import type { ListColumn } from "../components/kit";
 import { Loading, useMenuDismiss } from "../components/ui";
 import { TeamMemberModal } from "./forms";
@@ -1163,7 +1168,16 @@ export function JournalEntriesPage() {
       sortable: true,
       sortValue: (r) => r.date,
       render: (r) => (
-        <span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>{formatDate(r.date)}</span>
+        <>
+          <span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>{formatDate(r.date)}</span>
+          <NarrowRowSummary>
+            <span>
+              {r.debit > 0
+                ? `Debit ${money(r.debit, r.currency)}`
+                : `Credit ${money(r.credit, r.currency)}`}
+            </span>
+          </NarrowRowSummary>
+        </>
       ),
     },
     {

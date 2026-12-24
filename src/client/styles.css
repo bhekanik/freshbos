@@ -5842,7 +5842,8 @@ main.content:focus {
 }
 
 /* Lists: a row's amount and status under its first cell (NarrowRowSummary), on narrow screens only. */
-.list-narrow-summary {
+.list-narrow-summary,
+.btn.list-narrow-action {
   display: none;
 }
 /* A form or notice above a list's rows. */
@@ -5859,6 +5860,14 @@ main.content:focus {
     font-size: 13px;
     font-weight: 600;
     color: var(--ui-navy);
+  }
+  /* A client portal row's button, moved from its last cell, past the right edge, to its first. */
+  .btn.list-narrow-action {
+    display: inline-flex;
+    margin-top: 8px;
+  }
+  .btn.list-wide-action {
+    display: none;
   }
   /* As wide as the page (14px on each side), not as the table, and in place while it scrolls. */
   .list-notice {

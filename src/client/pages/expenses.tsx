@@ -5009,6 +5009,10 @@ export function BillsPage() {
                   </span>
                 )}
             </div>
+            <NarrowRowSummary>
+              <span>{money(Number(b.amount ?? raw.amount ?? 0), billCurrency(b))}</span>
+              <StatusBadge status={String(b.status ?? "unpaid")} />
+            </NarrowRowSummary>
           </div>
         );
       },
@@ -5972,6 +5976,12 @@ export function VendorsPage() {
           <div>
             <div className="ui-cell-primary">{String(v.title ?? raw.vendor_name ?? "—")}</div>
             {contact ? <div className="ui-cell-sub">{contact}</div> : null}
+            <NarrowRowSummary>
+              <span>
+                {formatCurrencyTotals(vendorOutstanding(v), v.currencyCode || baseCurrency)}{" "}
+                outstanding
+              </span>
+            </NarrowRowSummary>
           </div>
         );
       },

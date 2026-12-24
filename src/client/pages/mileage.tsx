@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { ListTable as DataTable } from "../components/kit";
+import { ListTable as DataTable, NarrowRowSummary } from "../components/kit";
 import type { ListColumn } from "../components/kit";
 import { Modal } from "../components/form-bits";
 import { PageHeader } from "../components/ui";
@@ -134,6 +134,9 @@ export function MileagePage() {
             <div className="ui-cell-sub">
               {[t.purpose, route].filter(Boolean).join(" · ") || "Business trip"}
             </div>
+            <NarrowRowSummary>
+              <span>{money(Number(t.amount), t.currency_code)}</span>
+            </NarrowRowSummary>
           </div>
         );
       },

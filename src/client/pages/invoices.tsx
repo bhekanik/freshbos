@@ -3943,6 +3943,10 @@ export function RecurringTemplatesPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <div className="cell-main">{cName}</div>
             <div className="cell-sub">{r.sourceNumber ?? r.sourceId}</div>
+            <NarrowRowSummary>
+              <span>{moneyCode(r.amount ?? 0, r.currencyCode ?? defaultCurrency())}</span>
+              <StatusBadge status={clientDeleted(r) ? "Stopped" : templateStatusLabel(r.status)} />
+            </NarrowRowSummary>
           </div>
         );
       },

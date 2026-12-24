@@ -38,6 +38,7 @@ import { DocumentComments } from "./documents/comments";
 import {
   FolderSubTabs,
   ListTable as DataTable,
+  NarrowRowSummary,
   OnboardingBanner,
   StackedCell,
 } from "../components/kit";
@@ -416,6 +417,15 @@ export function ProjectsPage() {
     setLogNote("");
   };
 
+  const unbilledText = (p: GenericRow) => {
+    const st = statsMap.get(String(p.sourceId));
+    const amount = st?.unbilledAmount ?? 0;
+    return `${formatDuration(st?.unbilledSeconds ?? 0)}${
+      amount > 0
+        ? ` (${money(amount, clientById.get(projectClientId(p))?.currencyCode || baseCurrency)})`
+        : ""
+    }`;
+  };
   const columns: ListColumn<GenericRow>[] = [
     {
       key: "name",
@@ -424,21 +434,28 @@ export function ProjectsPage() {
       sortable: true,
       sortValue: (p) => (p.title ?? "").toLowerCase(),
       render: (p) => (
-        <StackedCell
-          primary={
-            <span
-              style={{
-                borderBottom: "1px dashed var(--text-muted)",
-                paddingBottom: 1,
-                fontWeight: 500,
-                color: "var(--ui-navy)",
-              }}
-            >
-              {p.title ?? "Untitled"}
-            </span>
-          }
-          secondary={clientName(p)}
-        />
+        <>
+          <StackedCell
+            primary={
+              <span
+                style={{
+                  borderBottom: "1px dashed var(--text-muted)",
+                  paddingBottom: 1,
+                  fontWeight: 500,
+                  color: "var(--ui-navy)",
+                }}
+              >
+                {p.title ?? "Untitled"}
+              </span>
+            }
+            secondary={clientName(p)}
+          />
+          {(statsMap.get(String(p.sourceId))?.unbilledSeconds ?? 0) > 0 ? (
+            <NarrowRowSummary>
+              <span>{unbilledText(p)} unbilled</span>
+            </NarrowRowSummary>
+          ) : null}
+        </>
       ),
     },
     {
@@ -475,21 +492,11 @@ export function ProjectsPage() {
       subHeader: "Last Invoice",
       sortable: true,
       sortValue: (p) => statsMap.get(String(p.sourceId))?.unbilledSeconds ?? 0,
-      render: (p) => {
-        const st = statsMap.get(String(p.sourceId));
-        const unbilledSec = st?.unbilledSeconds ?? 0;
-        const unbilledAmt = st?.unbilledAmount ?? 0;
-        return (
-          <div>
-            <div style={{ fontWeight: 500, color: "var(--ui-navy)", fontSize: 14 }}>
-              {formatDuration(unbilledSec)}
-              {unbilledAmt > 0
-                ? ` (${money(unbilledAmt, clientById.get(projectClientId(p))?.currencyCode || baseCurrency)})`
-                : ""}
-            </div>
-          </div>
-        );
-      },
+      render: (p) => (
+        <div style={{ fontWeight: 500, color: "var(--ui-navy)", fontSize: 14 }}>
+          {unbilledText(p)}
+        </div>
+      ),
     },
     {
       key: "due",

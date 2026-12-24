@@ -20,6 +20,7 @@ import {
   usesQuotes,
 } from "../../shared/document-i18n";
 import type { DocumentStringKey, Translate } from "../../shared/document-i18n";
+import { NarrowRowSummary } from "../components/kit/NarrowRowSummary";
 import { Loading, onTabListKeyDown } from "../components/ui";
 import { formatDate, money } from "../lib/format";
 import {
@@ -1093,7 +1094,18 @@ function InvoiceTable({
                     ) : null}
                   </td>
                 ) : null}
-                <td>{inv.invoiceNumber || "—"}</td>
+                <td>
+                  {inv.invoiceNumber || "—"}
+                  <NarrowRowSummary>
+                    <span>
+                      {money(badge.paid ? inv.amount : inv.outstanding, inv.currencyCode, locale)}
+                    </span>
+                    <span className={`badge ${badge.tone}`}>{badge.label}</span>
+                  </NarrowRowSummary>
+                  <a className="btn list-narrow-action" href={inv.url}>
+                    {badge.paid ? t("view") : t("viewAndPay")}
+                  </a>
+                </td>
                 <td>{formatDate(inv.createDate, locale)}</td>
                 <td>{formatDate(inv.dueDate, locale)}</td>
                 <td>
@@ -1113,7 +1125,7 @@ function InvoiceTable({
                       onComments({ kind: "invoice", token: inv.token, number: inv.invoiceNumber })
                     }
                   />
-                  <a className="btn" href={inv.url}>
+                  <a className="btn list-wide-action" href={inv.url}>
                     {badge.paid ? t("view") : t("viewAndPay")}
                   </a>
                 </td>
@@ -1501,6 +1513,12 @@ function AgreementTable({
                 <div className="muted" style={{ fontSize: 12.5 }}>
                   {a.number}
                 </div>
+                <a
+                  className={`btn list-narrow-action${a.awaitingYou ? " primary" : ""}`}
+                  href={href}
+                >
+                  {a.awaitingYou ? t("agreementReviewAndSign") : t("view")}
+                </a>
               </td>
               <td>{a.sentAt ? formatDate(a.sentAt.slice(0, 10), locale) : "—"}</td>
               <td>
@@ -1517,7 +1535,7 @@ function AgreementTable({
                     {t("agreementSignedPdf")}
                   </a>
                 ) : null}{" "}
-                <a className={`btn${a.awaitingYou ? " primary" : ""}`} href={href}>
+                <a className={`btn list-wide-action${a.awaitingYou ? " primary" : ""}`} href={href}>
                   {a.awaitingYou ? t("agreementReviewAndSign") : t("view")}
                 </a>
               </td>
@@ -1603,6 +1621,15 @@ function EstimateTable({
                 <td>
                   {est.estimateNumber || "—"}
                   {est.isProposal ? <span className="muted"> ({t("proposal")})</span> : null}
+                  <NarrowRowSummary>
+                    <span>{money(est.amount, est.currencyCode, locale)}</span>
+                    <span className="badge gray">
+                      {statusKey ? t(statusKey) : cap(est.status) || t("statusSent")}
+                    </span>
+                  </NarrowRowSummary>
+                  <a className="btn list-narrow-action" href={est.url}>
+                    {t("view")}
+                  </a>
                 </td>
                 <td>{formatDate(est.createDate, locale)}</td>
                 <td>
@@ -1620,7 +1647,7 @@ function EstimateTable({
                       onComments({ kind: "estimate", token: est.token, number: est.estimateNumber })
                     }
                   />
-                  <a className="btn" href={est.url}>
+                  <a className="btn list-wide-action" href={est.url}>
                     {t("view")}
                   </a>
                 </td>
