@@ -470,6 +470,8 @@ export async function runRetainersStep(
       }
     } catch (err) {
       deps.recordEvent("recurring.error", "recurring", {
+        // Saving runs the scheduler too. Its failure must reach the member who saved.
+        userSourceId: null,
         retainerSourceId: r.sourceId,
         clientSourceId: r.clientSourceId,
         label: clientLabel(deps, r),

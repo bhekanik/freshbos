@@ -72,21 +72,21 @@ describe("a retainer period whose invoice fails once", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-01T12:00:00Z") });
     const { t, deps, client, bell, ownerMail } = await setup();
     const { runRetainersStep, retainersPendingAt } = await import("./retainers");
-    const retainer = any(
-      createTypedResource(t.db, "retainers", {
-        clientSourceId: client.sourceId,
-        title: "Monthly support",
-        startDate: today(),
-        frequency: "Monthly",
-        amount: 1500,
-      }),
-    );
     t.sqlite
       .prepare(
         "CREATE TRIGGER fail_once BEFORE INSERT ON invoices BEGIN SELECT RAISE(ABORT, 'disk full'); END",
       )
       .run();
-    await runRetainersStep(deps);
+    // Saving a retainer that starts today runs the scheduler inside the owner's request.
+    const saved = await t.request("POST", "/api/resources/retainers", {
+      clientSourceId: client.sourceId,
+      title: "Monthly support",
+      startDate: today(),
+      frequency: "Monthly",
+      amount: 1500,
+    });
+    expect(saved.status).toBe(201);
+    const retainer = saved.json.data;
     t.sqlite.prepare("DROP TRIGGER fail_once").run();
     const invoices = () => t.db.select().from(schema.invoices).all();
     expect(invoices()).toHaveLength(0);
