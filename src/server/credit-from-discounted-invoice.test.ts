@@ -26,6 +26,22 @@ const gst = { taxName1: "GST", taxPercent1: 5 };
 const qst = { taxName2: "QST", taxPercent2: 9.975 };
 const CASES: Array<[string, Record<string, unknown>, string]> = [
   [
+    "a line discounted to zero",
+    {
+      discountValue: 60,
+      lines: [
+        { name: "Work", qty: 1, unitCost: 100 },
+        { name: "Extra", qty: 1, unitCost: 0.01 },
+      ],
+    },
+    "40.00",
+  ],
+  [
+    "a discounted rate that cannot be expressed in four decimals",
+    { discountTotal: 0.01, lines: [{ name: "Labels", qty: 300, unitCost: 1 }] },
+    "299.99",
+  ],
+  [
     "stored compound tax after the tax settings change",
     {
       discountValue: 10,
@@ -124,6 +140,7 @@ describe("a credit made from an invoice", () => {
     expect(saved.amount).toBe(invoice.amount);
     const reopened = creditNoteToDrafts(saved);
     expect(creditDraftTotals(reopened, () => false, currency).total).toBe(Number(invoice.amount));
+    expect(creditDraftProblem(creditNoteToDrafts(copy), currency)).toBeNull();
   });
 
   it("keeps the quantity when the rate after the discount is exact", async () => {
@@ -137,6 +154,10 @@ describe("a credit made from an invoice", () => {
     });
     const drafts = creditDraftsFromInvoice(await api("GET", `resources/invoices/${sourceId}`));
     expect(drafts.map((l) => [l.name, l.qty, l.rate])).toEqual([["Work", "2", "45"]]);
+    const copy = await api("POST", "resources/creditNotes", { invoiceSourceId: sourceId });
+    expect(creditNoteToDrafts(copy).map((l) => [l.name, l.qty, l.rate])).toEqual([
+      ["Work", "2", "45"],
+    ]);
   });
 
   it("leaves a late fee out, and gives it none of the discount", async () => {
