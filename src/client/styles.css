@@ -4938,7 +4938,7 @@ input[data-refused]:focus {
   gap: 10px;
   align-items: start;
 }
-/* The chosen client's actions and Edit business details in the editor (#519). */
+/* The chosen client's actions and the business details link in the editor (#519). */
 .ui-paper-client-actions {
   display: flex;
   flex-wrap: wrap;
