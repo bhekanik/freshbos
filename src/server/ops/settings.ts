@@ -568,9 +568,12 @@ export const updateSection = defineOp({
     // Where the business's email goes (provider, server, sign-in, key, From address) is the Owner's
     // to change, with their password again (and two-factor code, when on): that mail also carries
     // sign-in links for the business's people (src/server/services/account-mail.ts). Admins still
-    // edit the templates, reply-to and signature. The page saves the whole section: unchanged values pass.
+    // edit the templates, reply-to and signature. Unchanged values pass.
     let previousEmailTransport: EmailTransportConfig | null = null;
     let changedEmailFields: string[] = [];
+    // The page sends the setup when it asks an Owner to confirm it; other saves leave it out.
+    const sendsTransport =
+      section === "emails" && EMAIL_TRANSPORT_FIELDS.some((field) => Object.hasOwn(body, field));
     if (section === "emails" && !Array.isArray(body)) {
       // Server-managed / computed fields and confirmation credentials: never saved with settings.
       const {
@@ -613,7 +616,7 @@ export const updateSection = defineOp({
       // an Owner saves Settings → Email to confirm a pre-existing / non-owner setup (#953).
       if (
         changed.length > 0 ||
-        (auth.member.role === "owner" && emailTransportNeedsOwnerReview(ctx.db))
+        (sendsTransport && auth.member.role === "owner" && emailTransportNeedsOwnerReview(ctx.db))
       ) {
         body = {
           ...body,
@@ -698,9 +701,9 @@ export const updateSection = defineOp({
     if (section === "business") await dropReplacedLogoCopy(ctx, beforeAll.business, data);
     // The Owner who changed where the business's email goes: recorded in the directory with the
     // setup it now has, where a restore can't rewrite it (account-mail.ts).
-    // Any save of this page by an Owner counts, unchanged too: that is how an Owner confirms a
-    // setup the directory has no record of (one from before the record was kept).
-    if (section === "emails" && auth.member.role === "owner")
+    // A save that sends the setup unchanged counts too: that is how an Owner confirms a setup the
+    // directory has no record of (one from before the record was kept).
+    if (sendsTransport && auth.member.role === "owner")
       await ctx.services.identity.noteMailTransportSaver(
         auth.userSourceId,
         emailTransportFingerprint(ctx.db),

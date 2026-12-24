@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { api, expect, test, today, uniq } from "./helpers";
+import { api, expect, OWNER, test, today, uniq } from "./helpers";
 
 /**
  * An edit form saves only what was changed on it. What it showed can be out of date by then: an
@@ -307,4 +307,178 @@ test("saving a client's notes keeps an address changed elsewhere", async ({ page
   const again = await read(page, "clients", client.sourceId);
   expect(again.rawJson.p_street).toBe("3 New Street");
   expect(again.rawJson.note ?? again.note).toBe("Prefers phone");
+});
+
+test("editing a contact's phone keeps an email corrected elsewhere", async ({ page }) => {
+  const client = await create(page, "clients", { organization: uniq("Acme") });
+  const contact = await create(page, "clientContacts", {
+    clientSourceId: client.sourceId,
+    firstName: "Robin",
+    email: "robin@example.com",
+    phone: "555-0100",
+  });
+  await page.goto(`/clients/${client.sourceId}`);
+  await page.getByRole("tab", { name: "Contacts" }).click();
+  await expect(page.getByRole("cell", { name: "robin@example.com" })).toBeVisible();
+  await change(page, "clientContacts", contact.sourceId, { email: "robin.doe@example.com" });
+  await page.getByRole("button", { name: "Edit Robin" }).click();
+  await page.getByRole("dialog").getByLabel("Phone").fill("555-0199");
+  await saveDialog(page, "Save Contact", `/clientContacts/${contact.sourceId}`);
+  const saved = await read(page, "clientContacts", contact.sourceId);
+  expect(saved.phone).toBe("555-0199");
+  expect(saved.email).toBe("robin.doe@example.com");
+});
+
+test("saving one business detail keeps another changed elsewhere", async ({ page }) => {
+  const url = "/api/settings/business";
+  await page.goto("/settings/business");
+  const mobile = page.getByLabel("Mobile Phone");
+  await expect(mobile).toBeEditable();
+  const industry = uniq("Joinery");
+  await api(page, "PUT", url, { industry });
+  const number = `555-${String(Date.now()).slice(-4)}`;
+  await mobile.fill(number);
+  await save(page, "Save Changes");
+  await expect(page.getByText("Basic Information saved")).toBeVisible();
+  const saved = await api<Record<string, unknown>>(page, "GET", url);
+  expect(saved.mobilePhone).toBe(number);
+  expect(saved.industry).toBe(industry);
+});
+
+test("saving the reminder email keeps a late fee changed elsewhere", async ({ page }) => {
+  const url = "/api/settings/reminders";
+  const before = await api<Record<string, any>>(page, "GET", url);
+  try {
+    await page.goto("/settings/reminders");
+    const subject = page.getByLabel("Subject");
+    await expect(subject).toHaveValue(before.subject);
+    // Switched off, so the invoices other tests make don't get it.
+    await api(page, "PUT", url, { lateFee: { ...before.lateFee, enabled: false, value: "7" } });
+    await subject.fill(`${before.subject} (please pay)`);
+    await save(page);
+    await expect(page.getByText("Reminders saved")).toBeVisible();
+    const saved = await api<Record<string, any>>(page, "GET", url);
+    expect(saved.subject).toBe(`${before.subject} (please pay)`);
+    expect(Number(saved.lateFee.value)).toBe(7);
+  } finally {
+    await api(page, "PUT", url, { subject: before.subject, lateFee: before.lateFee });
+  }
+});
+
+/**
+ * For settings other tests depend on: answers the page's PUT to `path` without saving it, and
+ * returns what it sent.
+ */
+async function sentTo(page: Page, path: string, answer: unknown, submit: () => Promise<unknown>) {
+  await page.route(`**${path}`, (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ json: answer }) : route.fallback(),
+  );
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (r) => r.method() === "PUT" && new URL(r.url()).pathname === path && r.postData() !== null,
+    ),
+    submit(),
+  ]);
+  return request.postDataJSON() as Record<string, any>;
+}
+
+test("saving your profile sends only what you changed", async ({ page }) => {
+  await page.goto("/account");
+  await expect(page.getByLabel("First Name")).toHaveValue(OWNER.firstName);
+  await page.getByLabel("Phone", { exact: true }).fill("555-0142");
+  const sent = await sentTo(page, "/api/auth/profile", { ok: true }, () =>
+    save(page, "Save Profile"),
+  );
+  expect(sent).toEqual({ phone: "555-0142" });
+});
+
+test("changing the AI model doesn't send the provider or a cleared key", async ({ page }) => {
+  const url = "/api/settings/ai";
+  await page.route(`**${url}`, (route) =>
+    route.fulfill({
+      json: { provider: "cloudflare", model: "first-model", autoApplyThreshold: 85, apiKey: "" },
+    }),
+  );
+  await page.goto("/settings/ai");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("first-model");
+  await page.getByLabel("Model", { exact: true }).fill("second-model");
+  const sent = await sentTo(page, url, { ok: true }, () => save(page));
+  expect(sent).toEqual({ model: "second-model" });
+});
+
+test("renaming the sign-in provider keeps provisioning switched off elsewhere", async ({
+  page,
+}) => {
+  const url = "/api/settings/oidc";
+  const opened = {
+    enabled: true,
+    providerName: "Pocket ID",
+    issuerUrl: "https://id.example.com",
+    clientId: "books",
+    hasClientSecret: true,
+    autoProvision: true,
+    defaultRole: "employee",
+    defaultBusinessId: "1",
+    allowedDomains: ["example.com"],
+    callbackUrl: "https://books.example.com/api/auth/oidc/callback",
+    twoFactorRequired: false,
+    businesses: [{ id: "1", name: "Acme Inc.", primary: true }],
+  };
+  let data = opened;
+  await page.route(`**${url}`, (route) => route.fulfill({ json: { ok: true, data } }));
+  await page.goto("/settings/oidc");
+  await expect(page.getByLabel("Provider Name")).toHaveValue("Pocket ID");
+  data = { ...opened, autoProvision: false, issuerUrl: "https://login.example.com" };
+  await page.getByLabel("Provider Name").fill("Acme ID");
+  await save(page, "Save Single Sign-On settings");
+  await page.getByLabel("Your password").fill(OWNER.password);
+  const sent = await sentTo(page, url, { ok: true, data }, () => save(page, "Confirm & Save"));
+  expect(sent).toMatchObject({
+    providerName: "Acme ID",
+    autoProvision: false,
+    issuerUrl: "https://login.example.com",
+  });
+  // The saved secret is kept by leaving it out.
+  expect(sent).not.toHaveProperty("clientSecret");
+});
+
+test("changing how many backups to keep doesn't move them back to an old bucket", async ({
+  page,
+}) => {
+  const url = "/api/backups/offsite";
+  const status = (bucket: string, updatedAt: string) => ({
+    config: {
+      enabled: true,
+      provider: "s3",
+      endpoint: "https://s3.example.com",
+      region: "auto",
+      bucket,
+      pathPrefix: "bosbooks",
+      accessKeyId: "key-1",
+      secretAccessKeySet: true,
+      secretAccessKeyReadable: true,
+      passphraseSet: true,
+      passphraseReadable: true,
+      schedule: "daily",
+      keepCopies: 14,
+      updatedAt,
+    },
+    configured: true,
+    googleOAuthConfigured: false,
+    googleEncryptionReady: true,
+    minPassphraseLength: 12,
+  });
+  let json = status("old-books", "2026-12-01T00:00:00.000Z");
+  await page.route(`**${url}/list`, (route) => route.fulfill({ json: { backups: [] } }));
+  await page.route(`**${url}`, (route) => route.fulfill({ json }));
+  await page.goto("/settings/backups");
+  await expect(page.getByLabel("Bucket", { exact: true })).toHaveValue("old-books");
+  json = status("new-books", "2026-12-02T00:00:00.000Z");
+  await page.getByLabel("Copies to keep").fill("30");
+  await save(page, "Save off-site backups");
+  await page.getByLabel("Your password").fill(OWNER.password);
+  const sent = await sentTo(page, url, json, () =>
+    page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click(),
+  );
+  expect(sent.config).toMatchObject({ keepCopies: 30, bucket: "new-books", secretAccessKey: "" });
 });

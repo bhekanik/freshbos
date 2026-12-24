@@ -15,6 +15,7 @@ import { Check, FlaskConical, Play, Sparkles, X } from "lucide-react";
 import { APP_NAME } from "../../shared/app-info";
 import { apiGet, apiSend, errorMessage, useResourceList } from "../lib/api";
 import type { GenericRow } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { LoadError, Loading } from "../components/ui";
 import { FreeTextCombobox } from "../components/inputs";
 import type { Option } from "../components/inputs";
@@ -206,13 +207,27 @@ export function AiSettingsPage() {
     }
     setSaving(true);
     try {
+      const saved = settingsQuery.data;
+      const changes = changedFields(
+        {
+          provider: saved?.provider ?? "",
+          model: saved?.model ?? "",
+          autoApplyThreshold: Number(saved?.autoApplyThreshold) || 85,
+        },
+        {
+          provider,
+          model: model.trim(),
+          autoApplyThreshold: Math.min(100, Math.max(50, Math.round(threshold))),
+        },
+      );
+      const key = info?.needsKey ? apiKey.trim() : null;
+      // Background categorization is switched on separately, below; a new provider starts with it off.
       await apiSend("/api/settings/ai", "PUT", {
-        provider,
-        model: model.trim(),
-        autoApplyThreshold: Math.min(100, Math.max(50, Math.round(threshold))),
-        // Background categorization is switched on separately, below; a new provider starts with it off.
-        // Write-only: "" keeps the saved key; a key for another provider is dropped.
-        apiKey: info?.needsKey ? apiKey.trim() : null,
+        ...changes,
+        // A key is for the provider and model it was typed with. Write-only: "" keeps the saved one.
+        ...(key || changes.provider !== undefined
+          ? { provider, model: model.trim(), apiKey: key }
+          : {}),
       });
       setApiKey("");
       setReport(null);
