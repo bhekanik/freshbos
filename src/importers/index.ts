@@ -23,6 +23,7 @@ import { recordRecurringHistory } from "../server/recurring/mrr-history";
 import {
   moneyDecimals,
   formatMinor,
+  lineAmountMinor,
   lineTaxesMinor,
   parseMinor,
   percentOfMinor,
@@ -113,8 +114,7 @@ function reconcileImportedTaxes(
  * from the line amount, rounding once per tax and compounding on the rounded
  * first tax exactly like FreshBooks does.
  */
-function importedLineTaxes(line: JsonRecord, decimals: number, discountMinor = 0): ImportedLineTax {
-  const baseMinor = parseMinor(money(line.amount).amount, decimals) - discountMinor;
+function importedLineTaxes(line: JsonRecord, baseMinor: number): ImportedLineTax {
   const { tax1, tax2 } = lineTaxesMinor(
     baseMinor,
     stringOrNull(line.taxAmount1),
@@ -996,7 +996,11 @@ function importInvoice(ctx: ImportContext, raw: JsonRecord) {
   const reconciled = reconcileImportedTaxes(
     lines,
     lines.map((line, i) =>
-      importedLineTaxes(line, moneyDecimals(money(line.amount).code), lineDiscounts[i]),
+      importedLineTaxes(
+        line,
+        parseMinor(money(line.amount).amount, moneyDecimals(money(line.amount).code)) -
+          lineDiscounts[i],
+      ),
     ),
     amount.amount === null ? null : parseMinor(amount.amount, decimals),
   );
@@ -1390,7 +1394,10 @@ function importEstimate(ctx: ImportContext, raw: JsonRecord) {
     const unitCost = money(line.unit_cost);
     const taxRate1 = stringOrNull(line.taxAmount1);
     const taxRate2 = stringOrNull(line.taxAmount2);
-    const tax = importedLineTaxes(line, moneyDecimals(lineAmount.code), lineDiscounts[i]);
+    const tax = importedLineTaxes(
+      line,
+      parseMinor(lineAmount.amount, moneyDecimals(lineAmount.code)) - lineDiscounts[i],
+    );
     const t1 = formatMinor(tax.t1, moneyDecimals(lineAmount.code));
     const t2 = formatMinor(tax.t2, moneyDecimals(lineAmount.code));
 
@@ -1973,7 +1980,15 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
     const decimals = moneyDecimals(amount.code);
     const { taxes } = reconcileImportedTaxes(
       lines,
-      lines.map((line) => importedLineTaxes(line, decimals)),
+      lines.map((line) => {
+        const net = money(line.amount).amount;
+        return importedLineTaxes(
+          line,
+          net === null
+            ? lineAmountMinor(stringOrNull(line.qty) ?? "1", money(line.unit_cost).amount, decimals)
+            : parseMinor(net, decimals),
+        );
+      }),
       amount.amount === null ? null : parseMinor(amount.amount, decimals),
     );
     for (let i = 0; i < lines.length; i++) {
@@ -1987,7 +2002,7 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
         stringOrNull(line.description),
         stringOrNull(line.qty ?? "1"),
         unitCost.amount ?? lineAmt.amount,
-        lineAmt.amount,
+        lineAmt.amount ?? formatMinor(taxes[i].baseMinor, decimals),
         lineAmt.code ?? amount.code,
         stringOrNull(line.taxName1),
         formatMinor(taxes[i].t1, decimals),

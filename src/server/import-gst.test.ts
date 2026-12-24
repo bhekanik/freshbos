@@ -302,3 +302,12 @@ it("reads the taxes of an imported credit note as rates, not dollars", () => {
     PST: [-100_000, -7000],
   });
 });
+
+it("credits the taxable base and tax when a credit line only gives unit cost", () => {
+  expect(
+    importDocument("creditNotes", 4200, [
+      { unit_cost: money(1000), ...gst },
+      { unit_cost: money(2000), qty: "1.5", ...gst },
+    ]),
+  ).toEqual({ GST: [-4000, -200] });
+});
