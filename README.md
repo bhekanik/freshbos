@@ -1,9 +1,9 @@
 # BosBooks
 
 BosBooks is open-source, self-hosted invoicing and accounting for freelancers
-and small businesses. It runs on your own Cloudflare account (Workers, a
-SQLite-backed Durable Object and R2), so your financial data stays in a
-database that you own, and the free tier is enough for most small businesses.
+and small businesses. It runs on your Cloudflare account. A Worker serves
+the app, each business has its own SQLite-backed Durable Object, and a
+separate Durable Object stores logins. Uploaded files go to R2 by default.
 
 If you are moving off FreshBooks, BosBooks can import your existing data. That
 is optional: BosBooks works on its own from an empty database.
@@ -93,14 +93,15 @@ Click a thumbnail for the full-size image.
 
 ## Install
 
+Before deploying with either method, turn on R2 in the Cloudflare dashboard under **Storage & databases → R2 → Overview**. R2 asks for a payment method and includes 10 GB of free standard storage for receipts, logos and attachments. [Cost examples and how to deploy without R2](docs/deploy-cloudflare.md#new-or-free-cloudflare-account-turn-on-r2-first).
+
 ### One click
 
-1. **New Cloudflare account?** Turn on R2 first (dashboard → **Storage & databases → R2**). It asks for a card, but BosBooks only stores uploaded receipts and attachments there, which fits in R2's free 10 GB for most businesses. [Details and cost examples](docs/deploy-cloudflare.md#new-or-free-cloudflare-account-turn-on-r2-first).
-2. Click **Deploy to Cloudflare** above.
-3. In the Cloudflare dashboard, open your Worker → **Settings → Variables and Secrets** and add two **Secrets**:
+1. Click **Deploy to Cloudflare** above.
+2. In the Cloudflare dashboard, open your Worker → **Settings → Variables and Secrets** and add two **Secrets**:
    - `SETTINGS_ENCRYPTION_KEY`: `openssl rand -base64 32` (keep a copy)
    - `SETUP_TOKEN`: `openssl rand -hex 16`
-4. Open your `*.workers.dev` URL and finish setup with the `SETUP_TOKEN`.
+3. Open your `*.workers.dev` URL and finish setup with the `SETUP_TOKEN`. [Set `APP_URL`](docs/deploy-cloudflare.md#configuration) to your public URL and redeploy.
 
 ### Command line
 
