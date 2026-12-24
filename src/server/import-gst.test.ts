@@ -182,21 +182,22 @@ function importLines(gross: number, lines: Array<{ unit: number; tax: string; ra
 
 it("records a mixed-rate rounding difference as its own line, not in tax", async () => {
   await create("taxes", { name: "PST", amount: "7", recoverable: true });
-  // Per line: 5% of 10.10 = 0.51 (×2) and 7% of 10.10 = 0.71 → 1.73 of tax; the source says 1.72.
+  // Per line: 5% of 10.10 = 0.51 (×2) and 7% of 10.10 = 0.71 → 1.73 of tax. Each tax rounded once:
+  // 1.01 + 0.71 = 1.72. The source says 1.71.
   const lines = [
     { unit: 1010, tax: "GST", rate: "5" },
     { unit: 1010, tax: "GST", rate: "5" },
     { unit: 1010, tax: "PST", rate: "7" },
   ];
-  expect(importLines(3030 + 172, lines)).toEqual({
-    receivable: 3202,
+  expect(importLines(3030 + 171, lines)).toEqual({
+    receivable: 3201,
     taxBilled: 173,
-    income: 3029,
+    income: 3028,
     lines: [
       ["Example 1", 1010],
       ["Example 2", 1010],
       ["Example 3", 1010],
-      ["Rounding difference", -1],
+      ["Rounding difference", -2],
     ],
   });
 });
@@ -224,4 +225,80 @@ it("adds no line when the lines and their taxes make the total", () => {
     { unit: 1010, tax: "GST", rate: "5" },
   ];
   expect(importLines(2122, lines).lines).toHaveLength(2);
+});
+
+// #1273: the report has the tax that is on the invoices, also with two taxes or an untaxed line.
+const line = (unit: number, tax: Record<string, unknown> = {}) => ({
+  qty: "1",
+  unit_cost: money(unit),
+  amount: money(unit),
+  taxAmount1: "0",
+  taxAmount2: "0",
+  compounded_tax: false,
+  ...tax,
+});
+const gst = { taxName1: "GST", taxAmount1: "5" };
+const both = { ...gst, taxName2: "PST", taxAmount2: "7" };
+const switched = { taxName1: "PST", taxAmount1: "7", taxName2: "GST", taxAmount2: "5" };
+const qst = { ...gst, taxName2: "QST", taxAmount2: "7.5", compounded_tax: true };
+
+function importDocument(endpoint: string, gross: number, lines: unknown[]) {
+  const context = {
+    sqlite: app.sqlite,
+    importedAt: "2026-12-01T00:00:00.000Z",
+    identity: {
+      userSourceId: "1",
+      businessSourceId: "1",
+      accountSourceId: "1",
+      baseCurrency: "CAD",
+      timezone: "America/Vancouver",
+    },
+  };
+  importDomainRecord(context, endpoint, {
+    id: 3,
+    invoiceid: 3,
+    creditid: 3,
+    credit_type: "goodwill",
+    create_date: "2026-11-01",
+    vis_state: 0,
+    status: endpoint === "invoices" ? 2 : "created",
+    v3_status: "sent",
+    currency_code: "CAD",
+    amount: money(gross),
+    paid: money(0),
+    outstanding: money(gross),
+    lines,
+  });
+  return Object.fromEntries(
+    report("tax-summary", endDec)
+      .rows.filter((r) => r.kind === "line")
+      .map((r) => [r.label, [cents(r.cells[1]), cents(r.cells[2])]]),
+  );
+}
+
+it.each([
+  // Per line this would be 1.02 + 1.42; once per tax it is 1.01 + 1.41, as in the total.
+  ["two taxes", 2020 + 242, [line(1010, both), line(1010, both)], { GST: 101, PST: 141 }],
+  [
+    "taxes in another order",
+    2020 + 242,
+    [line(1010, both), line(1010, switched)],
+    { GST: 101, PST: 141 },
+  ],
+  ["an untaxed line", 3020 + 101, [line(1010, gst), line(1010, gst), line(1000)], { GST: 101 }],
+  ["a negative line", 1520 + 76, [line(1010, gst), line(1010, gst), line(-500, gst)], { GST: 76 }],
+  // 7.5% of 20.20 + 1.01 = 1.59; per line 1.02 + 1.60.
+  ["a compound tax", 2020 + 260, [line(1010, qst), line(1010, qst)], { GST: 101, QST: 159 }],
+])("keeps the tax of an imported invoice with %s", (_, gross, lines, taxes) => {
+  const summary = importDocument("invoices", gross, lines);
+  expect(Object.fromEntries(Object.entries(summary).map(([k, v]) => [k, v[1]]))).toEqual(taxes);
+  const stored = app.sqlite.prepare("SELECT count(*) AS n FROM invoice_lines").get();
+  expect(stored).toEqual({ n: lines.length });
+});
+
+it("reads the taxes of an imported credit note as rates, not dollars", () => {
+  expect(importDocument("creditNotes", 112_000, [line(100_000, both)])).toEqual({
+    GST: [-100_000, -5000],
+    PST: [-100_000, -7000],
+  });
 });
