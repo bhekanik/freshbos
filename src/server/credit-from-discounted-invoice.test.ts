@@ -5,6 +5,7 @@ import {
   creditDraftsFromInvoice,
   creditDraftToApiLines,
   creditDraftTotals,
+  creditNoteToDrafts,
 } from "../client/pages/documents/credit-note-lines";
 import { createTestApp, TEST_BUSINESS, TEST_OWNER } from "./test-utils";
 
@@ -24,6 +25,14 @@ async function api(method: string, path: string, body?: unknown) {
 const gst = { taxName1: "GST", taxPercent1: 5 };
 const qst = { taxName2: "QST", taxPercent2: 9.975 };
 const CASES: Array<[string, Record<string, unknown>, string]> = [
+  [
+    "stored compound tax after the tax settings change",
+    {
+      discountValue: 10,
+      lines: [{ name: "Work", qty: 1, unitCost: 100, ...gst, ...qst, compoundedTax: true }],
+    },
+    "103.93",
+  ],
   [
     "10% off, with a tax",
     {
@@ -106,13 +115,15 @@ describe("a credit made from an invoice", () => {
     const drafts = creditDraftsFromInvoice(invoice);
     const currency = invoice.currencyCode;
     expect(creditDraftProblem(drafts, currency)).toBeNull();
-    expect(creditDraftTotals(drafts, undefined, currency).total).toBe(Number(invoice.amount));
+    expect(creditDraftTotals(drafts, () => false, currency).total).toBe(Number(invoice.amount));
     const saved = await api("POST", "resources/creditNotes", {
       clientSourceId: client.sourceId,
       currencyCode: currency,
       lines: creditDraftToApiLines(drafts, currency),
     });
     expect(saved.amount).toBe(invoice.amount);
+    const reopened = creditNoteToDrafts(saved);
+    expect(creditDraftTotals(reopened, () => false, currency).total).toBe(Number(invoice.amount));
   });
 
   it("keeps the quantity when the rate after the discount is exact", async () => {

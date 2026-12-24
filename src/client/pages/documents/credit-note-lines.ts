@@ -23,6 +23,7 @@ export type CreditLineDraft = {
   taxPercent1: number | null;
   taxName2: string;
   taxPercent2: number | null;
+  compoundedTax?: boolean;
   projectSourceId: string;
 };
 
@@ -156,6 +157,7 @@ export function creditDraftsFromInvoice(
       const qty = net?.qty ?? (num(l.qty ?? l.quantity ?? lineRaw.qty ?? lineRaw.quantity) || 1);
       const taxName1 = l.taxName1 ? String(l.taxName1) : "";
       const taxName2 = l.taxName2 ? String(l.taxName2) : "";
+      const compounded = l.compoundedTax ?? l.compounded_tax ?? lineRaw.compounded_tax;
       const candidateProject = creditLineProjectId(l) || invoiceProject;
       const projectSourceId =
         candidateProject && (!validProjectIds || validProjectIds.has(candidateProject))
@@ -171,6 +173,7 @@ export function creditDraftsFromInvoice(
         taxPercent1: taxName1 ? lineTaxPercent(l, 1) || lineTaxPercent(lineRaw, 1) || 0 : null,
         taxName2,
         taxPercent2: taxName2 ? lineTaxPercent(l, 2) || lineTaxPercent(lineRaw, 2) || 0 : null,
+        ...(compounded != null ? { compoundedTax: Boolean(compounded) } : {}),
         projectSourceId,
       };
     });
@@ -197,8 +200,9 @@ export function creditDraftTotals(
       taxPercent1: l.taxName1 ? l.taxPercent1 : null,
       taxName2: l.taxName2 || null,
       taxPercent2: l.taxName2 ? l.taxPercent2 : null,
+      compoundedTax: l.compoundedTax,
     })),
-    { isCompound, currency },
+    { isCompound, currency, keepStoredCompounding: true },
   );
 }
 
@@ -230,6 +234,7 @@ export function creditDraftToApiLines(lines: readonly CreditLineDraft[], currenc
         unit_cost: { amount: formatUnitCost(unitCost), code: currencyCode },
         ...tax(1),
         ...tax(2),
+        ...(l.compoundedTax != null ? { compoundedTax: l.compoundedTax } : {}),
         ...(projectSourceId ? { projectSourceId, project_id: projectSourceId } : {}),
       };
     });
@@ -293,7 +298,7 @@ export function creditNotePreviewLines(
       taxPercent1: taxName1 ? lineTaxPercent(l, 1) || undefined : undefined,
       taxName2,
       taxPercent2: taxName2 ? lineTaxPercent(l, 2) || undefined : undefined,
-      ...((l.compoundedTax ?? l.compounded_tax) ? { compoundedTax: true } : {}),
+      compoundedTax: Boolean(l.compoundedTax ?? l.compounded_tax),
       ...(projectSourceId ? { projectSourceId } : {}),
     };
   });
@@ -367,6 +372,7 @@ export function creditNoteToDrafts(creditNote: {
     taxPercent1: l.taxName1 ? (l.taxPercent1 ?? 0) : null,
     taxName2: l.taxName2 ?? "",
     taxPercent2: l.taxName2 ? (l.taxPercent2 ?? 0) : null,
+    compoundedTax: l.compoundedTax,
     projectSourceId: l.projectSourceId ?? "",
   }));
 }
