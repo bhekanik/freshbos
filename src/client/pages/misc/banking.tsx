@@ -1717,7 +1717,7 @@ type PreviewRow = {
   currencyCode: string;
   categoryName: string;
   isDuplicate?: boolean;
-  /** The date of the row in the account it may be the same as, day and month swapped. */
+  /** The date of the row in the account it may be the same as. */
   possibleDuplicateOf?: string;
   isOppositeImported?: boolean;
 };
@@ -2120,7 +2120,7 @@ function ImportBankStatementModal({
                 <Toggle
                   checked={importPossible}
                   onChange={setImportPossible}
-                  label={`Also import ${possibleCount} possible ${possibleCount === 1 ? "duplicate" : "duplicates"} (same amount and text, day and month swapped)`}
+                  label={`Also import ${possibleCount} possible ${possibleCount === 1 ? "duplicate" : "duplicates"} (same amount, on a nearby date or with day and month swapped)`}
                 />
               </div>
             ) : null}

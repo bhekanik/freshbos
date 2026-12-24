@@ -52,6 +52,18 @@ To see which FreshBooks features BosBooks has, and which are still missing, see
 - Your business details and logo, used only to fill settings that are still
   empty in BosBooks
 
+**Bank deposits** don't come across. BosBooks builds the account's bank transactions
+from FreshBooks expenses. To add deposits, open Bank Connections and choose
+**Import statement** on the imported account. Adding a new account or connecting
+a bank feed for the same dates can book those expenses twice.
+
+Check the preview before importing. BosBooks skips exact matches and flags up to
+one statement row per imported expense as a possible duplicate if the amount and
+currency match and the dates are within 7 days, even when the names differ.
+These rows are left out by default. The switch includes **all** possible
+duplicates. If only one is a separate charge, import just that row in a
+separate file with the switch on.
+
 Not imported: **retainers**. FreshBooks' API has no endpoint that lists them.
 Clients only say that they have one (`has_retainer`, `retainer_id`), so after an
 import BosBooks lists **These clients have a retainer in FreshBooks**, in the
