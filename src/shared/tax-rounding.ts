@@ -38,13 +38,14 @@ export function isTaxRoundedOnce(
     units(amount) - sum(taxes),
   );
   const rates = lines.map((l) => {
-    const raw = (l.rawJson ?? {}) as StoredTaxLine;
+    // Imported credit rows keep the rates in FreshBooks' raw taxAmount fields.
+    const raw = (l.rawJson ?? {}) as Record<string, unknown>;
     return {
       taxName1: l.taxName1 as string | null,
-      taxRate1: Number(l.taxRate1 ?? raw.taxRate1) || 0,
+      taxRate1: Number(l.taxRate1 ?? raw.taxRate1 ?? raw.taxAmount1) || 0,
       taxName2: l.taxName2 as string | null,
-      taxRate2: Number(l.taxRate2 ?? raw.taxRate2) || 0,
-      compoundedTax: Boolean(l.compoundedTax ?? raw.compoundedTax),
+      taxRate2: Number(l.taxRate2 ?? raw.taxRate2 ?? raw.taxAmount2) || 0,
+      compoundedTax: Boolean(l.compoundedTax ?? raw.compoundedTax ?? raw.compounded_tax),
     };
   });
   const same = (list: typeof taxes) =>

@@ -5,6 +5,10 @@ import { createTestApp, TEST_OWNER } from "./test-utils";
 import { runReport } from "./repositories/reports";
 
 import { importDomainRecord } from "../importers";
+import {
+  creditDraftToApiLines,
+  creditNoteToDrafts,
+} from "../client/pages/documents/credit-note-lines";
 let app: ReturnType<typeof createTestApp>;
 const cents = (n: unknown) => {
   if (n == null || !Number.isFinite(Number(n))) throw Error("Missing monetary value");
@@ -302,6 +306,16 @@ it.each([
   expect(Object.fromEntries(Object.entries(summary).map(([k, v]) => [k, v[1]]))).toEqual(taxes);
   const stored = app.sqlite.prepare("SELECT count(*) AS n FROM invoice_lines").get();
   expect(stored).toEqual({ n: lines.length });
+});
+
+it("keeps tax rounded once when editing an imported credit's description", async () => {
+  importDocument("creditNotes", 2280, [line(1010, qst), line(1010, qst)]);
+  const path = "resources/creditNotes/3";
+  const drafts = creditNoteToDrafts(await api("GET", path));
+  expect(drafts).toHaveLength(2);
+  drafts[0].description = "Returned item";
+  await api("PUT", path, { lines: creditDraftToApiLines(drafts, "CAD") });
+  expect((await api("GET", path)).amount).toBe("22.80");
 });
 
 it("reads the taxes of an imported credit note as rates, not dollars", () => {
