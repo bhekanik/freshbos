@@ -34,6 +34,8 @@ import type { SavedCardRow } from "../payments/saved-cards";
 import { hasVerifyingSetup } from "../payments/card-setup";
 import { detachStripePaymentMethod } from "../stripe";
 import { lastCardRequestAt } from "./card-setup";
+import { currencyMinor, formatCurrencyMinor } from "../../shared/money";
+import { loadReportBusinessInfo } from "../repositories/business-info";
 import { sessionOf } from "./domain-shared";
 import { getStripeCheckoutConfig, getStripeConfig, getStripeStatus } from "./public-shared";
 import { assertVisible } from "./record-scope";
@@ -186,6 +188,8 @@ function autoPayDto(ctx: OpContext, sourceId: string) {
       canRetry: false,
       savedMethod: null,
       usedDefault: false,
+      retryWontCharge: null,
+      retryAmount: null,
     };
   if (!state) return null;
   const scheduled = ctx.db
@@ -213,6 +217,35 @@ function autoPayDto(ctx: OpContext, sourceId: string) {
     })(),
     /** The template's chosen card was removed, so the client's default was charged (#1252). */
     usedDefault: state.usedDefault === true,
+    ...scheduledRetryLimits(ctx, inv, state.status === "retrying" ? scheduled : undefined),
+  };
+}
+
+/**
+ * What the scheduled retry will do (src/server/payments/autobill-retries.ts): nothing, when the
+ * invoice was moved to another client (or currency) since the charge was declined; at most the
+ * amount declined, when the invoice now asks for more.
+ */
+function scheduledRetryLimits(
+  ctx: OpContext,
+  inv: typeof invoices.$inferSelect,
+  scheduled: typeof autobillRetries.$inferSelect | undefined,
+): { retryWontCharge: "client" | "currency" | null; retryAmount: string | null } {
+  if (!scheduled?.clientSourceId || !scheduled.currency || scheduled.amountMinor === null)
+    return { retryWontCharge: null, retryAmount: null };
+  if (scheduled.clientSourceId !== inv.clientSourceId)
+    return { retryWontCharge: "client", retryAmount: null };
+  const currency = (inv.currencyCode || loadReportBusinessInfo(ctx.db).baseCurrency).toUpperCase();
+  if (scheduled.currency.toUpperCase() !== currency)
+    return { retryWontCharge: "currency", retryAmount: null };
+  const balance = currencyMinor(
+    inv.outstanding !== null && inv.outstanding !== "" ? inv.outstanding : (inv.amount ?? 0),
+    currency,
+  );
+  return {
+    retryWontCharge: null,
+    retryAmount:
+      scheduled.amountMinor < balance ? formatCurrencyMinor(scheduled.amountMinor, currency) : null,
   };
 }
 

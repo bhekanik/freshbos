@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   autoPayDeclinedText,
+  autoPayRetryingText,
   failureReason,
   pendingChargeText,
   savedMethodText,
@@ -85,5 +86,30 @@ describe("saved cards on a recurring template (#1252)", () => {
 
   it("names a card with its expiry", () => {
     expect(savedMethodText(methods[0]!)).toBe("Visa ending 4242 (expires 04/31)");
+  });
+});
+
+describe("AutoPay retry notice", () => {
+  const declined = { message: "Your card has insufficient funds." };
+  it("names the card and when it's tried again", () => {
+    expect(autoPayRetryingText(declined, "Visa ending 4242", "Jan 2, 2027 9:00 AM")).toBe(
+      "AutoPay failed: Your card has insufficient funds. Visa ending 4242 will be tried again on Jan 2, 2027 9:00 AM. The client was emailed.",
+    );
+  });
+
+  it("doesn't promise a charge once the invoice was moved to another client", () => {
+    const text = autoPayRetryingText(
+      { ...declined, retryWontCharge: "client" },
+      "Visa ending 4242",
+      null,
+    );
+    expect(text).not.toMatch(/will be tried again/);
+    expect(text).toMatch(/moved to another client/);
+  });
+
+  it("says the retry charges only the amount that was declined", () => {
+    expect(
+      autoPayRetryingText({ ...declined, retryAmount: "100.00" }, "Visa ending 4242", null, "USD"),
+    ).toMatch(/will be tried again within 24 hours for .*100\.00, the amount that was declined\./);
   });
 });

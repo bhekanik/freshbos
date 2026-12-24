@@ -2203,6 +2203,27 @@ export const MIGRATIONS: Migration[] = [
         db.exec(`ALTER TABLE stripe_card_setups ADD COLUMN make_default INTEGER`);
     },
   },
+  {
+    id: 67,
+    name: "autobill_retry_charged_client_and_amount",
+    // A scheduled AutoPay retry (src/server/payments/autobill-retries.ts) keeps the client and the
+    // amount (in the currency's minor units, with the currency) of the charge that was declined: the
+    // retry charges only that client, for at most that amount. Rows from before have none (null).
+    // Safe to re-run.
+    up(db) {
+      const existing = new Set(
+        (db.prepare(`PRAGMA table_info("autobill_retries")`).all() as Array<{ name: string }>).map(
+          (row) => row.name,
+        ),
+      );
+      if (!existing.has("client_source_id"))
+        db.exec(`ALTER TABLE autobill_retries ADD COLUMN client_source_id TEXT`);
+      if (!existing.has("amount_minor"))
+        db.exec(`ALTER TABLE autobill_retries ADD COLUMN amount_minor INTEGER`);
+      if (!existing.has("currency"))
+        db.exec(`ALTER TABLE autobill_retries ADD COLUMN currency TEXT`);
+    },
+  },
 ];
 
 /** Migration 60's partial index (also in ./schema.ts). */

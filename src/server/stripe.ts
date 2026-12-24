@@ -1063,6 +1063,12 @@ export type StripePaymentIntentState = {
   id: string;
   /** `requires_payment_method`, `processing`, `succeeded`, `canceled`, ... */
   status: string;
+  /** In Stripe's integer minor units, when Stripe gave it. */
+  amount?: number | null;
+  /** Upper case, when Stripe gave it. */
+  currency?: string | null;
+  /** The Stripe customer charged, when there is one. */
+  customer?: string | null;
 };
 
 export type ReplayAnswer =
@@ -1151,8 +1157,18 @@ export async function getStripePaymentIntent(
   );
   if (status === 404) return null;
   if (!ok) throw stripeError(status, json);
-  return { id: String(json.id ?? paymentIntentId), status: String(json.status ?? "") };
+  const customer = isRecordLike(json.customer) ? json.customer.id : json.customer;
+  return {
+    id: String(json.id ?? paymentIntentId),
+    status: String(json.status ?? ""),
+    amount: typeof json.amount === "number" ? json.amount : null,
+    currency:
+      typeof json.currency === "string" && json.currency ? json.currency.toUpperCase() : null,
+    customer: typeof customer === "string" && customer ? customer : null,
+  };
 }
+
+const isRecordLike = (v: unknown): v is Record<string, any> => typeof v === "object" && v !== null;
 
 /**
  * Cancels a PaymentIntent that hasn't been paid, so it can never be paid later. Returns its status
