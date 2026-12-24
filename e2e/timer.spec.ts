@@ -775,6 +775,35 @@ test("the timer still saves when the browser refuses a lock", async ({ page }) =
     .toBe(true);
 });
 
+test("a stalled timer response doesn't block another tab's reset", async ({ page, context }) => {
+  await page.goto("/timer");
+  const other = await context.newPage();
+  await other.goto("/timer");
+  await expect(other.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const timeout = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => timeout(Math.min(ms, 1000));
+  });
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/timer", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect.poll(async () => (await api(page, "GET", "/api/timer")).data?.running).toBe(true);
+    await other.getByTitle("Reset Timer").click();
+    await expect
+      .poll(async () => (await api(page, "GET", "/api/timer")).data, { timeout: 4000 })
+      .toBeNull();
+  } finally {
+    release();
+  }
+});
+
 // Two tabs share one timer through localStorage (#1245): a tab that receives the timer from
 // another must never write that copy back. If it did, a slow tab could put an older note over the
 // one being typed, and letters would vanish.

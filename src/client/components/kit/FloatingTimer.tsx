@@ -335,11 +335,14 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
             if (JSON.stringify(readTimerStamp(readStorage(storageKey()))) !== job.handoff) return;
           }
           try {
+            // A stalled response mustn't hold every tab's writes past the next poll.
+            const signal = AbortSignal.timeout?.(SERVER_POLL_MS);
             if (isActiveTimer(job.state)) {
               const res = await apiSend<TimerResponse>(
                 "/api/timer",
                 "PUT",
                 toServerPayload(job.state),
+                signal,
               );
               if (localSeqRef.current === job.seq) {
                 setState((prev) => ({
@@ -350,7 +353,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
                 }));
               }
             } else {
-              await apiSend("/api/timer", "DELETE");
+              await apiSend("/api/timer", "DELETE", undefined, signal);
               if (localSeqRef.current === job.seq) {
                 setState((prev) => ({
                   ...prev,

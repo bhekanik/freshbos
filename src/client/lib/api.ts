@@ -57,12 +57,18 @@ export async function apiGet<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function apiSend<T>(path: string, method: string, body?: unknown): Promise<T> {
+export async function apiSend<T>(
+  path: string,
+  method: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   // Nothing is saved while a number field in the same form refuses its text (#717).
   if (method.toUpperCase() !== "GET") assertNoRefusedAmount();
   const res = await ensureOk(
     await fetch(path, {
       method,
+      signal,
       credentials: "same-origin",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
