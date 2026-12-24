@@ -666,7 +666,12 @@ export async function recordCheckoutSession(
         0,
         currencyNumber(currencyMinor(meta.tip_amount as string | undefined, currency), currency),
       );
-      const tax = taxFor(ctx, link.taxSourceId);
+      // The tax the payer was charged. A Checkout opened before it was recorded uses today's.
+      const chargedRate = stringOrNull(meta.tax_rate);
+      const tax =
+        chargedRate === null
+          ? taxFor(ctx, link.taxSourceId)
+          : { rate: Number(chargedRate) || 0, name: stringOrNull(meta.tax_name) };
       const lines: Array<Record<string, unknown>> = [
         {
           name: link.name || "Payment",
