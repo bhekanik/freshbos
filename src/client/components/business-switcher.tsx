@@ -216,6 +216,8 @@ export function CreateBusinessDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       await actions.create({ name: name.trim(), ...values });
+      // Created: someone who stays on the page can't create it twice.
+      onClose();
     } catch (err) {
       setError(errorMessage(err));
       setSaving(false);
