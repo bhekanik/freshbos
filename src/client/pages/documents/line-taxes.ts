@@ -1,5 +1,9 @@
 import { depositProgress, requestedDepositMinor } from "../../../shared/deposit";
-import { isLateFeeLine, normalizeLateFee, normalizeReminders } from "../../../shared/late-payments";
+import {
+  isDiscountableLine,
+  normalizeLateFee,
+  normalizeReminders,
+} from "../../../shared/late-payments";
 import { currencyMinor, formatCurrencyMinor } from "../../../shared/money";
 
 // Per-line tax fields. Lines carry up to two taxes. The rate is a percent and is stored explicitly in
@@ -134,13 +138,14 @@ export function isBadDebtLine(l: Raw): boolean {
  * A document's stored lines, for a duplicate. A late fee is left out: it was charged for the original
  * being paid late, and the copy gets its own if it is paid late. So are Bad Debt lines: they wrote
  * off what the original's client didn't pay, and a copy of them would make the new invoice's total
- * negative. The copy bills the work only.
+ * negative. So is an import difference, which only makes the original's total match its source. The
+ * copy bills the work only.
  */
 export function copyLines(lines: unknown, copy: (l: Raw) => Raw = copyLine): Raw[] {
   return (Array.isArray(lines) ? (lines as unknown[]) : [])
     .filter(
       (l): l is Raw =>
-        typeof l === "object" && l !== null && !isLateFeeLine(l) && !isBadDebtLine(l as Raw),
+        typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l as Raw),
     )
     .map(copy);
 }

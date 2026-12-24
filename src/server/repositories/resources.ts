@@ -146,7 +146,13 @@ import {
 } from "../../shared/document-math";
 import { normalizeProposalSections } from "../../shared/rich-text";
 import type { ProposalSection } from "../../shared/rich-text";
-import { isLateFeeLine, normalizeReminders } from "../../shared/late-payments";
+import {
+  IMPORT_ADJUSTMENT_KEY,
+  isDiscountableLine,
+  isImportAdjustmentLine,
+  isLateFeeLine,
+  normalizeReminders,
+} from "../../shared/late-payments";
 import { percentDepositMinor, requestedDepositMinor } from "../../shared/deposit";
 import {
   copiedSchedule,
@@ -716,13 +722,14 @@ function lineCopied(
 }
 
 /** A document's lines, as fields for a copy of it. A late fee is left out: it was charged for that
- *  document being paid late, and the copy gets its own if it is paid late. */
+ *  document being paid late, and the copy gets its own if it is paid late. So is an import
+ *  difference: it makes that document's total match its source, and isn't work to bill again. */
 function linesCopied(
   lines: unknown,
   opts: { keepProject?: boolean } = {},
 ): Record<string, unknown>[] {
   return (Array.isArray(lines) ? lines : [])
-    .filter((l): l is Record<string, unknown> => isRecord(l) && !isLateFeeLine(l))
+    .filter((l): l is Record<string, unknown> => isRecord(l) && isDiscountableLine(l))
     .map((l) => lineCopied(l, opts));
 }
 
@@ -1993,8 +2000,27 @@ function formatInvoiceRow(
     (outstandingNum <= 0 && amountNum > 0 ? "paid" : paidNum > 0 ? "partial" : "unpaid");
 
   const projectRef = raw.projectSourceId ?? raw.project_id ?? raw.projectid;
+  // The importer adds its difference line beside the source's own lines: include it in them, so the
+  // invoice page shows it and the editor doesn't drop it on save.
+  const adjustment = rawLines.some(isImportAdjustmentLine)
+    ? undefined
+    : normalizedLines.find(isImportAdjustmentLine);
   return {
     ...inv,
+    ...(adjustment && rawLines.length > 0
+      ? {
+          rawJson: {
+            ...raw,
+            lines: [
+              ...rawLines,
+              {
+                ...(isRecord(adjustment.rawJson) ? adjustment.rawJson : {}),
+                unit_cost: adjustment.unit_cost,
+              },
+            ],
+          },
+        }
+      : {}),
     paymentPending: paymentInProgress(inv),
     projectSourceId:
       projectRef !== undefined && projectRef !== null && projectRef !== "" && projectRef !== 0
@@ -4747,26 +4773,29 @@ type NormalizedLineItem = {
   taskSourceId: string | null;
   /** A late fee line (see isLateFeeLine): not discounted, and left out of a percentage deposit. */
   lateFee: boolean;
+  /** The line the importer added for a difference in the source total: not discounted. */
+  importAdjustment: boolean;
   /** A flat-rate project's price ("full") or the rest of it ("rest"), from generate_invoice (#660). */
   flatRate: "full" | "rest" | null;
 };
 
-/**
- * A line sent without the late fee mark (an older client, or the API) keeps it when it is still the
- * late fee line it was: same position, same name. So a translated "Frais de retard" stays a late fee.
- */
 function flatRateMark(v: unknown): "full" | "rest" | null {
   return v === "full" || v === "rest" ? v : null;
 }
 
-function keepLateFeeMarks(next: unknown[], previous: unknown): unknown[] {
+/**
+ * A line sent without its late fee or import difference mark (an older client, or the API) keeps it
+ * when it is still the line it was: same position, same name. So a translated "Frais de retard"
+ * stays a late fee.
+ */
+function keepLineMarks(next: unknown[], previous: unknown): unknown[] {
   const old = Array.isArray(previous) ? (previous as unknown[]) : [];
   return next.map((l, i) => {
-    if (!isRecord(l) || isLateFeeLine(l)) return l;
+    if (!isRecord(l) || !isDiscountableLine(l)) return l;
     const was = old[i];
-    return isRecord(was) && isLateFeeLine(was) && (was.name ?? null) === (l.name ?? null)
-      ? { ...l, lateFee: true }
-      : l;
+    if (!isRecord(was) || (was.name ?? null) !== (l.name ?? null)) return l;
+    if (isLateFeeLine(was)) return { ...l, lateFee: true };
+    return isImportAdjustmentLine(was) ? { ...l, importAdjustment: true } : l;
   });
 }
 
@@ -4931,6 +4960,7 @@ function computeDocumentLinesAndTotals(
           l.taskSourceId ?? (l.taskno && Number(l.taskno) > 0 ? l.taskno : l.taskid),
         ),
         lateFee: isLateFeeLine(l),
+        importAdjustment: isImportAdjustmentLine(l),
         flatRate: flatRateMark(l.flatRate ?? l.flat_rate ?? lineRaw.flat_rate),
       };
     })
@@ -4960,6 +4990,7 @@ function computeDocumentLinesAndTotals(
       itemSourceId: null,
       taskSourceId: null,
       lateFee: false,
+      importAdjustment: false,
       flatRate: null,
     });
   }
@@ -4979,8 +5010,8 @@ function computeDocumentLinesAndTotals(
       taxRate1: l.taxRate1,
       taxRate2: l.taxRate2,
       compoundedTax: l.compoundedTax,
-      // A late fee is charged as set: the invoice discount doesn't apply to it.
-      discountable: !l.lateFee,
+      // A late fee is charged as set, and an import difference isn't a sale: neither is discounted.
+      discountable: !l.lateFee && !l.importAdjustment,
     })),
     { discountPercent: discountRate, discountAmount: explicitDiscount, currency },
   );
@@ -8294,6 +8325,7 @@ function createTypedResourceImpl(
         // The catalog item the line sells (stock moves with it: src/server/repositories/inventory.ts).
         ...(l.itemSourceId ? { itemid: l.itemSourceId } : {}),
         ...(l.lateFee ? { late_fee: true } : {}),
+        ...(l.importAdjustment ? { [IMPORT_ADJUSTMENT_KEY]: true } : {}),
         ...(l.flatRate ? { flat_rate: l.flatRate } : {}),
         updated: nowFb,
       }));
@@ -10611,7 +10643,7 @@ function updateTypedResourceImpl(
           ? {}
           : { discountValue: existing.discountValue, discountTotal: existing.discountTotal }),
         lines: hasLinesUpdate
-          ? keepLateFeeMarks(body.lines as unknown[], existing.lines)
+          ? keepLineMarks(body.lines as unknown[], existing.lines)
           : existing.lines,
       };
 
@@ -10861,6 +10893,7 @@ function updateTypedResourceImpl(
           // The catalog item the line sells (stock moves with it: src/server/repositories/inventory.ts).
           ...(l.itemSourceId ? { itemid: l.itemSourceId } : {}),
           ...(l.lateFee ? { late_fee: true } : {}),
+          ...(l.importAdjustment ? { [IMPORT_ADJUSTMENT_KEY]: true } : {}),
           ...(l.flatRate ? { flat_rate: l.flatRate } : {}),
           updated: nowFb,
         }));

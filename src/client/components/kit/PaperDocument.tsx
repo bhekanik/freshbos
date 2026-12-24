@@ -125,6 +125,8 @@ export interface PaperLineItem {
   expenseSourceId?: string;
   /** The late fee line added to an overdue invoice: not discounted, and left out of a percentage deposit. */
   lateFee?: boolean;
+  /** The line the importer added for a difference in the source total: not discounted. Kept on save. */
+  importAdjustment?: boolean;
   /** The catalog item the line sells: sending the invoice takes it out of stock when the item tracks inventory. */
   itemSourceId?: string;
 }

@@ -138,6 +138,7 @@ import {
 } from "../../shared/money";
 import {
   defaultLateFee,
+  isImportAdjustmentLine,
   isLateFeeLine,
   normalizeLateFee,
   normalizeReminders,
@@ -408,6 +409,7 @@ export function mapRawLinesToPaperLines(raw?: Raw): PaperLineItem[] {
         l.project_id != null && l.project_id !== "" ? String(l.project_id) : undefined,
       ...(lineExpenseId(l) ? { expenseSourceId: lineExpenseId(l) } : {}),
       ...(isLateFeeLine(l) ? { lateFee: true } : {}),
+      ...(isImportAdjustmentLine(l) ? { importAdjustment: true } : {}),
       ...((l.itemSourceId ?? l.itemid) ? { itemSourceId: String(l.itemSourceId ?? l.itemid) } : {}),
     };
   });
@@ -669,6 +671,7 @@ export function paperDocToApiBody(
       ...(l.itemSourceId ? { itemSourceId: l.itemSourceId } : {}),
       // Kept on save, so the line stays a late fee whatever its name says.
       ...(l.lateFee ? { lateFee: true } : {}),
+      ...(l.importAdjustment ? { importAdjustment: true } : {}),
     };
   });
 
@@ -1507,9 +1510,9 @@ function RecurringTemplateEditor({ templateId }: { templateId?: string }) {
     const inv = fromInvoice.data.data;
     const raw = (inv.rawJson ?? {}) as Raw;
     const clientRow = clientsList.find((c) => c.sourceId === inv.clientSourceId);
-    // Late fee lines belong to that invoice, not to the ones the template will make.
+    // Late fee and import difference lines belong to that invoice, not to the ones the template will make.
     const lines = mapRawLinesToPaperLines(raw)
-      .filter((l) => !l.lateFee)
+      .filter((l) => !l.lateFee && !l.importAdjustment)
       .map((l) => ({ ...l, modernTimeEntries: [], expenseSourceId: undefined }));
     initialData = {
       type: "invoice",
