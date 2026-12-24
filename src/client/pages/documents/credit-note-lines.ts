@@ -198,6 +198,8 @@ export function creditDraftTotals(
   lines: readonly CreditLineDraft[],
   isCompound?: (taxName: string) => boolean,
   currency?: string,
+  /** The invoice it credits rounded each tax once (isTaxRoundedOnce). */
+  taxRoundedOnce?: boolean,
 ): DocumentTotals {
   return computeDocumentTotals(
     lines.map((l) => ({
@@ -210,7 +212,7 @@ export function creditDraftTotals(
       taxPercent2: l.taxName2 ? l.taxPercent2 : null,
       compoundedTax: l.compoundedTax,
     })),
-    { isCompound, currency, keepStoredCompounding: true },
+    { isCompound, currency, keepStoredCompounding: true, taxRoundedOnce },
   );
 }
 

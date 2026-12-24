@@ -59,6 +59,14 @@ export function isDiscountableLine(line: unknown): boolean {
   return !isLateFeeLine(line) && !isImportAdjustmentLine(line);
 }
 
+/** A negative "Bad Debt" line, added by Mark as Bad Debt to write the unpaid amount off. */
+export function isBadDebtLine(line: unknown): boolean {
+  if (!isRecord(line) || !/^\s*bad debt\s*$/i.test(String(line.name ?? ""))) return false;
+  const number = (v: unknown) => Number(isRecord(v) ? v.amount : v) || 0;
+  const cost = line.unitCostAmount ?? line.unit_cost ?? line.unitCost ?? line.rate;
+  return number(line.qty ?? line.quantity ?? 1) * number(cost) < 0;
+}
+
 function isLateFeeName(name: unknown): boolean {
   return typeof name === "string" && /^\s*late\s*fee\s*$/i.test(name);
 }

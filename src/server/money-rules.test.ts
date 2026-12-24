@@ -19,6 +19,7 @@ import {
   creditDraftsFromInvoice,
   creditDraftToApiLines,
   creditDraftTotals,
+  creditNoteToDrafts,
 } from "../client/pages/documents/credit-note-lines";
 import { copyLines } from "../client/pages/documents/line-taxes";
 import { documentLines } from "../client/pages/documents/portal-data";
@@ -30,6 +31,7 @@ import * as schema from "../db/schema";
 import { importRecordBatch, recordSourceExport } from "../importers/records";
 import { compoundTaxLookup } from "../shared/document-math";
 import { isReceivableInvoice } from "../shared/receivables";
+import { isTaxRoundedOnce } from "../shared/tax-rounding";
 import { businessToday, loadReportBusinessInfo } from "./repositories/business-info";
 import { runReport } from "./repositories/reports";
 import { getOrCreatePublicToken } from "./services/auth-store";
@@ -82,7 +84,10 @@ function dice(seed: number) {
 }
 type Dice = ReturnType<typeof dice>;
 
-type Doc = Pick<PaperDocumentData, "lines" | "discountPercent" | "discountAmount"> & {
+type Doc = Pick<
+  PaperDocumentData,
+  "lines" | "discountPercent" | "discountAmount" | "taxRoundedOnce"
+> & {
   currencyCode: Currency;
 };
 
@@ -92,6 +97,7 @@ const shown = (doc: Doc) =>
     discountAmount: doc.discountAmount,
     currency: doc.currencyCode,
     isCompound,
+    taxRoundedOnce: doc.taxRoundedOnce,
   });
 
 /** An invoice or estimate as the editor holds it, worth more than zero. */
@@ -133,7 +139,7 @@ function document(d: Dice, currencyCode: Currency, opts: { lateFee?: boolean } =
 }
 
 /** The body the editor sends for the document on screen. */
-const body = (doc: Doc, type: "invoice" | "estimate" = "invoice") => ({
+const body = (doc: Doc, type: "invoice" | "estimate" = "invoice"): Record<string, unknown> => ({
   ...paperDocToApiBody({
     ...doc,
     ...shown(doc),
@@ -155,6 +161,7 @@ const opened = (inv: any): Doc => ({
   currencyCode: inv.currencyCode,
   discountPercent: amt(inv.rawJson.discountPercent ?? inv.rawJson.discount_value ?? 0),
   discountAmount: Math.abs(amt(inv.discountTotal ?? 0)) || undefined,
+  taxRoundedOnce: isTaxRoundedOnce(inv.lines, inv.amount, inv.currencyCode),
 });
 
 const taxesInOrder = (l: Doc["lines"][number]) =>
@@ -212,7 +219,7 @@ describe.each(CURRENCIES)("in %s", (currency) => {
     }
   });
 
-  it("keeps an imported invoice's total when it is opened and saved without a change", async () => {
+  it("keeps an imported invoice's total when it is opened, credited and saved", async () => {
     const d = dice(33);
     const units = UNITS[currency];
     const money = (v: number) => ({
@@ -279,6 +286,33 @@ describe.each(CURRENCIES)("in %s", (currency) => {
       const path = `resources/invoices/${record.id}`;
       const before = await api("GET", path);
       same(before.amount, record.amount.amount, record);
+      same(shown(opened(before)).total, before.amount, record);
+      const credit = await api("POST", "resources/creditNotes", { invoiceSourceId: record.id });
+      same(credit.amount, before.amount, record);
+      const drafts = creditDraftsFromInvoice(before);
+      const { taxRoundedOnce } = opened(before);
+      same(
+        creditDraftTotals(drafts, isCompound, currency, taxRoundedOnce).total,
+        before.amount,
+        record,
+      );
+      const typed = await api("POST", "resources/creditNotes", {
+        clientSourceId: clientId,
+        currencyCode: currency,
+        lines: creditDraftToApiLines(drafts, currency),
+        taxRoundedOnce,
+      });
+      same(typed.amount, before.amount, record);
+      // The credit, opened and saved with its lines rewritten.
+      const creditPath = `resources/creditNotes/${typed.sourceId}`;
+      const saved = await api("GET", creditPath);
+      expect(isTaxRoundedOnce(saved.lines, saved.amount, currency), JSON.stringify(record)).toBe(
+        taxRoundedOnce,
+      );
+      await api("PUT", creditPath, {
+        lines: creditDraftToApiLines(creditNoteToDrafts(saved), currency),
+      });
+      same((await api("GET", creditPath)).amount, before.amount, record);
       await api("PUT", path, body(opened(before)));
       same((await api("GET", path)).amount, before.amount, record);
     }
@@ -324,6 +358,12 @@ describe.each(CURRENCIES)("in %s", (currency) => {
         total,
         doc,
       );
+      // Written off since: a copy still bills the work.
+      await api("PUT", `resources/invoices/${inv.sourceId}`, {
+        lines: [...(body(doc).lines as object[]), { name: "Bad Debt", qty: 1, unitCost: -1 }],
+      });
+      const afresh = await api("POST", `resources/invoices/${inv.sourceId}/actions/duplicate`, {});
+      same(afresh.amount, total, doc);
       const est = await api("POST", "resources/estimates", body(doc, "estimate"));
       const again = await api("POST", `resources/estimates/${est.sourceId}/actions/duplicate`, {});
       same(again.amount, total, doc);

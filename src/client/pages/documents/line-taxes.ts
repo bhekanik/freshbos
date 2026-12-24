@@ -1,5 +1,6 @@
 import { depositProgress, requestedDepositMinor } from "../../../shared/deposit";
 import {
+  isBadDebtLine,
   isDiscountableLine,
   normalizeLateFee,
   normalizeReminders,
@@ -131,15 +132,6 @@ export function copyLine(l: Raw): Raw {
   };
 }
 
-/** A negative "Bad Debt" line, added by Mark as Bad Debt to write the unpaid amount off. */
-export function isBadDebtLine(l: Raw): boolean {
-  const name = String(l.name ?? "")
-    .trim()
-    .toLowerCase();
-  const amount = rate(l.qty ?? l.quantity ?? 1) * rate(l.unit_cost ?? l.unitCost ?? l.rate ?? 0);
-  return name === "bad debt" && amount < 0;
-}
-
 /**
  * A document's stored lines, for a duplicate. A late fee is left out: it was charged for the original
  * being paid late, and the copy gets its own if it is paid late. So are Bad Debt lines: they wrote
@@ -151,7 +143,7 @@ export function copyLines(lines: unknown, copy: (l: Raw) => Raw = copyLine): Raw
   return (Array.isArray(lines) ? (lines as unknown[]) : [])
     .filter(
       (l): l is Raw =>
-        typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l as Raw),
+        typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l),
     )
     .map(copy);
 }

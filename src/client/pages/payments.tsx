@@ -123,6 +123,8 @@ import {
 import { isMoneyOnAccountCreditType, isOverpaymentCreditType } from "../../shared/credits";
 import type { CreditLineDraft } from "./documents/credit-note-lines";
 import { compoundTaxLookup } from "../../shared/document-math";
+import { isTaxRoundedOnce } from "../../shared/tax-rounding";
+import type { StoredTaxLine } from "../../shared/tax-rounding";
 import { ONLINE_STATUSES, parseMaybeJson } from "../../shared/online-payment-list";
 import type { OnlineTx, OnlineTxSummary } from "../../shared/online-payment-list";
 import { DecimalInput } from "../components/decimal-input";
@@ -2160,6 +2162,10 @@ function NewCreditNoteModal({
   const [lines, setLines] = useState<CreditLineDraft[]>(() =>
     existing ? creditNoteToDrafts(existing) : [emptyCreditLine("line-1")],
   );
+  // The invoice (or the saved credit) rounds each tax once: the credit then comes to the same total.
+  const [taxRoundedOnce, setTaxRoundedOnce] = useState(() =>
+    isTaxRoundedOnce(field("lines") as StoredTaxLine[], existing?.amount, currencyCode),
+  );
   const [notes, setNotes] = useState(() =>
     existing ? String(field("notes") ?? existingRaw.notes ?? "") : "",
   );
@@ -2183,7 +2189,7 @@ function NewCreditNoteModal({
     return out;
   }, [taxesQuery.data]);
   const isCompound = useMemo(() => compoundTaxLookup(taxOptions), [taxOptions]);
-  const draft = creditDraftTotals(lines, isCompound, currencyCode);
+  const draft = creditDraftTotals(lines, isCompound, currencyCode, taxRoundedOnce);
   const problem = creditDraftProblem(lines, currencyCode);
   const updateLine = (id: string, patch: Partial<CreditLineDraft>) =>
     setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -2301,6 +2307,7 @@ function NewCreditNoteModal({
                       currency_code: currencyCode,
                       // The server works out the amount and the taxes from the lines.
                       lines: creditDraftToApiLines(lines, currencyCode),
+                      taxRoundedOnce,
                       amount: storedMoney(totals.total, currencyCode),
                       description: description || "Credit Note",
                       notes,
@@ -2407,6 +2414,7 @@ function NewCreditNoteModal({
                     )
                   : undefined;
                 setLines(creditDraftsFromInvoice(inv, nextValid));
+                setTaxRoundedOnce(isTaxRoundedOnce(inv.lines, inv.amount, invCurrency));
                 setDescription((prev) =>
                   !prev.trim() || prev.startsWith("Credit for Invoice #")
                     ? `Credit for Invoice #${inv.invoiceNumber || inv.sourceId}`

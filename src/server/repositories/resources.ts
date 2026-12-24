@@ -145,10 +145,13 @@ import {
   lineCompounding,
 } from "../../shared/document-math";
 import { linesAfterDiscount } from "../../shared/credit-from-invoice";
+import { isTaxRoundedOnce } from "../../shared/tax-rounding";
+import type { StoredTaxLine } from "../../shared/tax-rounding";
 import { normalizeProposalSections } from "../../shared/rich-text";
 import type { ProposalSection } from "../../shared/rich-text";
 import {
   IMPORT_ADJUSTMENT_KEY,
+  isBadDebtLine,
   isDiscountableLine,
   isImportAdjustmentLine,
   isLateFeeLine,
@@ -724,13 +727,17 @@ function lineCopied(
 
 /** A document's lines, as fields for a copy of it. A late fee is left out: it was charged for that
  *  document being paid late, and the copy gets its own if it is paid late. So is an import
- *  difference: it makes that document's total match its source, and isn't work to bill again. */
+ *  difference: it makes that document's total match its source, and isn't work to bill again. So are
+ *  Bad Debt lines: they wrote off what the original's client didn't pay. */
 function linesCopied(
   lines: unknown,
   opts: { keepProject?: boolean } = {},
 ): Record<string, unknown>[] {
   return (Array.isArray(lines) ? lines : [])
-    .filter((l): l is Record<string, unknown> => isRecord(l) && isDiscountableLine(l))
+    .filter(
+      (l): l is Record<string, unknown> =>
+        isRecord(l) && isDiscountableLine(l) && !isBadDebtLine(l),
+    )
     .map((l) => lineCopied(l, opts));
 }
 
@@ -4906,6 +4913,8 @@ function computeDocumentLinesAndTotals(
   refuseNegativeTotal = false,
   /** The document's currency: JPY or UGX amounts round to whole units (src/shared/money.ts). */
   currencyCode?: string | null,
+  /** Each tax is rounded once on the document, as on some imported invoices (isTaxRoundedOnce). */
+  taxRoundedOnce = false,
 ) {
   const currency = currencyCode ?? str(body.currencyCode ?? body.currency_code);
   // Minor units at the currency's scale: thousandths for KWD (#460), else cents.
@@ -5010,11 +5019,13 @@ function computeDocumentLinesAndTotals(
       unitCost: l.unitCost,
       taxRate1: l.taxRate1,
       taxRate2: l.taxRate2,
+      taxName1: l.taxName1,
+      taxName2: l.taxName2,
       compoundedTax: l.compoundedTax,
       // A late fee is charged as set, and an import difference isn't a sale: neither is discounted.
       discountable: !l.lateFee && !l.importAdjustment,
     })),
-    { discountPercent: discountRate, discountAmount: explicitDiscount, currency },
+    { discountPercent: discountRate, discountAmount: explicitDiscount, currency, taxRoundedOnce },
   );
   // A total (or a line) this large is a typing mistake, and past it amounts stop adding up exactly.
   if (
@@ -9741,6 +9752,8 @@ function createTypedResourceImpl(
       // Creating a credit note from an invoice defaults each line's project from the source
       // invoice line (or invoice-level project) when that project is valid for the client/currency.
       let lineInputBody: Body = body;
+      // The credit form says so for the invoice it copied.
+      let taxRoundedOnce = body.taxRoundedOnce === true;
       if (sourceInvoice) {
         const invRaw = isRecord(sourceInvoice.rawJson) ? sourceInvoice.rawJson : {};
         const invProject = str(invRaw.project_id ?? invRaw.projectSourceId);
@@ -9751,6 +9764,7 @@ function createTypedResourceImpl(
           .orderBy(asc(invoiceLines.position), asc(invoiceLines.id))
           .all();
         const charged = linesAfterDiscount(allLines, sourceInvoice.amount, currency);
+        taxRoundedOnce ||= isTaxRoundedOnce(allLines, sourceInvoice.amount, currency);
         const srcLines = allLines.filter(
           (l) => !isLateFeeLine(l as unknown as Record<string, unknown>),
         );
@@ -9803,6 +9817,7 @@ function createTypedResourceImpl(
         compoundTaxes(db),
         true,
         currency,
+        taxRoundedOnce,
       );
       assertCreditNoteLineProjects(db, math.lines, clientSourceId, currency);
       const storedLines = math.lines.map(creditNoteLineRaw);
@@ -10655,6 +10670,11 @@ function updateTypedResourceImpl(
           : existing.lines,
       };
 
+      const taxRoundedOnce = isTaxRoundedOnce(
+        existing.lines as StoredTaxLine[],
+        existing.amount,
+        String(existing.currencyCode ?? currency),
+      );
       // A move to a whole-unit currency (JPY) re-rounds the lines and totals too.
       const currencyChanged =
         currency.toUpperCase() !== String(existing.currencyCode ?? currency).toUpperCase();
@@ -10666,6 +10686,7 @@ function updateTypedResourceImpl(
               compoundTaxes(db),
               hasLinesUpdate,
               currency,
+              taxRoundedOnce,
             )
           : null;
 
@@ -10680,6 +10701,7 @@ function updateTypedResourceImpl(
           compoundTaxes(db),
           false,
           currency,
+          taxRoundedOnce,
         )
       ).depositBase;
       const discountRate = math ? math.discountRate : num(existing.discountValue);
@@ -12784,7 +12806,14 @@ function updateTypedResourceImpl(
         ) ||
           recordVersion(body.lines) !== recordVersion(existing.lines));
       const math = replaceLines
-        ? computeDocumentLinesAndTotals(body, undefined, compoundTaxes(db), true, cnCurrency)
+        ? computeDocumentLinesAndTotals(
+            body,
+            undefined,
+            compoundTaxes(db),
+            true,
+            cnCurrency,
+            isTaxRoundedOnce(existing.lines as StoredTaxLine[], existing.amount, cnCurrency),
+          )
         : null;
       if (math && math.lines.length === 0) throw httpError(400, "Add at least one line");
       if (math) {

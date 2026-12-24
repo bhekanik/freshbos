@@ -87,6 +87,7 @@ import {
 } from "../../shared/money";
 import { expenseBilledAmount } from "../../shared/project-expenses";
 import { compoundTaxLookup } from "../../shared/document-math";
+import { isTaxRoundedOnce } from "../../shared/tax-rounding";
 import { useBusinessProfile, useToday } from "../lib/business";
 import { currencyOptions, languageOptions } from "./documents/locale";
 import { shippingSameAsBilling } from "../lib/client-address";
@@ -1116,6 +1117,7 @@ export function InvoiceEditPage() {
     discountPercent: amt(raw.discountPercent ?? raw.discount_value ?? 0),
     // A flat discount: the stored discount, used when there is no percent.
     discountAmount: Math.abs(amt(inv.discountTotal ?? 0)) || undefined,
+    taxRoundedOnce: isTaxRoundedOnce(inv.lines, inv.amount, inv.currencyCode),
     paymentScheduleInput: invoicePaymentSchedule(raw),
     depositPercent: amt(raw.depositPercent ?? raw.deposit_percentage ?? raw.deposit_percent ?? 0),
     depositAmount: amt(raw.depositAmount ?? raw.deposit_amount ?? 0),
