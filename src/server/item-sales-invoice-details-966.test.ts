@@ -80,6 +80,20 @@ const row = (r: ReturnType<typeof runReport>, label: string) =>
   r.rows.find((x) => x.label === label);
 
 describe("Item Sales (#966)", () => {
+  it("rounds quantities and average prices without losing precision at a tie", async () => {
+    await add("invoices", {
+      createDate: "2026-03-05",
+      status: "sent",
+      lines: [
+        { name: "Labels", qty: 6, unitCost: 1.225 },
+        { name: "Hours", qty: 10.075, unitCost: 100 },
+      ],
+    });
+    const r = runReport(app.db, "item-sales", range);
+    expect(row(r, "Hours")?.cells[0]).toBe(10.08);
+    expect(row(r, "Labels")?.cells).toEqual([6, 1.23, 0, 0, 7.35]);
+  });
+
   it("shows each item's discount on its own, before Taxes and Total Revenue", async () => {
     await books();
     const r = runReport(app.db, "item-sales", range);

@@ -118,7 +118,7 @@ export function roundShift(value: bigint, shift: number): bigint {
 }
 
 /** Divide two bigints rounding half away from zero. */
-function divRound(numerator: bigint, denominator: bigint): bigint {
+export function divRound(numerator: bigint, denominator: bigint): bigint {
   if (denominator === 0n) throw new RangeError("Division by zero");
   const negative = numerator < 0n !== denominator < 0n;
   const n = numerator < 0n ? -numerator : numerator;
