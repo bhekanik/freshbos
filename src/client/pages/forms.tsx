@@ -191,6 +191,7 @@ import {
   isAcceptedNotInvoiced,
   REOFFER_CONFIRM,
 } from "./documents/estimate-status";
+import { RecordChangeHistory } from "./documents/record-change-history";
 
 /** An amount as typed in the business locale ("1,250.50") as a number, or null when it isn't one. */
 function typedAmount(value: string | number | null | undefined): number | null {
@@ -6286,7 +6287,9 @@ export function PaymentModal({
         placeholder="e.g. Wire confirmation #"
         multiline
       />
-      {editing ? null : (
+      {payment ? (
+        <RecordChangeHistory resource="payments" sourceId={payment.sourceId} version={payment} />
+      ) : (
         <PaymentNotificationCheckbox checked={notifyClient} onChange={setNotifyClient} />
       )}
     </Modal>

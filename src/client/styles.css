@@ -5136,6 +5136,79 @@ input[data-refused]:focus {
   outline-offset: 0;
   border-color: var(--accent);
 }
+/* An invoice's or estimate's history: when, who, what. A comment stands out as a box. */
+.history-list {
+  display: grid;
+  gap: 12px;
+}
+.history-row {
+  display: grid;
+  /* Shrinks on a phone instead of pushing the text past the card. */
+  grid-template-columns: minmax(min-content, 120px) minmax(0, max-content) minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  padding-bottom: 10px;
+}
+.history-row:not(:last-child) {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.history-date {
+  color: var(--text-muted);
+}
+.history-actor {
+  font-weight: 600;
+}
+.history-comment {
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface-muted);
+}
+.history-comment-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .history-row {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .history-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+/* What an edit changed (AuditChangeList), a field to a line. */
+.audit-changes {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.audit-changes .audit-field {
+  color: var(--text-muted);
+}
+.audit-changes summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.audit-changes .audit-text {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
 /* Expenses → Manage Categories */
 .category-manage-grid {
   display: grid;

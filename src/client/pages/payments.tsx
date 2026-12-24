@@ -1,3 +1,4 @@
+import { RecordChangeHistory } from "./documents/record-change-history";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useOpenNewParam } from "../lib/new-document-search";
@@ -1427,6 +1428,13 @@ export function PaymentsPage() {
                     </button>
                   </div>
                 </div>
+                {editingPaymentId ? (
+                  <RecordChangeHistory
+                    resource="payments"
+                    sourceId={editingPaymentId}
+                    version={editingLoaded?.version}
+                  />
+                ) : null}
               </div>
             ) : undefined
           }
