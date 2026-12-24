@@ -308,9 +308,13 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
 
   // Serialized, coalesced client -> server sync so PUT and DELETE never race out of order (#695).
   const localSeqRef = useRef(0);
-  const pendingSyncRef = useRef<{ state: StoredTimerState; seq: number; handoff?: string } | null>(
-    null,
-  );
+  const pendingSyncRef = useRef<{
+    state: StoredTimerState;
+    seq: number;
+    handoff?: string;
+    /** A clear sent again: only the timer the server saved at this moment. */
+    clearOnlyMs?: number;
+  } | null>(null);
   const syncLoopActiveRef = useRef(false);
   const syncDebounceRef = useRef<number | null>(null);
 
@@ -353,7 +357,8 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
                 }));
               }
             } else {
-              await apiSend("/api/timer", "DELETE", undefined, signal);
+              const only = job.clearOnlyMs === undefined ? "" : `?updatedAtMs=${job.clearOnlyMs}`;
+              await apiSend(`/api/timer${only}`, "DELETE", undefined, signal);
               if (localSeqRef.current === job.seq) {
                 setState((prev) => ({
                   ...prev,
@@ -498,7 +503,9 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       const prevUpdatedAt = local.serverUpdatedAtMs ?? 0;
       // The server still holds the very timer this browser ended: that clear didn't get through.
       if (!localActive && local.syncedToServer === false && remote.updatedAtMs === prevUpdatedAt) {
-        enqueueServerSync(local);
+        const seq = ++localSeqRef.current;
+        pendingSyncRef.current = { state: local, seq, clearOnlyMs: prevUpdatedAt };
+        void flushServerSync();
         return;
       }
       // A reset in another tab keeps the old timestamp until DELETE finishes. A focus or poll
@@ -539,7 +546,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     } catch {
       // Offline or session expired: keep local cache as-is.
     }
-  }, [enqueueServerSync, popout, qc, takeOverSync, userId]);
+  }, [enqueueServerSync, flushServerSync, popout, qc, takeOverSync, userId]);
 
   const { timezone, timeEntryFormat } = useBusinessProfile();
   // Settings → Time Tracking → Start and end times: the timer has an editable start and no Pause.

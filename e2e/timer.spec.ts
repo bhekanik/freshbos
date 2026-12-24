@@ -803,6 +803,36 @@ test("a reset that couldn't reach the server is sent again", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
 
+test("a reset sent again leaves a timer started on another device since", async ({ page }) => {
+  await page.goto("/timer");
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/api/timer"),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await saved;
+  await page.route("**/api/timer", (route) =>
+    route.request().method() === "DELETE" ? route.abort() : route.continue(),
+  );
+  const lost = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/timer"));
+  await page.getByTitle("Reset Timer").click();
+  await lost;
+  // The other device starts its timer after this tab has asked the server, before it clears.
+  const note = uniq("Other device");
+  await page.route("**/api/timer?updatedAtMs=*", async (route) => {
+    await api(page, "PUT", "/api/timer", {
+      running: true,
+      elapsedSec: 0,
+      startedAtMs: Date.now(),
+      note,
+    });
+    await route.continue();
+  });
+  const again = page.waitForResponse((r) => r.url().includes("/api/timer?updatedAtMs="));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await again;
+  expect((await api(page, "GET", "/api/timer")).data?.note).toBe(note);
+});
+
 test("a stalled timer response doesn't block another tab's reset", async ({ page, context }) => {
   await page.goto("/timer");
   const other = await context.newPage();
