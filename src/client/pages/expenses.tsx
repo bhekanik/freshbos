@@ -103,7 +103,7 @@ import {
   normalizeExpenseCategoryRows,
 } from "../components/expense-category-picker";
 import type { RawExpenseCategoryRow } from "../components/expense-category-picker";
-import { splitExpenseTotal } from "../../shared/expense-tax";
+import { expenseTaxesForEntry, splitExpenseTotal } from "../../shared/expense-tax";
 import { invalidDateMessage, isRealIsoDate } from "../../shared/iso-date";
 import { compoundTaxLookup } from "../../shared/document-math";
 import {
@@ -1622,19 +1622,14 @@ export function ExpensesPage({ openExpenseId }: { openExpenseId?: string } = {})
                   const taxCurrency = newCurrency || baseCurrency;
                   if (!t || t.percent === null || amt === null)
                     return formatCurrencyMinor(0, taxCurrency);
-                  // Tax-inclusive: tax = amount * rate / (100 + rate). Pre-tax: tax = amount * rate / 100.
-                  // In the currency's minor units: fils for KWD (#601).
-                  const divisor = newTaxInclusive ? 100 + t.percent : 100;
-                  return moneyText(
-                    formatCurrencyMinor(
-                      roundMinorToCurrency(
-                        Math.round((currencyMinor(amt, taxCurrency) * t.percent) / divisor),
-                        taxCurrency,
-                      ),
-                      taxCurrency,
-                    ),
+                  const [tax] = expenseTaxesForEntry(
+                    amt,
+                    [{ name: t.name, percent: t.percent }],
+                    newTaxInclusive,
+                    undefined,
                     taxCurrency,
                   );
+                  return moneyText(Number(tax.amount), taxCurrency);
                 })()}
                 value={newTaxAmount}
                 onValueChange={(_, text) => setNewTaxAmount(text)}
