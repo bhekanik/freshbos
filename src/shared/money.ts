@@ -214,15 +214,21 @@ export function withMarkupMinor(amountMinor: number, percent: MoneyInput): numbe
 
 /**
  * Tax portion already included in a tax-inclusive `grossMinor` at `ratePercent`:
- * gross − gross / (1 + rate/100), rounded half away from zero.
+ * gross × rate / (100 + rate), rounded once, half away from zero, to an amount the currency can hold.
+ * `ratesTogether` is the sum of the rates when more than one tax is charged on the same subtotal.
  */
-export function inclusiveTaxMinor(grossMinor: number, ratePercent: MoneyInput): number {
+export function inclusiveTaxMinor(
+  grossMinor: number,
+  ratePercent: MoneyInput,
+  currencyCode?: string | null,
+  ratesTogether: MoneyInput = ratePercent,
+): number {
   const rate = parseScaled(ratePercent, RATE_DECIMALS) ?? 0n;
   if (rate <= 0n) return 0;
-  const gross = BigInt(Math.round(grossMinor));
-  const hundred = 100n * 10n ** BigInt(RATE_DECIMALS);
-  const net = divRound(gross * hundred, hundred + rate);
-  return Number(gross - net);
+  const step = BigInt(minorStep(currencyCode));
+  const divisor =
+    100n * 10n ** BigInt(RATE_DECIMALS) + (parseScaled(ratesTogether, RATE_DECIMALS) ?? 0n);
+  return Number(divRound(BigInt(Math.round(grossMinor)) * rate, divisor * step) * step);
 }
 
 /** Line taxes for one or two tax rates, optionally compounding the second on top of the first. */

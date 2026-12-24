@@ -252,7 +252,7 @@ import {
   uniqueTaxesByName,
 } from "./account-mapping";
 import { fiscalPeriod, fiscalStartOf, fiscalYearDates } from "../../shared/fiscal-year";
-import { splitExpenseTotal } from "../../shared/expense-tax";
+import { splitExpenseTotal, taxesInsideTotalMinor } from "../../shared/expense-tax";
 import {
   isReceivableInvoice,
   receivableBalance,
@@ -7374,91 +7374,60 @@ export function previewExpenseTotal(
  * (tax is backed out of it), otherwise the pre-tax subtotal (tax is added on top). An explicit tax
  * amount wins over the percent.
  *
- * Two taxes on the same amount (neither compound) are backed out of a total together: the subtotal
- * is total / (1 + r1 + r2) and each tax is its rate of that subtotal, so the subtotal plus both taxes
- * is the total (backing each out on its own, total × r / (100 + r), takes too much tax).
- *
- * A compound tax with a primary tax beside it (lineCompounding) is worked out on the amount plus
- * the primary tax, as on invoices: added on top, it is the rate of (subtotal + primary tax); backed
- * out of a total, it is the outer layer (total × rate / (100 + rate)) and the primary tax is backed
- * out of what is left, so the subtotal is total / ((1 + r1)(1 + r2)).
+ * Out of a total the taxes are split as the expense form does it (taxesInsideTotalMinor). Added on
+ * top, a compound tax with a primary tax beside it (lineCompounding) is the rate of the subtotal plus
+ * the primary tax, as on invoices.
  */
-function expenseAmounts(
+export function expenseAmounts(
   entered: number,
   taxInclusive: boolean,
   slots: Array<{ name: string | null; percent: string | null; amount: unknown }>,
-  isCompound?: (taxName: string) => boolean,
+  isCompound: (taxName: string) => boolean = () => false,
   currency?: string | null,
 ): { total: number; subtotal: number; taxes: ExpenseTaxSlot[]; compounded: boolean } {
-  const { swap, compounded } = isCompound
-    ? lineCompounding({ taxName1: slots[0]?.name, taxName2: slots[1]?.name }, isCompound)
-    : { swap: false, compounded: false };
+  const { swap, compounded } = lineCompounding(
+    { taxName1: slots[0]?.name, taxName2: slots[1]?.name },
+    isCompound,
+  );
   // Minor units at the currency's scale: fils for KWD (#481), else cents.
   const scale = moneyScale(currency);
   const toMinor = (v: unknown) => toMinorAt(v as number, scale);
   const fromMinor = (m: number) => fromMinorAt(m, scale);
-  // Work out the primary tax first and the compound tax on top of it (inclusive: the other way).
-  const compoundAt = compounded ? (swap ? 0 : 1) : -1;
-  const primaryAt = 1 - compoundAt;
-  const order = !compounded
-    ? slots.map((_, i) => i)
-    : taxInclusive
-      ? [compoundAt, primaryAt]
-      : [primaryAt, compoundAt];
-  const taxes: ExpenseTaxSlot[] = slots.map((slot) => ({
+  // An amount sent for a tax, or null to work it out from its percent.
+  const given = slots.map((slot) =>
+    slot.amount !== undefined && slot.amount !== null && slot.amount !== ""
+      ? toMinor(checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency))
+      : null,
+  );
+  const enteredMinor = toMinor(entered);
+  let taxesMinor: number[];
+  if (taxInclusive) {
+    taxesMinor = taxesInsideTotalMinor(
+      enteredMinor,
+      slots.map((slot, i) => ({ ...slot, fixedMinor: given[i] })),
+      isCompound,
+      currency,
+    );
+  } else {
+    // In the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
+    const onTop = (i: number, baseMinor: number) =>
+      given[i] ??
+      toMinor(
+        lineAmountIn(1, fromMinor(percentOfMinor(baseMinor, num(slots[i].percent))), currency),
+      );
+    taxesMinor = slots.map((_, i) => onTop(i, enteredMinor));
+    if (compounded) {
+      const [primary, compound] = swap ? [1, 0] : [0, 1];
+      taxesMinor[compound] = onTop(compound, enteredMinor + taxesMinor[primary]);
+    }
+  }
+  const taxes: ExpenseTaxSlot[] = slots.map((slot, i) => ({
     name: slot.name,
     percent: slot.percent,
-    amount: 0,
+    amount: fromMinor(taxesMinor[i]),
   }));
-  const explicit = (slot: (typeof slots)[number]) =>
-    slot.amount !== undefined && slot.amount !== null && slot.amount !== "";
-  // Taxes side by side in a total: backed out together, from what is left after any tax given as
-  // an amount, at the sum of their rates.
-  const together = taxInclusive && !compounded;
-  const togetherBaseMinor = together
-    ? toMinor(entered) -
-      slots.reduce(
-        (s, slot) =>
-          s +
-          (explicit(slot)
-            ? toMinor(checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency))
-            : 0),
-        0,
-      )
-    : 0;
-  const togetherRate = together
-    ? slots.reduce((s, slot) => s + (!explicit(slot) && slot.percent ? num(slot.percent) : 0), 0)
-    : 0;
-  for (const i of order) {
-    const slot = slots[i];
-    let amount: number;
-    if (explicit(slot)) {
-      amount = checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency);
-    } else if (slot.percent && together) {
-      const rate = num(slot.percent);
-      amount = fromMinor(Math.round((togetherBaseMinor * rate) / (100 + togetherRate)));
-    } else if (slot.percent) {
-      const rate = num(slot.percent);
-      // The other tax, when this one is worked out with it: on top of it (a compound tax added
-      // on), or out of what is left once the compound tax is backed out (the primary tax).
-      const otherMinor = compounded && order[0] !== i ? toMinor(taxes[order[0]].amount) : 0;
-      const baseMinor = taxInclusive
-        ? toMinor(entered) - (compoundAt !== i ? otherMinor : 0)
-        : toMinor(entered) + (compoundAt === i ? otherMinor : 0);
-      amount = fromMinor(
-        taxInclusive
-          ? Math.round((baseMinor * rate) / (100 + rate))
-          : percentOfMinor(baseMinor, rate),
-      );
-    } else {
-      amount = 0;
-    }
-    // In the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
-    if (!explicit(slot)) amount = lineAmountIn(1, amount, currency);
-    taxes[i] = { name: slot.name, percent: slot.percent, amount };
-  }
-  const taxMinor = taxes.reduce((s, t) => s + toMinor(t.amount), 0);
-  const total = taxInclusive ? entered : fromMinor(toMinor(entered) + taxMinor);
+  const taxMinor = taxesMinor.reduce((s, m) => s + m, 0);
+  const total = taxInclusive ? entered : fromMinor(enteredMinor + taxMinor);
   const subtotal = fromMinor(toMinor(total) - taxMinor);
   if (subtotal < 0) throw httpError(400, "Tax can't be more than the expense total");
   if (total >= MAX_RECORD_AMOUNT) throw httpError(400, "Amount is too large");
