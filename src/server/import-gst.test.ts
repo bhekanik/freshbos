@@ -242,7 +242,7 @@ const both = { ...gst, taxName2: "PST", taxAmount2: "7" };
 const switched = { taxName1: "PST", taxAmount1: "7", taxName2: "GST", taxAmount2: "5" };
 const qst = { ...gst, taxName2: "QST", taxAmount2: "7.5", compounded_tax: true };
 
-function importDocument(endpoint: string, gross: number, lines: unknown[]) {
+function importDocument(endpoint: string, gross: number, lines: unknown[], discount = 0) {
   const context = {
     sqlite: app.sqlite,
     importedAt: "2026-12-01T00:00:00.000Z",
@@ -264,6 +264,7 @@ function importDocument(endpoint: string, gross: number, lines: unknown[]) {
     status: endpoint === "invoices" ? 2 : "created",
     v3_status: "sent",
     currency_code: "CAD",
+    discount_total: money(discount),
     amount: money(gross),
     paid: money(0),
     outstanding: money(gross),
@@ -310,4 +311,10 @@ it("credits the taxable base and tax when a credit line only gives unit cost", (
       { unit_cost: money(2000), qty: "1.5", ...gst },
     ]),
   ).toEqual({ GST: [-4000, -200] });
+});
+
+it("applies an invoice discount to the sale before tax and leaves the late fee alone", () => {
+  const lines = [line(10000, gst), { ...line(1000), name: "Late Fee" }];
+  expect(importDocument("invoices", 10450, lines, 1000)).toEqual({ GST: [9000, 450] });
+  expect(app.sqlite.prepare("SELECT count(*) AS n FROM invoice_lines").get()).toEqual({ n: 2 });
 });

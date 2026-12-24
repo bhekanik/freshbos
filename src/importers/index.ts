@@ -18,7 +18,7 @@ import {
 import { normalizeDocumentLanguage } from "../shared/document-i18n";
 import { NOT_INVITED_KEY } from "../shared/roles";
 import { spreadDiscountMinor } from "../shared/document-math";
-import { IMPORT_ADJUSTMENT_KEY } from "../shared/late-payments";
+import { IMPORT_ADJUSTMENT_KEY, isDiscountableLine } from "../shared/late-payments";
 import { recordRecurringHistory } from "../server/recurring/mrr-history";
 import {
   moneyDecimals,
@@ -134,7 +134,9 @@ function importedLineTaxes(line: JsonRecord, baseMinor: number): ImportedLineTax
 function importedLineDiscounts(raw: JsonRecord, lines: unknown[]): number[] {
   const decimals = moneyDecimals(money(raw.amount).code);
   const lineMinor = lines.map((line) =>
-    isRecord(line) ? parseMinor(money(line.amount).amount, decimals) : 0,
+    isRecord(line) && isDiscountableLine(line)
+      ? parseMinor(money(line.amount).amount, decimals)
+      : 0,
   );
   const subtotalMinor = lineMinor.reduce((a, b) => a + Math.max(0, b), 0);
   const totalMinor = Math.abs(parseMinor(money(raw.discount_total).amount, decimals));
