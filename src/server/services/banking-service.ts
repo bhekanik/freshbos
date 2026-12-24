@@ -649,19 +649,27 @@ export function duplicateHold(
   };
 }
 
+type CategorizationInput = {
+  merchant?: string | null;
+  description?: string | null;
+  amount?: number | string | null;
+  currencyCode?: string | null;
+  /** Plaid's personal_finance_category, when the bank feed sent one. */
+  plaidCategory?: PlaidCategory | null;
+};
+
 export function categorizeTransaction(
   db: DatabaseClient,
-  input: {
-    merchant?: string | null;
-    description?: string | null;
-    amount?: number | string | null;
-    currencyCode?: string | null;
-    /** Plaid's personal_finance_category, when the bank feed sent one. */
-    plaidCategory?: PlaidCategory | null;
-  },
+  input: CategorizationInput,
 ): CategorizationResult {
-  const model = buildMerchantModel(db);
-  const defaults = getBankingDefaults(db);
+  return categorize(input, buildMerchantModel(db), getBankingDefaults(db));
+}
+
+function categorize(
+  input: CategorizationInput,
+  model: ReturnType<typeof buildMerchantModel>,
+  defaults: BankingDefaults,
+): CategorizationResult {
   const amount = input.amount ?? 0;
 
   const withTax = (
@@ -1464,7 +1472,19 @@ function parseStatement(
   // Duplicates are looked up within this account only: OFX FITIDs (and our CSV row IDs) are unique
   // per account, so another account's statement may reuse them for different transactions.
   const existingBankTxs = db.select().from(bankTransactions).all();
-  const existingExpenses = db.select().from(expenses).all();
+  const existingExpenses = db
+    .select({
+      sourceId: expenses.sourceId,
+      transactionSourceId: expenses.transactionSourceId,
+      visibilityState: expenses.visibilityState,
+      date: expenses.date,
+      amount: expenses.amount,
+      currencyCode: expenses.currencyCode,
+      vendor: expenses.vendor,
+      notes: expenses.notes,
+    })
+    .from(expenses)
+    .all();
   const txById = new Map(existingBankTxs.map((tx) => [tx.sourceId, tx]));
 
   type ExistingLine = {
@@ -1582,6 +1602,9 @@ function parseStatement(
   }
 
   const maxRows = isDemoDatabase(db) ? DEMO_MAX_STATEMENT_ROWS : MAX_STATEMENT_ROWS;
+  // Parsing is read-only. Every row sees the same category rules and tax settings.
+  const model = buildMerchantModel(db);
+  const defaults = getBankingDefaults(db);
   // For a file that doesn't name its currency.
   const defaultCurrency =
     payload.defaultCurrency ||
@@ -1590,7 +1613,7 @@ function parseStatement(
       .from(bankConnections)
       .where(eq(bankConnections.sourceId, bankConnectionSourceId))
       .get()?.currencyCode ||
-    getBankingDefaults(db).baseCurrency;
+    defaults.baseCurrency;
 
   if (isOfx) {
     const currencyCode = (extractOfxTag(content, "CURDEF") || defaultCurrency).toUpperCase();
@@ -1640,12 +1663,16 @@ function parseStatement(
           trnAmtRaw !== 0;
       const normalizedAmount = isCharge ? Math.abs(trnAmtRaw) : -Math.abs(trnAmtRaw);
 
-      const cat = categorizeTransaction(db, {
-        merchant,
-        description,
-        amount: Math.abs(trnAmtRaw),
-        currencyCode,
-      });
+      const cat = categorize(
+        {
+          merchant,
+          description,
+          amount: Math.abs(trnAmtRaw),
+          currencyCode,
+        },
+        model,
+        defaults,
+      );
 
       const dupMatch = bankFitId
         ? existingByFitId.get(bankFitId)?.[0]
@@ -1711,12 +1738,16 @@ function parseStatement(
     const merchantKey = normalizeMerchantKey(merchant).replaceAll(/\s+/g, "-");
     const fitId = `csv-${date}-${storedMoney(row.amount, rowCurrency)}-${merchantKey}-${row.line - 1}`;
     const legacyFitId = `csv-${date}-${normalizeMoney(row.amount)}-${merchantKey}-${row.line - 1}`;
-    const cat = categorizeTransaction(db, {
-      merchant,
-      description,
-      amount: row.amount,
-      currencyCode: rowCurrency,
-    });
+    const cat = categorize(
+      {
+        merchant,
+        description,
+        amount: row.amount,
+        currencyCode: rowCurrency,
+      },
+      model,
+      defaults,
+    );
 
     const dupMatch =
       byMadeUpId(fitId, isCharge, rowCurrency) ?? byMadeUpId(legacyFitId, isCharge, rowCurrency);
