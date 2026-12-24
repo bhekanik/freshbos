@@ -293,10 +293,11 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
   tabIdRef.current ??= newTabId();
   const revRef = useRef(readTimerStamp(initial.raw)?.rev ?? 0);
   /**
-   * The state that storage already holds: loaded on open or received from another tab. It is never
-   * written back, so a tab can't put an older copy over another tab's newer edits (#1245).
+   * States that storage has held: loaded on open, received from another tab, or written here. They
+   * are never written back, so a tab can't put an older copy over another tab's newer edits (#1245).
+   * All of them, not only the last: another copy can arrive before the effects of this one run.
    */
-  const inStorageRef = useRef<StoredTimerState | null>(initial.raw !== null ? initial.state : null);
+  const inStorageRef = useRef(new WeakSet(initial.raw !== null ? [initial.state] : []));
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -598,8 +599,8 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
   // Persist this tab's own changes to the localStorage mirror, stamped with the next revision.
   // A state that came from storage (on open, or from another tab) is not written back (#1245).
   useEffect(() => {
-    if (state === inStorageRef.current) return;
-    inStorageRef.current = state;
+    if (inStorageRef.current.has(state)) return;
+    inStorageRef.current.add(state);
     revRef.current += 1;
     writeStorage(
       storageKey(),
@@ -663,7 +664,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
         // An older copy landed after this tab's newer change: keep the change and store it again,
         // with a higher revision, so every tab ends up with it (#1245).
         revRef.current += 1;
-        inStorageRef.current = stateRef.current;
+        inStorageRef.current.add(stateRef.current);
         writeStorage(
           storageKey(),
           stampTimer(stateRef.current, { rev: revRef.current, tabId: tabIdRef.current! }),
@@ -679,7 +680,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       }
       pendingSyncRef.current = null;
       const next = loadTimerState(userId);
-      inStorageRef.current = next;
+      inStorageRef.current.add(next);
       stateRef.current = next;
       setState(next);
       // The other tab logged its time (or reset it): show the entry in this tab's lists too.
