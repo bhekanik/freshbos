@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { assertDemoTemplateRoom } from "../demo/limits";
 import { documentStyleForUpdate } from "../../shared/document-style";
 import { invalidDateMessage, isRealIsoDate, isRealIsoDay } from "../../shared/iso-date";
+import { recordVersion } from "../../shared/record-version";
 import { lineTimeEntryIds } from "../../shared/line-time-entries";
 import {
   parseMarkupPercent,
@@ -12730,14 +12731,15 @@ function updateTypedResourceImpl(
         .all();
       const lineCount = existingLines.length;
       const cnCurrency = (existing.currencyCode as string | null) || baseCurrency;
-      const math = Array.isArray(body.lines)
-        ? computeDocumentLinesAndTotals(
-            { ...body, lines: body.lines },
-            undefined,
-            compoundTaxes(db),
-            true,
-            cnCurrency,
-          )
+      // A returned credit line's taxAmount is money. Repricing it as a rate also loses any discount.
+      const replaceLines =
+        Array.isArray(body.lines) &&
+        ([...DISCOUNT_KEYS, "discountTotal", "discount_total", "discount"].some(
+          (key) => body[key] !== undefined,
+        ) ||
+          recordVersion(body.lines) !== recordVersion(existing.lines));
+      const math = replaceLines
+        ? computeDocumentLinesAndTotals(body, undefined, compoundTaxes(db), true, cnCurrency)
         : null;
       if (math && math.lines.length === 0) throw httpError(400, "Add at least one line");
       if (math) {

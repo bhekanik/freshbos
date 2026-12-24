@@ -137,6 +137,11 @@ curl -sS -X POST https://your-freshbos.workers.dev/api/mcp \
 - `list_invoices`, `get_invoice`, `create_invoice`, `update_invoice`, `invoice_action`
 - `list_estimates`, `get_estimate`, `create_estimate`, `update_estimate`
 
+On invoices, estimates, credit notes and recurring templates, send `taxName1: "GST"` and
+`taxPercent1: 5` for 5%. Use `taxName2` and `taxPercent2` for a second tax. A name alone means 0%,
+even for a tax saved in Settings. On these lines, `taxAmount1` and `taxAmount2` also mean percentages.
+On expenses and bills, those fields are money.
+
 ### Expenses & Payments
 
 - `list_expenses`, `get_expense`, `create_expense`, `update_expense`, `find_duplicate_expenses`
