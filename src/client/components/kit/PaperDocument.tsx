@@ -3709,7 +3709,7 @@ export function PaperDocumentEditor({
               <div
                 style={{
                   padding: "12px 18px 16px",
-                  background: "#f8fafc",
+                  background: "var(--surface-subtle)",
                   display: "grid",
                   // minmax(0, 1fr): a long currency name must not widen the panel (#12).
                   gridTemplateColumns: "minmax(0, 1fr)",
@@ -3718,7 +3718,12 @@ export function PaperDocumentEditor({
               >
                 <div style={{ minWidth: 0 }}>
                   <div
-                    style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                      marginBottom: 4,
+                    }}
                   >
                     Currency
                   </div>
@@ -3743,7 +3748,7 @@ export function PaperDocumentEditor({
                   {currencyLockedReason ? (
                     <div
                       id="ui-paper-currency-locked"
-                      style={{ fontSize: 11.5, color: "#475569", marginTop: 4 }}
+                      style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 4 }}
                     >
                       {currencyLockedReason}
                     </div>
@@ -3776,7 +3781,7 @@ export function PaperDocumentEditor({
                   </span>
                 </div>
                 {openSettingAccordion === "reminders" ? (
-                  <div style={{ padding: "12px 18px 16px", background: "#f8fafc" }}>
+                  <div style={{ padding: "12px 18px 16px", background: "var(--surface-subtle)" }}>
                     <ReminderRowsEditor
                       showMessages
                       value={effectiveReminders}
@@ -3808,7 +3813,7 @@ export function PaperDocumentEditor({
                   </span>
                 </div>
                 {openSettingAccordion === "latefee" ? (
-                  <div style={{ padding: "12px 18px 16px", background: "#f8fafc" }}>
+                  <div style={{ padding: "12px 18px 16px", background: "var(--surface-subtle)" }}>
                     <LateFeeEditor
                       value={effectiveLateFee}
                       currencyCode={currencyCode}
@@ -3833,13 +3838,16 @@ export function PaperDocumentEditor({
                     isIsoDate(dueDate) &&
                     lateFeeDate(dueDate, effectiveLateFee!) < todayIso ? (
                       // FreshBooks only lets a late fee be changed while its date is still ahead.
-                      <div role="alert" style={{ fontSize: 11.5, color: "#b45309", marginTop: 8 }}>
+                      <div
+                        role="alert"
+                        style={{ fontSize: 11.5, color: "var(--amber)", marginTop: 8 }}
+                      >
                         This late fee's date, {formatDate(lateFeeDate(dueDate, effectiveLateFee!))},
                         has already passed. A fee more than {REMINDER_GRACE_DAYS} days late isn't
                         added: set more days after the due date to charge it on a later day.
                       </div>
                     ) : null}
-                    <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 8 }}>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 8 }}>
                       Also saved as this client's late fee for their future invoices.
                     </div>
                   </div>
