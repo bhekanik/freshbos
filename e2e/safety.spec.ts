@@ -187,6 +187,23 @@ test("a failed recurring template save keeps the unsaved-changes prompt", async 
   await expect(page).toHaveURL(/\/recurring-templates\/new$/);
 });
 
+test("a template that's saved but can't issue today's invoice says so and leaves the editor", async ({
+  page,
+}) => {
+  const client = await createClient(page);
+  await page.route("**/actions/generate_now", (route) =>
+    route.fulfill({ status: 429, json: { ok: false, error: "Too many emails" } }),
+  );
+  const seen = answerConfirms(page, () => false);
+  await page.goto("/recurring-templates/new");
+  await pickClient(page, client.organization);
+  await page.getByRole("combobox", { name: "Item name" }).first().fill("Hosting");
+  await page.getByRole("button", { name: "Save Recurring Template" }).click();
+  await expect(page.getByText(/template created, but today's invoice couldn't be/)).toBeVisible();
+  await expect(page).toHaveURL(/\/recurring-templates$/);
+  expect(seen).toEqual([]);
+});
+
 test("a change to a recurring template's settings alone asks before leaving, until it's saved", async ({
   page,
 }) => {

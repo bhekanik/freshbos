@@ -85,6 +85,9 @@ import { RichTextEditor, RichTextView } from "./RichText";
 import { DatePicker } from "../date-input";
 import { FreeTextCombobox } from "../inputs";
 import type { Option } from "../inputs";
+import { useLockWhileSaving } from "../form-bits";
+import { stopForRefusedAmount } from "../../lib/refused-amount";
+import { useToast } from "../toast";
 import { UnsavedChangesGuard } from "../unsaved-changes";
 import { CREATE_TAX, CreateTaxModal, EditClientModal } from "./paper-editor-modals";
 import type { EditedClient, NewTax } from "./paper-editor-modals";
@@ -1133,31 +1136,23 @@ export interface TaxOption {
   compound?: boolean;
 }
 
-/** What a save or send handler returns: `false` when it didn't save (refused, failed, cancelled). */
-export type SaveOutcome = void | boolean;
+/** False when nothing was saved, or a navigation to run once the leave guard knows it saved. */
+export type SaveOutcome = void | boolean | (() => void | Promise<void>);
 
 /**
- * Runs a save for the unsaved-changes prompt (#523): while it runs, the document on screen counts
- * as saved, so the save's own navigation away isn't blocked. A save that throws or returns `false`
- * (a handler that showed "Couldn't save" and stayed) puts the previous state back, so leaving still
- * asks (follow-up on #540).
+ * Keep asking before leaving during a slow save and after a failure (#540, #1288). Once saved, the
+ * document on screen counts as saved, also when something arrived while the editor was locked: the
+ * save's own navigation must not ask, because staying would leave the editor locked for good.
  */
 export async function trackSave(
   savedKey: { current: string | null },
-  currentKey: string,
+  currentKey: { current: string },
   fn: () => SaveOutcome | Promise<SaveOutcome>,
-): Promise<SaveOutcome> {
-  const before = savedKey.current;
-  savedKey.current = currentKey;
-  let outcome: SaveOutcome;
-  try {
-    outcome = await fn();
-  } catch (err) {
-    savedKey.current = before;
-    throw err;
-  }
-  if (outcome === false) savedKey.current = before;
-  return outcome;
+): Promise<void> {
+  const outcome = await fn();
+  if (outcome === false) return;
+  savedKey.current = currentKey.current;
+  if (typeof outcome === "function") await outcome();
 }
 
 export interface PaperDocumentEditorProps {
@@ -1175,6 +1170,8 @@ export interface PaperDocumentEditorProps {
   /** Shown above the lines: items, services or taxes that couldn't be loaded. */
   linesNotice?: ReactNode;
   saving?: boolean;
+  /** Present while the email dialog is open. The leave guard also covers its delivery request. */
+  sendDialog?: { isSending: () => boolean };
   /** True while clients, items or taxes are still loading: Save and Send stay disabled. */
   loading?: boolean;
   onCancel: () => void;
@@ -1187,6 +1184,8 @@ export interface PaperDocumentEditorProps {
   mode?: "new" | "edit";
   /** The document's Attachments section (pages/documents/attachments.tsx), under Notes and Terms. */
   attachmentsSlot?: ReactNode;
+  /** A file is uploading in `attachmentsSlot`: Save and Send wait for it. */
+  attaching?: boolean;
   /**
    * Invoices: "Add Unbilled Time & Expenses" next to "Add a Line" (pages/documents/unbilled-import.tsx).
    * Gets the chosen client, the currency and the lines; `addLines` puts the picked lines on the invoice.
@@ -1258,6 +1257,7 @@ export function PaperDocumentEditor({
   availableTaxes: loadedTaxes,
   linesNotice,
   saving = false,
+  sendDialog,
   loading = false,
   onCancel,
   onSaveDraft,
@@ -1265,6 +1265,7 @@ export function PaperDocumentEditor({
   onCreateInlineClient,
   mode = "new",
   attachmentsSlot,
+  attaching = false,
   renderUnbilledImport,
   heading,
   recurringTemplate = false,
@@ -1287,12 +1288,21 @@ export function PaperDocumentEditor({
   const savedKey = useRef<string | null>(null);
   const currentKey = useRef("");
   const [submittingNow, setSubmittingNow] = useState(false);
+  const busy = saving || submittingNow;
+  const lock = useLockWhileSaving(busy);
+  // Images on their way into a proposal's sections: each section uploads its own.
+  const [imageUploads, setImageUploads] = useState(0);
+  const uploading = attaching || imageUploads > 0;
+  const toast = useToast();
   const submitOnce = async (fn: () => SaveOutcome | Promise<SaveOutcome>) => {
     if (submitting.current) return;
+    // A refused number needs focus before the editor becomes inert (#717).
+    const refused = stopForRefusedAmount();
+    if (refused) return toast(refused, "error");
     submitting.current = true;
     setSubmittingNow(true);
     try {
-      await trackSave(savedKey, currentKey.current, fn);
+      await trackSave(savedKey, currentKey, fn);
     } finally {
       submitting.current = false;
       setSubmittingNow(false);
@@ -1851,7 +1861,11 @@ export function PaperDocumentEditor({
   const markStart = () => {
     if (savedKey.current === null) savedKey.current = currentKey.current;
   };
-  const isDirty = () => savedKey.current !== null && savedKey.current !== currentKey.current;
+  const isDirty = () =>
+    uploading ||
+    (sendDialog && (saving || sendDialog.isSending())) ||
+    (savedKey.current !== null && savedKey.current !== currentKey.current);
+  const disabled = busy || uploading || inlineClientSaving || loading || Boolean(saveProblem);
   useEffect(() => {
     if (!saveControl) return;
     saveControl.current = {
@@ -1865,10 +1879,22 @@ export function PaperDocumentEditor({
   }, [saveControl]);
 
   return (
-    <div className="ui-paper-editor" onPointerDownCapture={markStart} onKeyDownCapture={markStart}>
+    <div
+      className="ui-paper-editor"
+      inert={Boolean(sendDialog)}
+      onInputCapture={markStart}
+      onPointerDownCapture={markStart}
+      onKeyDownCapture={markStart}
+    >
       <UnsavedChangesGuard
         isDirty={isDirty}
-        message={`Leave this page? Your changes to this ${recurringTemplate ? "recurring template" : labels.title.toLowerCase()} haven't been saved.`}
+        message={
+          uploading
+            ? "Leave this page? Your files haven't finished uploading."
+            : sendDialog
+              ? "Leave this page? You may lose changes to your document or email."
+              : `Leave this page? Your changes to this ${recurringTemplate ? "recurring template" : labels.title.toLowerCase()} haven't been saved.`
+        }
       />
       {editingClient && selectedClient && onUpdateClient ? (
         <EditClientModal
@@ -1910,17 +1936,17 @@ export function PaperDocumentEditor({
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={saving || submittingNow || loading || Boolean(saveProblem)}
+            disabled={disabled}
             title={loading ? "Loading clients, items and taxes…" : (saveProblem ?? undefined)}
             onClick={requireClient(() => onSaveDraft(buildPayload()))}
           >
-            {saving || submittingNow ? "Saving…" : (saveLabel ?? "Save")}
+            {busy ? "Saving…" : uploading ? "Uploading…" : (saveLabel ?? "Save")}
           </button>
           {recurringTemplate ? null : (
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saving || submittingNow || loading || Boolean(saveProblem)}
+              disabled={disabled}
               title={loading ? "Loading clients, items and taxes…" : (saveProblem ?? undefined)}
               onClick={requireClient(() => onSend(buildPayload()))}
             >
@@ -1931,7 +1957,7 @@ export function PaperDocumentEditor({
       </div>
 
       {/* Layout (two columns, one column on narrow screens) lives in styles.css so media queries apply. */}
-      <div className="ui-paper-editor-layout ui-editor-layout">
+      <div className="ui-paper-editor-layout ui-editor-layout" {...lock}>
         {/* Left Column: WYSIWYG Paper Sheet */}
         <div
           className={`ui-paper-sheet ui-paper-tpl-${templateStyle}`}
@@ -2409,6 +2435,7 @@ export function PaperDocumentEditor({
                   <RichTextEditor
                     value={sec.content}
                     ariaLabel={sec.title || "Section"}
+                    onUploadingChange={(on) => setImageUploads((n) => n + (on ? 1 : -1))}
                     onChange={(html) =>
                       setProposalSections((prev) =>
                         prev.map((s, i) => (i === idx ? { ...s, content: html } : s)),
