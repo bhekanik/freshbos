@@ -1227,6 +1227,7 @@ export function PaymentsPage() {
           title="All Invoice Payments"
           rows={paymentRows}
           columns={paymentColumns}
+          defaultSortKey="date"
           rowKey={(p) => p.sourceId}
           onQuickAdd={openInlineAddPayment}
           quickAddTitle="Add a new payment"
@@ -1566,6 +1567,7 @@ export function PaymentsPage() {
             title="All Checkout Link Payments"
             rows={checkoutPaymentsQuery.data?.rows ?? []}
             columns={paymentColumns}
+            defaultSortKey="date"
             rowKey={(p) => p.sourceId}
             onQuickAdd={() => navigate({ to: "/checkout-links" })}
             quickAddTitle="Create a Checkout Link"
@@ -1592,6 +1594,7 @@ export function PaymentsPage() {
           title="All Other Income"
           rows={otherIncomeRows}
           columns={otherIncomeColumns}
+          defaultSortKey="date"
           rowKey={(r) => r.sourceId}
           server={{
             total: otherIncomesQuery.data?.total ?? 0,
@@ -1717,6 +1720,7 @@ export function PaymentsPage() {
           title="All Credit Notes"
           rows={creditNoteRows}
           columns={creditNoteColumns}
+          defaultSortKey="date_type"
           rowKey={(r) => r.sourceId}
           server={{
             total: creditNotesQuery.data?.total ?? 0,
