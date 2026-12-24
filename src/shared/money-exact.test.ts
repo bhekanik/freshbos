@@ -283,3 +283,53 @@ it("keeps a saved yen deposit on a notes edit and reads a FreshBooks deposit in 
     app.close();
   }
 });
+
+it("saves yen taxes on bills and expenses rounded once, and reports whole yen", async () => {
+  const app = createTestApp();
+  try {
+    const post = async (path: string, body: unknown) => {
+      const { status, json } = await app.request("POST", "/api/" + path, body);
+      expect(status, json.error).toBeLessThan(300);
+      return json.data;
+    };
+    await post("setup", { business: TEST_BUSINESS, owner: TEST_OWNER });
+    await post("resources/taxes", { name: "City", amount: "8.875" });
+    const date = "2026-01-01";
+    const common = { currencyCode: "JPY", date, issueDate: date, createDate: date };
+    // 8.875% of 107 is 9.496: 9 yen, but 10 when it becomes 9.50 first.
+    const bill = await post("resources/bills", {
+      ...common,
+      vendorName: "Example Supplies",
+      dueDate: "2099-01-01",
+      lines: [{ category: "Office", quantity: 1, unitCost: 107, taxName: "City" }],
+    });
+    expect(Number(bill.amount)).toBe(116);
+    const expense = await post("resources/expenses", {
+      ...common,
+      vendor: "Example Supplies",
+      amount: 107,
+      taxInclusive: false,
+      taxName1: "City",
+      taxPercent1: 8.875,
+    });
+    expect(Number(expense.taxes[0].taxAmount)).toBe(9);
+
+    const client = await post("resources/clients", { organization: "Example Studio" });
+    await post("resources/invoices", {
+      ...common,
+      clientSourceId: client.sourceId,
+      status: "sent",
+      dueDate: "2099-01-01",
+      discountPercent: 10,
+      lines: [
+        { name: "Work", qty: 1, unitCost: 333, taxName1: "GST", taxPercent1: 10 },
+        { name: "Other", qty: 1, unitCost: 500 },
+      ],
+    });
+    // 83 off 833 in all: the first line takes 33 of it, not 33.18.
+    const report = runReport(app.db, "tax-summary", { currency: "JPY", start: date, end: date });
+    expect(report.rows.find((r) => r.label.startsWith("GST"))?.cells[1]).toBe(300);
+  } finally {
+    app.close();
+  }
+});
