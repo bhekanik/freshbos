@@ -47,6 +47,7 @@ import type {
   PaymentRow,
   Raw,
 } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import {
   AmountStatusCell,
   DocumentStatusBanner,
@@ -2188,6 +2189,15 @@ function NewCreditNoteModal({
     setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const [notifyClient, setNotifyClient] = useState(false);
   const [fromInvoiceId, setFromInvoiceId] = useState("");
+  const editBody = {
+    // The server refuses a date after the credit was first used, a total below what was used (#232)
+    // and dates in a locked period.
+    date: issueDate,
+    lines: creditDraftToApiLines(lines, currencyCode),
+    description: description || "Credit Note",
+    notes,
+  };
+  const [openedBody] = useState(editBody);
   const can = useCanRequest();
   const canReadProjects = can("GET", "/api/resources/projects");
   const canReadInvoices = can("GET", "/api/resources/invoices");
@@ -2271,14 +2281,7 @@ function NewCreditNoteModal({
             onClick={() =>
               onSave(
                 editing
-                  ? {
-                      // The server refuses a date after the credit was first used, a total below
-                      // what was used (#232) and dates in a locked period.
-                      date: issueDate,
-                      lines: creditDraftToApiLines(lines, currencyCode),
-                      description: description || "Credit Note",
-                      notes,
-                    }
+                  ? changedFields(openedBody, editBody)
                   : {
                       ...(creditNumber.trim() ? { creditNumber: creditNumber.trim() } : {}),
                       title: clientDisplay,
@@ -3946,6 +3949,17 @@ function CheckoutLinkModal({
   // and editing the item name before saving would invalidate any pre-copied slug.
   const checkoutUrl = useCheckoutUrl();
   const shareUrl = checkoutModalShareUrl(initial, checkoutUrl);
+  // Payment counts and totals are computed by the server; never send them from here.
+  const body = {
+    title: name.trim(),
+    name: name.trim(),
+    description: description.trim(),
+    amount: fromThousandths(parsedAmount),
+    currencyCode,
+    ...(initial ? {} : { urlSlug: slug }),
+    active,
+  };
+  const [openedBody] = useState(body);
 
   return (
     <Modal
@@ -3960,18 +3974,7 @@ function CheckoutLinkModal({
             type="button"
             className="btn primary"
             disabled={saving || !name.trim() || parsedAmount <= 0}
-            onClick={() =>
-              // Payment counts and totals are computed by the server; never send them from here.
-              onSave({
-                title: name.trim(),
-                name: name.trim(),
-                description: description.trim(),
-                amount: fromThousandths(parsedAmount),
-                currencyCode,
-                ...(initial ? {} : { urlSlug: slug }),
-                active,
-              })
-            }
+            onClick={() => onSave(initial ? changedFields(openedBody, body) : body)}
           >
             {saving ? "Saving…" : initial ? "Save Changes" : "Create Checkout Link"}
           </button>

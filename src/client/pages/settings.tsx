@@ -36,6 +36,7 @@ import {
   useSaveSettings,
   useUpdateResource,
 } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { LoadError, Loading } from "../components/ui";
 import {
   DecimalField,
@@ -1420,6 +1421,8 @@ export function SettingsDetailPage() {
   // Kept apart from the date, so clearing the date to type another doesn't switch it off.
   const [feeExpensesToggle, setFeeExpensesToggle] = useState<boolean | null>(null);
   const [taxForm, setTaxForm] = useState(emptyTaxForm);
+  /** The tax as the edit form opened with it: only what changed is saved over it. */
+  const [openedTax, setOpenedTax] = useState<typeof emptyTaxForm | null>(null);
   const [taxErrors, setTaxErrors] = useState<{ name?: string; rate?: string }>({});
   const taxAccountOptions = useAccountMappingOptions("liability", "Sales tax");
   const [savingTax, setSavingTax] = useState(false);
@@ -1635,14 +1638,16 @@ export function SettingsDetailPage() {
 
   const openEditTax = (t: (typeof taxes)[number]) => {
     setEditingTaxId(t.id);
-    setTaxForm({
+    const opened = {
       name: t.name,
       rate: String(t.rate),
       number: t.number,
       compound: t.compound,
       accountSourceId: t.accountSourceId,
       recoverable: t.recoverable,
-    });
+    };
+    setTaxForm(opened);
+    setOpenedTax(opened);
     setTaxErrors({});
     setTaxModalOpen(true);
   };
@@ -1663,24 +1668,28 @@ export function SettingsDetailPage() {
       focusFirstInvalid();
       return;
     }
-    const payload = {
-      name: taxForm.name.trim(),
-      rate: rateNum,
-      amount: String(rateNum),
-      number: taxForm.number.trim() || null,
-      taxNumber: taxForm.number.trim() || null,
-      compound: taxForm.compound,
-      recoverable: taxForm.recoverable === "" ? null : taxForm.recoverable === "yes",
+    const taxBody = (form: typeof taxForm) => ({
+      name: form.name.trim(),
+      rate: Number(form.rate),
+      amount: String(Number(form.rate)),
+      number: form.number.trim() || null,
+      taxNumber: form.number.trim() || null,
+      compound: form.compound,
+      recoverable: form.recoverable === "" ? null : form.recoverable === "yes",
       // On edit, null clears the mapping to default. On create, leaving Default omits the field so
       // the server creates a sub-account under Sales Taxes Payable (#998).
-      ...(taxAccountOptions.length > 0 && (editingTaxId || taxForm.accountSourceId)
-        ? { accountSourceId: taxForm.accountSourceId || null }
+      ...(taxAccountOptions.length > 0 && (editingTaxId || form.accountSourceId)
+        ? { accountSourceId: form.accountSourceId || null }
         : {}),
-    };
+    });
+    const payload = taxBody(taxForm);
     setSavingTax(true);
     try {
       if (editingTaxId) {
-        await updateTax.mutateAsync({ sourceId: editingTaxId, body: payload });
+        await updateTax.mutateAsync({
+          sourceId: editingTaxId,
+          body: openedTax ? changedFields(taxBody(openedTax), payload) : payload,
+        });
         toast(`Updated tax "${payload.name}"`, "success");
       } else {
         await createTax.mutateAsync(payload);

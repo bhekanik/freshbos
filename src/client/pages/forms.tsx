@@ -16,6 +16,7 @@ import {
   useResource,
   useResourceList,
   useLoadedVersion,
+  useSaveChanges,
   useOpenedVersion,
   useUpdateResource,
 } from "../lib/api";
@@ -161,9 +162,9 @@ import {
   templateFromExpensePayload,
   useCreateRecurringExpense,
   useRecurringExpense,
-  useUpdateRecurringExpense,
+  useSaveRecurringExpense,
 } from "./recurring-schedule";
-import type { ScheduleValues } from "./recurring-schedule";
+import type { RecurringExpense, ScheduleValues } from "./recurring-schedule";
 import { RecurringTemplateSettings } from "./documents/recurring-template-settings";
 import { CLIENT_REQUEST_ID_KEY, EXPECTED_VERSION_KEY } from "../../shared/record-version";
 import {
@@ -566,22 +567,23 @@ function usePaperEditorResources(clientIds: Array<string | null | undefined> = [
     "linesNotice" | "onUpdateClient" | "onCreateTax"
   > = {
     linesNotice,
-    onUpdateClient: async (c) => {
+    onUpdateClient: async (c, changed) => {
       if (!c.id) throw new Error("This client hasn't been saved yet.");
       const res = await updateClient.mutateAsync({
         sourceId: c.id,
         body: {
-          organization: c.organization ?? "",
-          firstName: c.firstName ?? "",
-          lastName: c.lastName ?? "",
-          email: c.email ?? "",
-          phone: c.phone ?? "",
-          p_street: c.street ?? "",
-          p_street2: c.street2 ?? "",
-          p_city: c.city ?? "",
-          p_province: c.province ?? "",
-          p_code: c.postalCode ?? "",
-          p_country: c.country ?? "",
+          // Only what was edited: the document's copy of the client can be out of date.
+          organization: changed.organization,
+          firstName: changed.firstName,
+          lastName: changed.lastName,
+          email: changed.email,
+          phone: changed.phone,
+          p_street: changed.street,
+          p_street2: changed.street2,
+          p_city: changed.city,
+          p_province: changed.province,
+          p_code: changed.postalCode,
+          p_country: changed.country,
         },
       });
       return mapClientRowToPaperClient(res.data) ?? c;
@@ -3994,6 +3996,17 @@ function expenseValuesFromTemplate(t: Record<string, unknown>, today: string): E
   };
 }
 
+/** The schedule's fields and the expense's, as one flat body to compare. */
+function recurringExpenseBody(r: RecurringExpense, today: string): Record<string, unknown> {
+  return {
+    ...schedulePayload(scheduleFromTemplate(r, today), r.occurrences),
+    nextDate: r.nextDate,
+    ...templateFromExpensePayload(
+      expenseValuesToPayload(expenseValuesFromTemplate(r.template ?? {}, today)),
+    ),
+  };
+}
+
 export function RecurringExpenseEditPage() {
   const { recurringExpenseId } = useParams({
     from: "/recurring-expenses/$recurringExpenseId/edit",
@@ -4002,10 +4015,13 @@ export function RecurringExpenseEditPage() {
   const toast = useToast();
   const today = useToday();
   const { data, isLoading, error } = useRecurringExpense(recurringExpenseId);
-  const update = useUpdateRecurringExpense();
+  const update = useSaveRecurringExpense();
   const [schedule, setSchedule] = useState<ScheduleValues | null>(null);
+  // What the form opened with: the schedule can run, and move its next date on, while it's open.
+  const [opened, setOpened] = useState(data);
+  if (data && !opened) setOpened(data);
   if (isLoading) return <Loading />;
-  if (!data)
+  if (!opened)
     return (
       <NotFoundState
         title="Recurring expense not found"
@@ -4014,11 +4030,14 @@ export function RecurringExpenseEditPage() {
         backLabel="Back to recurring expenses"
       />
     );
-  const current = schedule ?? scheduleFromTemplate(data, today);
+  const current = schedule ?? scheduleFromTemplate(opened, today);
   const back = () => navigate({ to: "/recurring-expenses" });
   return (
     <ExpenseForm
-      initial={{ ...expenseValuesFromTemplate(data.template ?? {}, today), date: current.nextDate }}
+      initial={{
+        ...expenseValuesFromTemplate(opened.template ?? {}, today),
+        date: current.nextDate,
+      }}
       title="Edit Recurring Expense"
       saving={update.isPending}
       recurring
@@ -4027,14 +4046,16 @@ export function RecurringExpenseEditPage() {
       settingsValue={current}
       onCancel={back}
       onSubmit={async (v) => {
-        const problem = scheduleProblem(current, "expense", data.occurrences);
+        const problem = scheduleProblem(current, "expense", opened.occurrences);
         if (problem) throw new FormProblem(problem);
         await update.mutateAsync({
           sourceId: recurringExpenseId,
-          body: {
-            ...schedulePayload(current, data.occurrences),
-            template: templateFromExpensePayload(expenseValuesToPayload(v)),
+          opened: recurringExpenseBody(opened, today),
+          edited: {
+            ...schedulePayload(current, opened.occurrences),
+            ...templateFromExpensePayload(expenseValuesToPayload(v)),
           },
+          bodyOf: (r) => recurringExpenseBody(r, today),
         });
         toast("Recurring expense saved. Expenses already created are unchanged.", "success");
         back();
@@ -4932,6 +4953,83 @@ export function needsPositiveFlatPrice(
   );
 }
 
+const EMPTY_PROJECT = {
+  title: "",
+  description: "",
+  client_id: "",
+  project_type: "fixed_price",
+  billing_method: "project_rate",
+  fixed_price: "",
+  rate: "",
+  budget_hours: "",
+  expense_markup: "",
+  due_date: "",
+};
+
+function projectFormValues(record: GenericRow) {
+  const row = record as GenericRow & {
+    projectType?: string | null;
+    billingMethod?: string | null;
+    fixedPriceAmount?: string | null;
+    flatRate?: string | null;
+    rateAmount?: string | null;
+    budget?: string | null;
+    description?: string | null;
+    retainerId?: string | null;
+    projectManagerId?: string | null;
+    clientAccess?: boolean | null;
+  };
+  const r = (row.rawJson ?? {}) as Raw;
+  const budgetSec = amt(row.budget ?? r.budget);
+  const f: typeof EMPTY_PROJECT = {
+    title: row.title ?? String(r.title ?? ""),
+    description: String(row.description ?? r.description ?? ""),
+    client_id: String(row.clientSourceId ?? r.client_id ?? ""),
+    project_type: String(row.projectType ?? r.project_type ?? "hourly_rate"),
+    billing_method: normalizeBillingMethod(
+      row.billingMethod ?? (r.billing_method as string | undefined),
+    ),
+    fixed_price: String(amt(row.fixedPriceAmount ?? row.flatRate ?? r.fixed_price)),
+    rate: row.rateAmount != null || r.rate != null ? String(amt(row.rateAmount ?? r.rate)) : "",
+    budget_hours: budgetSec > 0 ? String(Math.round((budgetSec / 3600) * 100) / 100) : "",
+    expense_markup: projectExpenseMarkup(row) ? String(projectExpenseMarkup(row)) : "",
+    due_date: String(r.due_date ?? row.dueDate ?? ""),
+  };
+  return {
+    f,
+    retainerId: row.retainerId ?? null,
+    managerId: String(row.projectManagerId ?? ""),
+    clientAccess: Boolean(row.clientAccess),
+    serviceIds: projectServiceIds(row),
+  };
+}
+
+/** What Edit Project saves. The hours budget is shown rounded, so only an edited one is sent (#275). */
+function projectBody({
+  f,
+  retainerId,
+  managerId,
+  clientAccess,
+  serviceIds,
+}: ReturnType<typeof projectFormValues>) {
+  return {
+    title: f.title.trim(),
+    description: f.description,
+    clientSourceId: f.client_id || null,
+    dueDate: f.due_date || null,
+    projectType: f.project_type,
+    ...(f.project_type === "fixed_price"
+      ? { fixedPrice: f.fixed_price || "0" }
+      : { rate: f.rate || "0", billingMethod: f.billing_method }),
+    budgetHours: f.budget_hours || null,
+    expenseMarkupPercent: f.expense_markup || 0,
+    retainerId,
+    projectManagerId: managerId || null,
+    clientAccess: Boolean(f.client_id) && clientAccess,
+    serviceIds: [...serviceIds].sort(),
+  };
+}
+
 export function ProjectEditPage() {
   const { projectId } = useParams({ from: "/projects/$projectId/edit" });
   const navigate = useNavigate();
@@ -4942,19 +5040,8 @@ export function ProjectEditPage() {
   const currentUserId = useCurrentUser().id;
   const toast = useToast();
   const { data, isLoading, error } = useResource<GenericRow>("projects", projectId);
-  const update = useUpdateResource("projects");
-  const [f, setF] = useState({
-    title: "",
-    description: "",
-    client_id: "",
-    project_type: "fixed_price",
-    billing_method: "project_rate",
-    fixed_price: "",
-    rate: "",
-    budget_hours: "",
-    expense_markup: "",
-    due_date: "",
-  });
+  const update = useSaveChanges<GenericRow>("projects");
+  const [f, setF] = useState(EMPTY_PROJECT);
   const [applyToRetainer, setApplyToRetainer] = useState(false);
   const [managerId, setManagerId] = useState("");
   const [clientAccess, setClientAccess] = useState(false);
@@ -4962,13 +5049,8 @@ export function ProjectEditPage() {
   const clientRetainer = useClientRetainer(f.client_id);
   const servicesQuery = useResourceList<GenericRow>("services");
   const serviceOptions = servicesQuery.data ?? [];
-  // The project's services as loaded; sent only when changed.
   const [serviceIds, setServiceIds] = useState<string[]>([]);
-  const [loadedServiceIds, setLoadedServiceIds] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
-  // The hours budget as loaded: the field shows it rounded to 2 decimals, so it's only sent when
-  // edited (saving unchanged would turn 1h20m into 1h19m48s, #275).
-  const [loadedBudget, setLoadedBudget] = useState("");
+  const [opened, setOpened] = useState<ReturnType<typeof projectFormValues>>();
   // The client and project type as loaded: a change moves the project's time (#343).
   const [loaded, setLoaded] = useState({ client: "", type: "", clientAccess: false });
   // The rate or price as loaded, and in which currency: a client in another currency doesn't
@@ -4990,55 +5072,23 @@ export function ProjectEditPage() {
     defaultCurrency();
   const oldCurrency = clientCurrency(oldClientRow, loaded.client);
   const newCurrency = clientCurrency(newClientRow, f.client_id);
-  if (data?.data && !ready) {
-    const row = data.data as GenericRow & {
-      projectType?: string | null;
-      billingMethod?: string | null;
-      fixedPriceAmount?: string | null;
-      flatRate?: string | null;
-      rateAmount?: string | null;
-      budget?: string | null;
-      description?: string | null;
-      retainerId?: string | null;
-      projectManagerId?: string | null;
-      clientAccess?: boolean | null;
-    };
-    const r = (row.rawJson ?? {}) as Raw;
-    const budgetSec = amt(row.budget ?? r.budget);
-    setF({
-      title: row.title ?? String(r.title ?? ""),
-      description: String(row.description ?? r.description ?? ""),
-      client_id: String(row.clientSourceId ?? r.client_id ?? ""),
-      project_type: String(row.projectType ?? r.project_type ?? "hourly_rate"),
-      billing_method: normalizeBillingMethod(
-        row.billingMethod ?? (r.billing_method as string | undefined),
-      ),
-      fixed_price: String(amt(row.fixedPriceAmount ?? row.flatRate ?? r.fixed_price)),
-      rate: row.rateAmount != null || r.rate != null ? String(amt(row.rateAmount ?? r.rate)) : "",
-      budget_hours: budgetSec > 0 ? String(Math.round((budgetSec / 3600) * 100) / 100) : "",
-      expense_markup: projectExpenseMarkup(row) ? String(projectExpenseMarkup(row)) : "",
-      due_date: String(r.due_date ?? data.data.dueDate ?? ""),
-    });
-    setLoadedBudget(budgetSec > 0 ? String(Math.round((budgetSec / 3600) * 100) / 100) : "");
-    setLoadedRates({
-      rate: row.rateAmount != null || r.rate != null ? String(amt(row.rateAmount ?? r.rate)) : "",
-      fixed_price: String(amt(row.fixedPriceAmount ?? row.flatRate ?? r.fixed_price)),
-    });
+  if (data?.data && !opened) {
+    const values = projectFormValues(data.data);
+    setF(values.f);
+    setLoadedRates({ rate: values.f.rate, fixed_price: values.f.fixed_price });
     setLoaded({
-      client: String(row.clientSourceId ?? r.client_id ?? ""),
-      type: String(row.projectType ?? r.project_type ?? "hourly_rate"),
-      clientAccess: Boolean(row.clientAccess),
+      client: values.f.client_id,
+      type: values.f.project_type,
+      clientAccess: values.clientAccess,
     });
-    setApplyToRetainer(Boolean(row.retainerId));
-    setManagerId(String(row.projectManagerId ?? ""));
-    setClientAccess(Boolean(row.clientAccess));
-    const svcIds = projectServiceIds(row);
-    setServiceIds(svcIds);
-    setLoadedServiceIds(svcIds);
-    setReady(true);
+    setApplyToRetainer(Boolean(values.retainerId));
+    setManagerId(values.managerId);
+    setClientAccess(values.clientAccess);
+    setServiceIds(values.serviceIds);
+    setOpened(values);
   }
   if (isLoading) return <Loading />;
-  if (!data?.data)
+  if (!data?.data || !opened)
     return (
       <NotFoundState
         title="Project not found"
@@ -5074,7 +5124,6 @@ export function ProjectEditPage() {
       onCancel={back}
       onSave={guardSave(toast, async () => {
         checkName(Boolean(f.title.trim()), "Enter a project name.");
-        const flat = f.project_type === "fixed_price";
         const checkPrice = needsPositiveFlatPrice(f.project_type, f.fixed_price, {
           type: loaded.type,
           fixedPrice: loadedRates.fixed_price,
@@ -5087,31 +5136,32 @@ export function ProjectEditPage() {
           throw new Error(
             `The new client is billed in ${newCurrency}. Enter the ${f.project_type === "fixed_price" ? "flat rate" : "project rate"} in ${newCurrency}, or tick "Keep ${f[priceField]} as ${newCurrency}".`,
           );
+        const edited = projectBody({
+          f,
+          // Left alone, the project keeps the retainer it has.
+          retainerId:
+            f.client_id === loaded.client && applyToRetainer === Boolean(opened.retainerId)
+              ? opened.retainerId
+              : clientRetainer && applyToRetainer
+                ? clientRetainer.sourceId
+                : null,
+          managerId,
+          clientAccess,
+          // A service deleted since it was picked comes off the project.
+          serviceIds:
+            [...serviceIds].sort().join() === [...opened.serviceIds].sort().join()
+              ? opened.serviceIds
+              : serviceIds.filter((id) => serviceOptions.some((o) => String(o.sourceId) === id)),
+        });
         const res = await update.mutateAsync({
           sourceId: projectId,
-          body: {
-            title: f.title.trim(),
-            description: f.description,
-            clientSourceId: f.client_id || null,
-            dueDate: f.due_date || null,
-            projectType: f.project_type,
-            ...(flat
-              ? { fixedPrice: f.fixed_price || "0" }
-              : { rate: f.rate || "0", billingMethod: f.billing_method }),
-            ...(f.budget_hours !== loadedBudget ? { budgetHours: f.budget_hours || null } : {}),
-            expenseMarkupPercent: f.expense_markup || 0,
-            retainerId: clientRetainer && applyToRetainer ? clientRetainer.sourceId : null,
-            projectManagerId: managerId || null,
-            clientAccess: Boolean(f.client_id) && clientAccess,
+          opened: projectBody(opened),
+          edited,
+          bodyOf: (row) => projectBody(projectFormValues(row)),
+          // A new client turns Client Access off unless the same save turns it on.
+          always: {
+            ...(f.client_id !== loaded.client ? { clientAccess: edited.clientAccess } : {}),
             ...(invitesNow && canInviteClient && sendInvite ? { sendClientInvite: true } : {}),
-            ...([...serviceIds].sort().join() !== [...loadedServiceIds].sort().join()
-              ? {
-                  // A service deleted since it was picked comes off the project.
-                  serviceIds: serviceIds.filter((id) =>
-                    serviceOptions.some((o) => String(o.sourceId) === id),
-                  ),
-                }
-              : {}),
           },
         });
         toast(...projectSavedMessage("Project saved", res));
@@ -5266,25 +5316,64 @@ export function ProjectEditPage() {
   );
 }
 
+const EMPTY_ITEM = {
+  name: "",
+  description: "",
+  sku: "",
+  unit_cost: "",
+  taxSourceId: "",
+  tax2SourceId: "",
+};
+
+function itemFormValues(row: GenericRow): { f: typeof EMPTY_ITEM; stock: StockValues } {
+  const r = (row.rawJson ?? {}) as Raw;
+  const tax1 = String((row as { tax1SourceId?: string | null }).tax1SourceId ?? r.tax1 ?? "");
+  const tax2 = String((row as { tax2SourceId?: string | null }).tax2SourceId ?? r.tax2 ?? "");
+  const inventory = (row as { inventory?: string | null }).inventory;
+  return {
+    f: {
+      name: String(r.name ?? row.title ?? ""),
+      description: String(r.description ?? ""),
+      sku: String(r.sku ?? ""),
+      unit_cost: String(amt(r.unit_cost ?? row.amount)),
+      taxSourceId: tax1 && tax1 !== "0" ? tax1 : "",
+      tax2SourceId: tax2 && tax2 !== "0" ? tax2 : "",
+    },
+    stock: {
+      track: inventory !== null && inventory !== undefined && String(inventory).trim() !== "",
+      inventory: String(inventory ?? ""),
+      threshold: String(
+        (row as { lowStockThreshold?: string }).lowStockThreshold ?? r.low_stock_threshold ?? "0",
+      ),
+    },
+  };
+}
+
+function itemBody({ f, stock }: ReturnType<typeof itemFormValues>) {
+  const { taxSourceId, tax2SourceId, ...rest } = f;
+  return {
+    ...rest,
+    ...stockPayload(stock),
+    title: f.name,
+    amount: f.unit_cost,
+    unit_cost: { amount: f.unit_cost, code: defaultCurrency() },
+    tax1SourceId: taxSourceId || "0",
+    tax2SourceId: tax2SourceId || "0",
+  };
+}
+
 export function ItemEditPage() {
   const { itemId } = useParams({ from: "/items/$itemId/edit" });
   const navigate = useNavigate();
   const toast = useToast();
   const { data, isLoading, error } = useResource<GenericRow>("items", itemId);
-  const update = useUpdateResource("items");
+  const update = useSaveChanges<GenericRow>("items");
   const { canCreateTax, createTax } = useInlineCreateTax();
   const [creatingTaxSlot, setCreatingTaxSlot] = useState<1 | 2 | null>(null);
-  const [f, setF] = useState({
-    name: "",
-    description: "",
-    sku: "",
-    unit_cost: "",
-    taxSourceId: "",
-    tax2SourceId: "",
-  });
+  const [f, setF] = useState(EMPTY_ITEM);
   const [nameError, checkName] = useFieldError(Boolean(f.name.trim()));
   const [stock, setStock] = useState<StockValues>(NO_STOCK);
-  const [ready, setReady] = useState(false);
+  const [opened, setOpened] = useState<ReturnType<typeof itemFormValues>>();
   const taxesQuery = useResourceList<GenericRow>("taxes");
   const baseTaxOptions: Option[] = (taxesQuery.data ?? []).map((t) => {
     const raw = (t.rawJson ?? {}) as Raw;
@@ -5303,36 +5392,14 @@ export function ItemEditPage() {
     ...baseTaxOptions.filter((o) => o.value !== f.taxSourceId),
     ...(canCreateTax ? [CREATE_TAX_OPTION] : []),
   ];
-  if (data?.data && !ready) {
-    const r = (data.data.rawJson ?? {}) as Raw;
-    const tax1 = String(
-      (data.data as { tax1SourceId?: string | null }).tax1SourceId ?? r.tax1 ?? "",
-    );
-    const tax2 = String(
-      (data.data as { tax2SourceId?: string | null }).tax2SourceId ?? r.tax2 ?? "",
-    );
-    setF({
-      name: String(r.name ?? data.data.title ?? ""),
-      description: String(r.description ?? ""),
-      sku: String(r.sku ?? ""),
-      unit_cost: String(amt(r.unit_cost ?? data.data.amount)),
-      taxSourceId: tax1 && tax1 !== "0" ? tax1 : "",
-      tax2SourceId: tax2 && tax2 !== "0" ? tax2 : "",
-    });
-    const inventory = (data.data as { inventory?: string | null }).inventory;
-    setStock({
-      track: inventory !== null && inventory !== undefined && String(inventory).trim() !== "",
-      inventory: String(inventory ?? ""),
-      threshold: String(
-        (data.data as { lowStockThreshold?: string }).lowStockThreshold ??
-          r.low_stock_threshold ??
-          "0",
-      ),
-    });
-    setReady(true);
+  if (data?.data && !opened) {
+    const values = itemFormValues(data.data);
+    setF(values.f);
+    setStock(values.stock);
+    setOpened(values);
   }
   if (isLoading) return <Loading />;
-  if (!data?.data)
+  if (!data?.data || !opened)
     return (
       <NotFoundState
         title="Item not found"
@@ -5365,18 +5432,11 @@ export function ItemEditPage() {
         onCancel={() => navigate({ to: "/items" })}
         onSave={guardSave(toast, async () => {
           checkName(Boolean(f.name.trim()), "Enter an item name.");
-          const { taxSourceId, tax2SourceId, ...rest } = f;
           await update.mutateAsync({
             sourceId: itemId,
-            body: {
-              ...rest,
-              ...stockPayload(stock),
-              title: f.name,
-              amount: f.unit_cost,
-              unit_cost: { amount: f.unit_cost, code: defaultCurrency() },
-              tax1SourceId: taxSourceId || "0",
-              tax2SourceId: tax2SourceId || "0",
-            },
+            opened: itemBody(opened),
+            edited: itemBody({ f, stock }),
+            bodyOf: (row) => itemBody(itemFormValues(row)),
           });
           toast("Item saved", "success");
           navigate({ to: "/items" });

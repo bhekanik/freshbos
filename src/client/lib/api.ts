@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CLIENT_REQUEST_ID_KEY, EXPECTED_VERSION_KEY } from "../../shared/record-version";
 import { useCanRead } from "./can";
 import { assertNoRefusedAmount } from "./refused-amount";
+import { changesToSave } from "./changed-fields";
 
 export type Raw = Record<string, unknown>;
 
@@ -539,6 +540,41 @@ export function useUpdateResource<T = unknown>(resource: string) {
         "PUT",
         expectedVersion ? { ...body, [EXPECTED_VERSION_KEY]: expectedVersion } : body,
       ),
+    onSuccess: () => invalidateResource(qc, resource),
+  });
+}
+
+/**
+ * Saves an edit form over the record as it is now (changesToSave), for records that change on their
+ * own while a form is open: a whole-record version would refuse a rename for every sale or timer.
+ * `bodyOf` gives the form's body for a stored record.
+ */
+export function useSaveChanges<T = unknown>(resource: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sourceId,
+      opened,
+      edited,
+      bodyOf,
+      always,
+    }: {
+      sourceId: string;
+      opened: Record<string, unknown>;
+      edited: Record<string, unknown>;
+      bodyOf: (record: T) => Record<string, unknown>;
+      /** Sent whether or not it changed. */
+      always?: Record<string, unknown>;
+    }) => {
+      const url = `/api/resources/${resource}/${sourceId}`;
+      const now = await apiGet<DetailResponse<T>>(url);
+      const changes = changesToSave(resource, opened, edited, bodyOf(now.data));
+      return apiSend<{ ok: boolean; data: T; version?: string }>(url, "PUT", {
+        ...changes,
+        ...always,
+        [EXPECTED_VERSION_KEY]: now.version,
+      });
+    },
     onSuccess: () => invalidateResource(qc, resource),
   });
 }

@@ -26,6 +26,7 @@ import {
 } from "../lib/api";
 import { ConfirmAuthModal } from "../components/confirm-auth-modal";
 import type { GenericRow, Raw } from "../lib/api";
+import { changedFields } from "../lib/changed-fields";
 import { useClientSearch, useClientsByIds } from "../lib/client-picker";
 import { useDebouncedValue } from "../lib/use-debounced-value";
 import {
@@ -1207,7 +1208,7 @@ export function ItemsPage() {
             return { value: String(t.sourceId), label: `${name} (${rate}%)` };
           })}
           onClose={() => setServiceModalState(null)}
-          onSave={async (values) => {
+          onSave={async (values, opened) => {
             const rate = moneyString(values.rate, values.currency);
             try {
               if (serviceModalState.mode === "create") {
@@ -1224,18 +1225,16 @@ export function ItemsPage() {
                 });
                 toast(`Service "${values.name}" created`, "success");
               } else if (serviceModalState.service) {
-                // Sending rate + currency updates the service's rate in the same request.
+                // Only what changed: the list this opened from can be older than the service.
+                const { rate: newRate, currency, ...changed } = changedFields(opened, values);
                 await updateService.mutateAsync({
                   sourceId: serviceModalState.service.sourceId,
                   body: {
-                    name: values.name,
-                    title: values.name,
-                    description: values.description,
-                    billable: values.billable,
-                    tax1: values.tax1,
-                    tax2: values.tax2,
-                    rate,
-                    currencyCode: values.currency,
+                    ...changed,
+                    // Sending rate + currency updates the service's rate in the same request.
+                    ...(newRate !== undefined || currency !== undefined
+                      ? { rate, currencyCode: values.currency }
+                      : {}),
                   },
                 });
                 toast(`Service "${values.name}" updated`, "success");
@@ -1250,6 +1249,16 @@ export function ItemsPage() {
     </>
   );
 }
+
+type ServiceValues = {
+  name: string;
+  description: string;
+  rate: string;
+  currency: string;
+  billable: boolean;
+  tax1: string;
+  tax2: string;
+};
 
 function ServiceFormModal({
   mode,
@@ -1267,15 +1276,7 @@ function ServiceFormModal({
   rateSourceId?: string;
   taxOptions: Option[];
   onClose: () => void;
-  onSave: (values: {
-    name: string;
-    description: string;
-    rate: string;
-    currency: string;
-    billable: boolean;
-    tax1: string;
-    tax2: string;
-  }) => Promise<void>;
+  onSave: (values: ServiceValues, opened: ServiceValues) => Promise<void>;
 }) {
   const toast = useToast();
   const { canCreateTax, createTax } = useInlineCreateTax();
@@ -1309,6 +1310,17 @@ function ServiceFormModal({
     ...(canCreateTax ? [CREATE_TAX_OPTION] : []),
   ];
 
+  const values: ServiceValues = {
+    name: name.trim(),
+    description: description.trim(),
+    rate: rate || "0.00",
+    currency,
+    billable,
+    tax1,
+    tax2,
+  };
+  const [opened] = useState(values);
+
   const handleSubmit = async () => {
     if (!name.trim()) {
       toast("Please enter a service name", "error");
@@ -1316,15 +1328,7 @@ function ServiceFormModal({
     }
     setSaving(true);
     try {
-      await onSave({
-        name: name.trim(),
-        description: description.trim(),
-        rate: rate || "0.00",
-        currency,
-        billable,
-        tax1,
-        tax2,
-      });
+      await onSave(values, opened);
     } finally {
       setSaving(false);
     }
@@ -1997,7 +2001,7 @@ export function TeamMembersPage() {
       !existing ||
       existing.role !== values.role ||
       JSON.stringify(overrides) !== JSON.stringify(existingOverrides);
-    const payload = {
+    const details = {
       username: values.username.trim().toLowerCase(),
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
@@ -2005,11 +2009,33 @@ export function TeamMembersPage() {
       email: values.email.trim(),
       phone: values.phone.trim(),
       address: values.address.trim(),
+      jobTitle: values.jobTitle.trim(),
+      capacityHours: parseNum(values.capacityHours),
+      ...(existing ? { status: values.status || "Active" } : {}),
+    };
+    const payload = {
+      // An edit sends only what changed: a role or status set elsewhere since isn't put back.
+      ...(existing
+        ? changedFields(
+            {
+              username: existing.username.trim().toLowerCase(),
+              firstName: existing.firstName.trim(),
+              lastName: existing.lastName.trim(),
+              name: `${existing.firstName} ${existing.lastName}`.trim(),
+              email: existing.email.trim(),
+              phone: (existing.phone ?? "").trim(),
+              address: (existing.address ?? "").trim(),
+              jobTitle: existing.jobTitle === "—" ? "" : existing.jobTitle.trim(),
+              capacityHours: existing.capacityHours || 0,
+              status: existing.status,
+            },
+            details,
+          )
+        : details),
       ...(modalState?.mode === "create" && values.message.trim()
         ? { message: values.message.trim() }
         : {}),
-      role: roleKey,
-      jobTitle: values.jobTitle.trim(),
+      ...(permissionsChanged ? { role: roleKey } : {}),
       // Sent only when it changed on an edit: an unchanged rate from before v0.7.2 can have 3
       // decimals (#680), and the server keeps the saved rate when none is sent.
       ...(!existing || parseNum(values.billableRate) !== existing.billableRate
@@ -2019,10 +2045,8 @@ export function TeamMembersPage() {
       ...(parseNum(values.costRate) !== (existing?.costRate ?? 0)
         ? { costRate: parseNum(values.costRate) }
         : {}),
-      capacityHours: parseNum(values.capacityHours),
       // Rate changes apply to new projects only unless the editor chose otherwise (#559).
       ...(values.applyRatesToExistingProjects ? { applyRatesToExistingProjects: true } : {}),
-      ...(modalState?.mode === "create" ? {} : { status: values.status || "Active" }),
       // Invites without changes carry no custom set; edits send it only when access changed
       // (null puts the member back on their role's defaults).
       ...(permissionsChanged && (overrides || existing) ? { customPermissions: overrides } : {}),

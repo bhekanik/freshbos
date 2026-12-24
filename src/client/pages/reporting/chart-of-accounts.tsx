@@ -25,6 +25,7 @@ import {
 } from "../../lib/api";
 import { DialogBox, Modal, ModalBackdrop } from "../../components/form-bits";
 import type { GenericRow } from "../../lib/api";
+import { changedFields } from "../../lib/changed-fields";
 import { FolderSubTabs, StackedCell } from "../../components/kit";
 import { EmptyState, Loading, useMenuDismiss } from "../../components/ui";
 import { useToast } from "../../components/toast";
@@ -914,20 +915,19 @@ function EditAccountModal({
     }
   };
 
+  const body: Record<string, unknown> = isSub
+    ? { name: name.trim(), subAccountNumber: number.trim(), description }
+    : {
+        accountName: name.trim(),
+        accountNumber: number.trim(),
+        accountType: type,
+        description,
+      };
+  const [openedBody] = useState(body);
   const save = () => {
     if (!name.trim()) return toast(`Enter a ${label} name`, "error");
     if (!isSub && !number.trim()) return toast("Enter an account number", "error");
-    return send(
-      isSub
-        ? { name: name.trim(), subAccountNumber: number.trim(), description }
-        : {
-            accountName: name.trim(),
-            accountNumber: number.trim(),
-            accountType: type,
-            description,
-          },
-      `Saved "${name.trim()}"`,
-    );
+    return send(changedFields(openedBody, body), `Saved "${name.trim()}"`);
   };
 
   const del = async () => {

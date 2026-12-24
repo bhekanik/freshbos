@@ -29,6 +29,7 @@ import { useToast } from "../components/toast";
 import { useToday } from "../lib/business";
 import { money } from "../lib/format";
 import { useMediaQuery } from "../lib/use-media-query";
+import { changedFields } from "../lib/changed-fields";
 import { fromMinor, toMinor } from "../../shared/business";
 import { RECEIPT_ACCEPT, currencyOptions, useBaseCurrency } from "./ops/shared";
 import {
@@ -504,12 +505,14 @@ export function useBillForm({
     }
     setSaving(true);
     try {
-      let vendorSourceId = (vendorsQuery.data ?? []).find(
-        (v) =>
-          String(v.title ?? "")
-            .trim()
-            .toLowerCase() === name.toLowerCase(),
-      )?.sourceId;
+      let vendorSourceId =
+        (vendorInput === null && initialVendorId) ||
+        (vendorsQuery.data ?? []).find(
+          (v) =>
+            String(v.title ?? "")
+              .trim()
+              .toLowerCase() === name.toLowerCase(),
+        )?.sourceId;
       // A new vendor name becomes a vendor, so the bill shows up under it (and in AP aging).
       if (!vendorSourceId) {
         const created = (await createVendor.mutateAsync({ name })) as {
@@ -529,9 +532,21 @@ export function useBillForm({
       };
       let savedId: string;
       if (bill) {
+        // Only what changed: the form is filled from the list row, which can be older than the
+        // version fetched when it opened, so unchanged fields aren't written back.
         await updateBill.mutateAsync({
           sourceId: bill.sourceId,
-          body: payload,
+          body: changedFields(
+            {
+              vendorSourceId: initialVendorId || null,
+              billNumber: String(cols.billNumber ?? raw.bill_number ?? "").trim() || null,
+              issueDate: cols.issueDate ?? raw.issue_date,
+              dueDate: cols.dueDate ?? raw.due_date,
+              currencyCode: savedCurrency || baseCurrency,
+              notes: String(cols.notes ?? raw.notes ?? "").trim() || null,
+            },
+            payload,
+          ),
           expectedVersion: openedVersion.current,
         });
         savedId = bill.sourceId;

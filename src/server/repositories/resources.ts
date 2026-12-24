@@ -13152,6 +13152,15 @@ function updateTypedResourceImpl(
         throw httpError(404, "Journal entry not found");
       // What the body leaves out keeps its current value; lines, when sent, replace all of them.
       const sends = (...keys: string[]) => keys.some((k) => body[k] !== undefined);
+      // Apply a changed memo to the current lines that inherited it, keeping any line-specific text.
+      let lines = existing.linesJson;
+      if (sends("description", "notes") && Array.isArray(lines)) {
+        lines = lines.map((line) =>
+          isRecord(line) && line.description === existing.description
+            ? { ...line, description: body.description ?? body.notes }
+            : line,
+        );
+      }
       writeManualJournalEntry(
         db,
         sourceId,
@@ -13165,9 +13174,7 @@ function updateTypedResourceImpl(
           ...(sends("currencyCode", "currency_code")
             ? {}
             : { currencyCode: existing.currencyCode }),
-          ...(sends("lines", "linesJson", "details", "entries")
-            ? {}
-            : { lines: existing.linesJson }),
+          ...(sends("lines", "linesJson", "details", "entries") ? {} : { lines }),
         },
         nowFb,
       );
