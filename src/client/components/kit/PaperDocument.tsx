@@ -1210,8 +1210,8 @@ export interface PaperDocumentEditorProps {
   settingsValue?: unknown;
   /** The Save button's label. */
   saveLabel?: string;
-  /** Called with the client's source id when the client changes (and with the first one). */
-  onClientChange?: (clientSourceId: string | undefined) => void;
+  /** Called with the client when another one is chosen (and with the first one). */
+  onClientChange?: (client: PaperClientInfo | undefined) => void;
   /** Called with the "Online Payments" setting when it changes (and with the first value). */
   onOnlinePaymentsChange?: (enabled: boolean) => void;
   /**
@@ -1398,7 +1398,7 @@ export function PaperDocumentEditor({
     void submitOnce(fn);
   };
   useEffect(() => {
-    onClientChange?.(selectedClientId);
+    onClientChange?.(selectedClient);
     // Only when the client changes; the callback may be a new function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedClientId]);
