@@ -3,6 +3,7 @@
  * the total written beside it. An invoice line's tax is a percent, an expense's or a bill's can be money.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { recurringProfiles } from "../../db/schema";
 import { createTestApp, TEST_BUSINESS, TEST_OWNER } from "../test-utils";
 
 type Tool = { name: string; inputSchema: { properties: Record<string, { description?: string }> } };
@@ -147,10 +148,10 @@ describe("a document line's tax rate", () => {
   });
 
   it.each(["invoices", "estimates", "creditNotes", "recurringProfiles"])(
-    "on %s is the configured one when only the tax's name is sent",
+    "on %s is zero when only the tax's name is sent",
     async (resource) => {
-      expect(await total(resource, { taxName1: "gst" })).toBe(1050);
-      expect(await total(resource, { taxName1: "GST", taxName2: "PST" })).toBe(1120);
+      expect(await total(resource, { taxName1: "gst" })).toBe(1000);
+      expect(await total(resource, { taxName1: "GST", taxName2: "PST" })).toBe(1000);
       // A rate that was sent wins, and a named tax at 0% stays possible (#970).
       expect(await total(resource, { taxName1: "GST", taxPercent1: 3 })).toBe(1030);
       for (const none of [0, "0", "", null])
@@ -161,7 +162,36 @@ describe("a document line's tax rate", () => {
     },
   );
 
-  it("on an edit is the configured one too, and stored lines keep theirs", async () => {
+  it("keeps a stored recurring line with no rate at zero when issued", async () => {
+    const lines = [{ ...line, taxName1: "GST" }];
+    const tpl = await app.request("POST", "/api/resources/recurringProfiles", {
+      clientSourceId,
+      lines,
+      nextDate: "2999-01-01",
+      status: "Paused",
+    });
+    // Old templates can have a name alone in their original lines.
+    app.db.update(recurringProfiles).set({ linesJson: lines }).run();
+    const issued = await app.request(
+      "POST",
+      `/api/resources/recurringProfiles/${tpl.json.data.sourceId}/actions/generate_now`,
+      {},
+    );
+    expect(issued.status, JSON.stringify(issued.json)).toBe(200);
+    const inv = await app.request("GET", `/api/resources/invoices/${issued.json.invoiceSourceId}`);
+    expect(Number(inv.json.data.amount)).toBe(1000);
+  });
+
+  it("does not bill a deleted tax or its replacement by name", async () => {
+    const path = "/api/resources/taxes";
+    const tax = await app.request("POST", path, { name: "Local", amount: "4" });
+    expect((await app.request("DELETE", path + "/" + tax.json.data.sourceId)).status).toBe(200);
+    expect(await total("invoices", { taxName1: "Local" })).toBe(1000);
+    expect((await app.request("POST", path, { name: "LOCAL", amount: "8" })).status).toBe(201);
+    expect(await total("invoices", { taxName1: "local" })).toBe(1000);
+  });
+
+  it("on an edit keeps a named zero rate, including when omitted", async () => {
     const made = await app.request("POST", "/api/resources/invoices", {
       clientSourceId,
       lines: [{ ...line, taxName1: "GST", taxPercent1: 0 }],
@@ -175,6 +205,6 @@ describe("a document line's tax rate", () => {
     const copy = await app.request("POST", `${path}/actions/duplicate`, {});
     expect(Number(copy.json.data.amount)).toBe(900);
     const named = await app.request("PUT", path, { lines: [{ ...line, taxName1: "GST" }] });
-    expect(Number(named.json.data.amount)).toBe(945);
+    expect(Number(named.json.data.amount)).toBe(900);
   });
 });

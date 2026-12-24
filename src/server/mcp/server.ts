@@ -246,7 +246,7 @@ const COMMON_LIST_PROPERTIES = {
 const DOCUMENT_LINES =
   'lines: [{"name":"Design","description":"Homepage","qty":10,"unitCost":100,"taxName1":"GST","taxPercent1":5,"taxName2":"PST","taxPercent2":7,"compoundedTax":false}] comes to 1120.00. ' +
   "Omit compoundedTax to follow Settings. taxPercent1 and taxPercent2 are percents. For 5.00 tax on a taxable base of 200.00, send 2.5. " +
-  "A tax's name without a percent uses the rate set in Settings → Taxes (0% if no tax has that name); send 0 for a zero-rated tax. " +
+  "A name alone means 0%, even for a configured tax. Always send the rate, including 0 for a zero-rated tax. " +
   "taxAmount1 and taxAmount2 on these lines are also read as percents";
 const BILL_LINES =
   'bill lines: [{"description":"Hosting","amount":100,"taxName1":"GST","taxAmount1":5}] comes to 105.00. ' +

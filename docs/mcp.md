@@ -137,10 +137,10 @@ curl -sS -X POST https://your-freshbos.workers.dev/api/mcp \
 - `list_invoices`, `get_invoice`, `create_invoice`, `update_invoice`, `invoice_action`
 - `list_estimates`, `get_estimate`, `create_estimate`, `update_estimate`
 
-A line's tax is a percent: `taxName1: "GST"`, `taxPercent1: 5` (and `taxName2`, `taxPercent2`) adds 5%, on
-credit notes and recurring templates too. `taxAmount1` on these lines is also read as a percent. A tax's
-name without a percent uses its rate from **Settings → Taxes**, or 0% when no tax has that name. On
-expenses and bills, `taxAmount1` is money.
+On invoices, estimates, credit notes and recurring templates, send `taxName1: "GST"` and
+`taxPercent1: 5` for 5%. Use `taxName2` and `taxPercent2` for a second tax. A name alone means 0%,
+even for a tax saved in Settings. On these lines, `taxAmount1` and `taxAmount2` also mean percentages.
+On expenses and bills, those fields are money.
 
 ### Expenses & Payments
 
