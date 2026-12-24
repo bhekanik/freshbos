@@ -1,5 +1,15 @@
 import { api, create, createClient, createInvoice, expect, test, today, uniq } from "./helpers";
 
+test("history shows a line break added to short notes", async ({ page }) => {
+  const client = await createClient(page);
+  const invoice = await createInvoice(page, client.sourceId, 100, { notes: "First Second" });
+  await api(page, "PUT", `/api/resources/invoices/${invoice.sourceId}`, { notes: "First\nSecond" });
+  await page.goto(`/invoices/${invoice.sourceId}`);
+  const edit = page.locator(".audit-changes li").filter({ hasText: "Notes:" });
+  await expect(edit).toBeVisible();
+  expect(await edit.innerText()).toContain('"First Second" → "First\nSecond"');
+});
+
 test("editing a payment or a bill shows what was changed before", async ({ page }) => {
   const client = await createClient(page);
   const invoice = await createInvoice(page, client.sourceId, 100);

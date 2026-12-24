@@ -5168,6 +5168,7 @@ input[data-refused]:focus {
   margin: 4px 0 0;
   padding-left: 16px;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .audit-changes .audit-field {
   color: var(--text-muted);
