@@ -339,8 +339,7 @@ const FOCUSABLE =
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) =>
-      !el.hasAttribute("inert") && (el.offsetParent !== null || el === document.activeElement),
+    (el) => !el.closest("[inert]") && (el.offsetParent !== null || el === document.activeElement),
   );
 }
 

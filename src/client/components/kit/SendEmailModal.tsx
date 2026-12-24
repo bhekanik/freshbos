@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink, Mail, Paperclip, Send, X } from "lucide-react";
 import { useToast } from "../toast";
@@ -364,6 +364,11 @@ function EmailForm({
   const [includeAttachments, setIncludeAttachments] = useState(true);
   const [sending, setSending] = useState(false);
   const lock = useLockWhileSaving(sending);
+  // Every control is off while it sends: focus stays on the dialog, not on the page behind it.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (sending) formRef.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
+  }, [sending]);
   const [error, setError] = useState<string | null>(null);
   const [sentResult, setSentResult] = useState<{ previewUrl?: string | null } | null>(null);
 
@@ -540,7 +545,7 @@ function EmailForm({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
+          <form ref={formRef} onSubmit={handleSubmit}>
             <div className="modal-body" {...lock}>
               {error && (
                 <div

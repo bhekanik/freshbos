@@ -118,6 +118,10 @@ test("sending an edited invoice protects the message and a failed delivery allow
   const sending = holdSave(page, "POST", `${path}/actions/send_by_email`);
   await dialog.getByRole("button", { name: "Send Invoice" }).click();
   const route = await sending;
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog).toBeFocused();
   await typeInto(page, subject, "late");
   expect(await subject.inputValue()).toBe("Design work");
   await item.focus();
@@ -130,6 +134,7 @@ test("sending an edited invoice protects the message and a failed delivery allow
   await expect.poll(() => prompts).toEqual(["beforeunload"]);
   await route.fulfill({ status: 500, json: { error: "Not now" } });
   await expect(dialog.getByRole("alert")).toContainText("Not now");
+  await expect(dialog.getByRole("button", { name: "Send Invoice" })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await item.fill("Design and testing");
   await page.getByRole("button", { name: "Save", exact: true }).click();
