@@ -2468,6 +2468,11 @@ function NewCreditNoteModal({
                 <option value="">
                   {slot === 1 ? (taxOptions.length ? "No Tax" : "No taxes set up") : "No 2nd Tax"}
                 </option>
+                {name && !taxOptions.some((t) => t.name === name && t.percent === pct) ? (
+                  <option value={`${name}:${pct ?? 0}`}>
+                    {name} ({pct ?? 0}%)
+                  </option>
+                ) : null}
                 {taxOptions
                   .filter((t) => !other || t.name.toLowerCase() !== other)
                   .map((t) => (
