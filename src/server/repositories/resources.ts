@@ -1422,6 +1422,68 @@ function linesJsonAlias(resource: ResourceName, body: Body): Body {
   return { ...body, lines };
 }
 
+/** The documents whose lines computeDocumentLinesAndTotals prices. */
+const TAXED_DOCUMENTS: ReadonlySet<string> = new Set([
+  "invoices",
+  "estimates",
+  "creditNotes",
+  "recurringProfiles",
+  "invoiceProfiles",
+]);
+
+/**
+ * The keys a document line's tax rate is read from, in order: the editor sends the explicit percent
+ * (taxPercent1), and FreshBooks-shaped lines carry it in taxAmount1.
+ */
+const LINE_RATE_KEYS = [
+  ["taxPercent1", "taxRate1", "tax_rate_1", "taxAmount1"],
+  ["taxPercent2", "taxRate2", "tax_rate_2", "taxAmount2"],
+] as const;
+
+/** The rate of the tax called `name` in Settings → Taxes, or null when there is none. */
+const configuredTaxRate = (
+  configured: ReadonlyArray<{ name: string | null; amount: string | null }>,
+  name: string | null,
+): string | null =>
+  name
+    ? (configured.find((t) => t.name?.trim().toLowerCase() === name.trim().toLowerCase())?.amount ??
+      null)
+    : null;
+
+/**
+ * A document line sent with a tax's name and no rate gets the rate that tax has in Settings → Taxes,
+ * as a bill line does and as picking the tax in the editor does. A rate that is there stays, 0, "" and
+ * null included: a named 0% tax is a zero-rated sale (#970), and stored lines keep theirs.
+ */
+function withNamedTaxRates(db: DatabaseClient, resource: ResourceName, body: Body): Body {
+  if (!TAXED_DOCUMENTS.has(resource) || !Array.isArray(body.lines)) return body;
+  let configured: Array<{ name: string | null; amount: string | null }> | undefined;
+  const rateOf = (name: string) => {
+    configured ??= uniqueTaxesByName(
+      db
+        .select({
+          id: taxes.id,
+          name: taxes.name,
+          amount: taxes.amount,
+          visibilityState: taxes.visibilityState,
+        })
+        .from(taxes)
+        .all(),
+    );
+    return configuredTaxRate(configured, name) ?? 0;
+  };
+  const lines = (body.lines as unknown[]).map((l) => {
+    if (!isRecord(l)) return l;
+    const line = { ...l };
+    for (const [i, keys] of LINE_RATE_KEYS.entries()) {
+      const name = str(l[`taxName${i + 1}`] ?? l[`tax_name_${i + 1}`]);
+      if (name && !keys.some((k) => k in l)) line[keys[0]] = rateOf(name);
+    }
+    return line;
+  });
+  return { ...body, lines };
+}
+
 const WRAPPER_KEYS = [
   "client",
   "invoice",
@@ -4828,10 +4890,10 @@ function lineTaxSlots(
   compoundedTax: boolean;
 } {
   const taxName1 = str(l.taxName1 ?? l.tax_name_1);
-  // The editor sends the explicit percent (taxPercent1); FreshBooks-shaped lines carry it in taxAmount1.
-  const taxRate1 = num(l.taxPercent1 ?? l.taxRate1 ?? l.tax_rate_1 ?? l.taxAmount1 ?? 0);
+  const rate = (keys: readonly string[]) => num(keys.map((k) => l[k]).find((v) => v != null) ?? 0);
+  const taxRate1 = rate(LINE_RATE_KEYS[0]);
   const taxName2 = str(l.taxName2 ?? l.tax_name_2);
-  const taxRate2 = num(l.taxPercent2 ?? l.taxRate2 ?? l.tax_rate_2 ?? l.taxAmount2 ?? 0);
+  const taxRate2 = rate(LINE_RATE_KEYS[1]);
   const said = l.compoundedTax ?? l.compounded_tax;
   if ((said !== undefined && said !== null) || !isCompound)
     return { taxName1, taxRate1, taxName2, taxRate2, compoundedTax: Boolean(said) };
@@ -5146,7 +5208,11 @@ export function recurringTemplatePricingChanged(
   let body: Body;
   try {
     const { body: normalizedBody } = normalizeVisibilityFields(rawBody);
-    body = linesJsonAlias(resource, unwrapBody(normalizedBody, resource));
+    body = withNamedTaxRates(
+      db,
+      resource,
+      linesJsonAlias(resource, unwrapBody(normalizedBody, resource)),
+    );
   } catch {
     return true;
   }
@@ -6684,11 +6750,6 @@ function billMoneyFromBody(
   // line plus the primary tax and is stored second, with `compounded_tax`.
   const isCompound = compoundTaxes(db);
   const who = (label: string) => (label === "The" ? "The line" : label);
-  const configuredRate = (name: string | null) =>
-    name
-      ? (allConfigured.find((t) => t.name?.trim().toLowerCase() === name.toLowerCase())?.amount ??
-        null)
-      : null;
   type LineTax = {
     name: string | null;
     percent: string | null;
@@ -6741,7 +6802,7 @@ function billMoneyFromBody(
     if (swap) taxes.reverse();
     for (const [i, t] of taxes.entries()) {
       if (i === 1 && compounded) t.baseMinor = amountMinor + taxes[0].minor;
-      const rate = t.percent ?? configuredRate(t.name);
+      const rate = t.percent ?? configuredTaxRate(allConfigured, t.name);
       t.minor =
         t.explicitMinor ??
         (rate ? roundMinorToCurrency(percentOfMinor(t.baseMinor, rate), currency) : 0);
@@ -8066,7 +8127,11 @@ function createTypedResourceImpl(
   rawBody: Body,
   options: ResourceWriteOptions,
 ) {
-  let body = linesJsonAlias(resource, unwrapBody(rawBody, resource));
+  let body = withNamedTaxRates(
+    db,
+    resource,
+    linesJsonAlias(resource, unwrapBody(rawBody, resource)),
+  );
   const actor = options.actor ?? null;
   const nowIso = new Date().toISOString();
   const nowFb = fbTimestamp();
@@ -10358,7 +10423,11 @@ function updateTypedResourceImpl(
 
   const { body: normalizedBody, visibilityState: requestedVis } =
     normalizeVisibilityFields(rawBody);
-  let body = linesJsonAlias(resource, unwrapBody(normalizedBody, resource));
+  let body = withNamedTaxRates(
+    db,
+    resource,
+    linesJsonAlias(resource, unwrapBody(normalizedBody, resource)),
+  );
   assertRecordUpdatable(db, resource, sourceId, existing, body);
   if (requestedVis === 2) assertDocumentNotDeleted(db, resource, sourceId, "archive");
   const nowFb = fbTimestamp();
