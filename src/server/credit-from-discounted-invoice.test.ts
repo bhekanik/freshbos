@@ -26,6 +26,28 @@ const gst = { taxName1: "GST", taxPercent1: 5 };
 const qst = { taxName2: "QST", taxPercent2: 9.975 };
 const CASES: Array<[string, Record<string, unknown>, string]> = [
   [
+    "a negative bad debt line",
+    {
+      discountValue: 10,
+      lines: [
+        { name: "Work", qty: 1, unitCost: 100, ...gst },
+        { name: "Bad Debt", qty: 1, unitCost: -40, ...gst },
+      ],
+    },
+    "56.70",
+  ],
+  [
+    "a returned item",
+    {
+      discountValue: 10,
+      lines: [
+        { name: "Work", qty: 1, unitCost: 100 },
+        { name: "Return", qty: -1, unitCost: 20 },
+      ],
+    },
+    "72.00",
+  ],
+  [
     "a line discounted to zero",
     {
       discountValue: 60,

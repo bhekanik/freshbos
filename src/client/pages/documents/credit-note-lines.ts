@@ -179,7 +179,12 @@ export function creditDraftsFromInvoice(
 
 /** A zero quantity or a line discounted to zero has nothing to credit. */
 function creditedLines(drafts: CreditLineDraft[]): CreditLineDraft[] {
-  const charged = drafts.filter((l) => num(l.qty) !== 0 && num(l.rate) !== 0);
+  // The form accepts negative rates but only positive quantities.
+  const charged = drafts
+    .filter((l) => num(l.qty) !== 0 && num(l.rate) !== 0)
+    .map((l) =>
+      num(l.qty) < 0 ? { ...l, qty: String(-num(l.qty)), rate: String(-num(l.rate)) } : l,
+    );
   return charged.length > 0 ? charged : [emptyCreditLine("line-1")];
 }
 
@@ -252,7 +257,7 @@ export function creditDraftProblem(
   if (used.length === 0) return "Add a line with an amount.";
   for (const l of used) {
     if (!(num(l.qty) > 0)) return "Each line's quantity must be more than zero.";
-    if (!(num(l.rate) > 0)) return "Each line needs a rate greater than zero.";
+    if (num(l.rate) === 0) return "Each line needs a nonzero rate.";
     if (l.taxName1 && l.taxName1.trim().toLowerCase() === l.taxName2.trim().toLowerCase())
       return "The same tax can't be added twice to a line.";
   }
