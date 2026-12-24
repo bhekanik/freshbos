@@ -227,15 +227,46 @@ test("edit or remove the client and create a tax from the invoice editor", async
   );
   await expect(main).toContainText("$120.00");
 
-  // The business details link goes to Settings → Business.
-  await expect(page.getByRole("link", { name: "Edit business details" })).toHaveAttribute(
-    "href",
-    "/settings/business",
-  );
-
   // Remove Client clears it.
   await page.getByRole("button", { name: "Remove Client" }).click();
   await expect(page.getByRole("button", { name: "Add a Client", exact: true })).toBeFocused();
+});
+
+test("edit the business details over the invoice, keeping what was typed", async ({ page }) => {
+  const { business: before } = await api(page, "GET", "/api/settings");
+  const invoice = await createInvoice(page, (await createClient(page)).sourceId, 240);
+  const main = page.getByRole("main");
+  const edit = async (street: string) => {
+    await page.getByRole("button", { name: "Edit business details" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Business Details" });
+    await dialog.getByLabel("Street Address Line 1").fill(street);
+    const saved = page.waitForRequest("**/api/settings/business");
+    await dialog.getByRole("button", { name: "Save Business" }).click();
+    // Only what was changed is sent.
+    expect((await saved).postDataJSON()).toEqual({ address1: street });
+    await expect(dialog).toBeHidden();
+    await expect(main).toContainText(street);
+  };
+  try {
+    await page.goto("/invoices/new");
+    await page.getByRole("combobox", { name: "Item name" }).first().fill("Not saved yet");
+    await edit("12 Sample Street");
+    await expect(page).toHaveURL(/\/invoices\/new$/);
+    await expect(page.getByRole("combobox", { name: "Item name" }).first()).toHaveValue(
+      "Not saved yet",
+    );
+
+    // It isn't a change to the invoice: leaving doesn't ask.
+    await page.goto(`/invoices/${invoice.sourceId}/edit`);
+    const questions: string[] = [];
+    page.on("dialog", (d) => questions.push(d.message()));
+    await edit("14 Sample Street");
+    await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/(dashboard)?$/);
+    expect(questions).toEqual([]);
+  } finally {
+    await api(page, "PUT", "/api/settings/business", { address1: before?.address1 ?? "" });
+  }
 });
 
 test("send an invoice by email: it is marked sent and the email is logged", async ({ page }) => {

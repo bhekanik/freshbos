@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEstimateWording } from "../../lib/estimate-wording";
-import { useCanRead } from "../../lib/can";
+import { useCanRead, useCanRequest } from "../../lib/can";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -89,7 +89,12 @@ import { useLockWhileSaving } from "../form-bits";
 import { stopForRefusedAmount } from "../../lib/refused-amount";
 import { useToast } from "../toast";
 import { UnsavedChangesGuard } from "../unsaved-changes";
-import { CREATE_TAX, CreateTaxModal, EditClientModal } from "./paper-editor-modals";
+import {
+  CREATE_TAX,
+  CreateTaxModal,
+  EditBusinessModal,
+  EditClientModal,
+} from "./paper-editor-modals";
 import type { EditedClient, NewTax } from "./paper-editor-modals";
 
 /**
@@ -371,11 +376,11 @@ export function CompanyLogo({
 /** Sender block (top right of the sheet). Only configured fields are shown. */
 function CompanySender({
   company,
-  editable = false,
+  onEdit,
 }: {
   company: PaperCompanyInfo;
-  /** The editor: a link to edit the business details (Settings → Business, #519). */
-  editable?: boolean;
+  /** The editor, for members who can change the business details (#519). */
+  onEdit?: () => void;
 }) {
   return (
     <div className="ui-paper-sender">
@@ -387,10 +392,10 @@ function CompanySender({
       {company.cityProvincePostal ? <div>{company.cityProvincePostal}</div> : null}
       {company.country ? <div>{company.country}</div> : null}
       {company.taxNumber ? <div>Tax # {company.taxNumber}</div> : null}
-      {editable ? (
-        <a className="ui-paper-edit-business" href="/settings/business">
+      {onEdit ? (
+        <button type="button" className="ui-paper-edit-business" onClick={onEdit}>
           Edit business details
-        </a>
+        </button>
       ) : null}
     </div>
   );
@@ -1317,7 +1322,11 @@ export function PaperDocumentEditor({
     }
   };
   // Payment terms (#735): the business's (Settings → Invoices), or the chosen client's own.
-  const businessTermsDays = useBusinessProfile().paymentTermsDays;
+  const business = useBusinessProfile();
+  const businessTermsDays = business.paymentTermsDays;
+  const [editingBusiness, setEditingBusiness] = useState(false);
+  const canEditBusiness =
+    useCanRequest()("PUT", "/api/settings/business") && !business.isLoading && !business.error;
   const defaultDueIso = useMemo(
     () => defaultInvoiceDueDate(todayIso, normalizePaymentTermsDays(businessTermsDays) ?? 30),
     [todayIso, businessTermsDays],
@@ -1874,7 +1883,8 @@ export function PaperDocumentEditor({
 
   // Unsaved changes (#523): the document as it was when the person first touched the editor (after
   // the client, currency and settings have loaded in), compared with the document now.
-  const docKey = JSON.stringify([buildPayload(), settingsValue]);
+  // The business details are saved on their own (EditBusinessModal), not with the document.
+  const docKey = JSON.stringify([{ ...buildPayload(), company: undefined }, settingsValue]);
   useEffect(() => {
     currentKey.current = docKey;
   }, [docKey]);
@@ -1916,6 +1926,9 @@ export function PaperDocumentEditor({
               : `Leave this page? Your changes to this ${recurringTemplate ? "recurring template" : labels.title.toLowerCase()} haven't been saved.`
         }
       />
+      {editingBusiness ? (
+        <EditBusinessModal business={business} onClose={() => setEditingBusiness(false)} />
+      ) : null}
       {editingClient && selectedClient && onUpdateClient ? (
         <EditClientModal
           client={selectedClient}
@@ -1991,7 +2004,10 @@ export function PaperDocumentEditor({
           {/* Top Row: Logo & Company Address */}
           <div className="ui-paper-top">
             <CompanyLogo logoUrl={company.logoUrl} name={company.name} />
-            <CompanySender company={company} editable />
+            <CompanySender
+              company={company}
+              onEdit={canEditBusiness ? () => setEditingBusiness(true) : undefined}
+            />
           </div>
 
           {/* Metadata Row: Client Picker | Dates | Document Number & PO | Amount Due */}
