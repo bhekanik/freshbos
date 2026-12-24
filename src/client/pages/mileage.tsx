@@ -23,6 +23,7 @@ import { ClientPicker } from "../components/client-picker";
 import { ExpenseCategoryPicker } from "../components/expense-category-picker";
 import type { RawExpenseCategoryRow } from "../components/expense-category-picker";
 import { useToday } from "../lib/business";
+import { useCanRequest } from "../lib/can";
 import { formatDate, money } from "../lib/format";
 import { CUSTOM_RATE_ID, periodFor } from "../../shared/mileage";
 import type { MileageRatePeriod, MileageSettings, MileageUnit } from "../../shared/mileage";
@@ -82,6 +83,7 @@ function tripInvoiced(t: MileageTrip): boolean {
 }
 
 export function MileagePage() {
+  const canDelete = useCanRequest()("DELETE", "/api/expenses/mileage/x");
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
@@ -225,9 +227,10 @@ export function MileagePage() {
         loading={trips.isLoading}
         loadError={trips.data ? undefined : trips.error}
         onRetry={() => void trips.refetch()}
-        onRowClick={(t) => setEditing(t)}
-        onEditRow={(t) => setEditing(t)}
-        onDeleteRow={remove}
+        onRowClick={setEditing}
+        onEditRow={setEditing}
+        selectable={canDelete}
+        onDeleteRow={canDelete ? remove : undefined}
         onQuickAdd={() => setEditing("new")}
         quickAddTitle="Log Trip"
         searchPlaceholder="Search trips"

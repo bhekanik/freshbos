@@ -3798,6 +3798,8 @@ export function RecurringTemplatesPage() {
   // The active list, or the archived or deleted one (FreshBooks: Archive tidies the list away but
   // the template still bills while Active; deleted templates never bill and can be restored).
   const [view, setView] = useState<"active" | "archived" | "deleted">("active");
+  const canDeleteTemplate =
+    useCanRequest()("DELETE", "/api/resources/recurringProfiles/x") && view !== "deleted";
   const templates = useResourceList<RecurringProfileRow>("recurringProfiles", undefined, {
     list: view === "active" ? undefined : { visibilityState: view === "archived" ? 2 : 1 },
   });
@@ -4122,9 +4124,7 @@ export function RecurringTemplatesPage() {
         columns={columns}
         rowKey={(r) => r.sourceId}
         loading={templates.isLoading}
-        onRowClick={(r) => {
-          editTemplate(r);
-        }}
+        onRowClick={editTemplate}
         searchPlaceholder="Search templates"
         filterPredicate={(r, q) => {
           const raw = (r.rawJson ?? {}) as Raw;
@@ -4140,13 +4140,12 @@ export function RecurringTemplatesPage() {
             ? "No recurring templates yet. Click + to create one."
             : `No ${view} recurring templates.`
         }
-        onEditRow={(r) => {
-          editTemplate(r);
-        }}
+        onEditRow={editTemplate}
+        selectable={canDeleteTemplate}
         // One confirmation, ours: a deleted template can be restored, so it isn't "can't be undone".
         confirmDelete={false}
         onDeleteRow={
-          view === "deleted"
+          !canDeleteTemplate
             ? undefined
             : (r) => {
                 if (

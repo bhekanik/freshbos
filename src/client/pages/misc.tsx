@@ -2455,6 +2455,8 @@ export function TeamMembersPage() {
     },
   ];
 
+  const editMember = (member: TeamMemberRow) => setModalState({ mode: "edit", member });
+
   return (
     <>
       <PageHeader
@@ -2492,8 +2494,6 @@ export function TeamMembersPage() {
             illustration: "client-magic",
             description:
               "Manage Team Member information for free. You can also assign roles to collaborate more efficiently.",
-            ctaLabel: "View Roles",
-            onCtaClick: () => setRolesModalOpen(true),
           },
           {
             title: "Track Everything",
@@ -2512,8 +2512,6 @@ export function TeamMembersPage() {
             illustration: "proposal-ribbon",
             description:
               "Control what each person can see and do with roles and per-member permissions.",
-            ctaLabel: "View Roles",
-            onCtaClick: () => setRolesModalOpen(true),
           },
         ]}
       />
@@ -2536,13 +2534,9 @@ export function TeamMembersPage() {
         rowKey={(m) => m.sourceId}
         onQuickAdd={canInvite ? () => setModalState({ mode: "create" }) : undefined}
         quickAddTitle="Invite Team Member"
-        onRowClick={(m) => setModalState({ mode: "edit", member: m })}
+        onRowClick={editMember}
+        selectable={canEditTeam || canDeleteTeam}
         searchPlaceholder="Search members"
-        headerRightExtra={
-          <button type="button" className="btn ghost sm" onClick={() => setRolesModalOpen(true)}>
-            View Roles
-          </button>
-        }
         filterPredicate={(m, q) =>
           m.fullName.toLowerCase().includes(q) ||
           m.username.toLowerCase().includes(q) ||
@@ -2566,7 +2560,7 @@ export function TeamMembersPage() {
             match: (m, val) => m.status.toLowerCase() === val.toLowerCase(),
           },
         ]}
-        onEditRow={(m) => setModalState({ mode: "edit", member: m })}
+        onEditRow={editMember}
         onArchiveRow={canEditTeam ? handleArchiveMember : undefined}
         onRestoreRow={canEditTeam ? handleRestoreMember : undefined}
         onDeleteRow={canDeleteTeam ? handleDeleteMember : undefined}

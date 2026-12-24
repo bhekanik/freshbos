@@ -3744,6 +3744,11 @@ export function CheckoutLinksPage() {
     },
   ];
 
+  const editLink = (link: CheckoutLinkRow) => {
+    setEditingLink(link);
+    setShowNewModal(true);
+  };
+
   return (
     <>
       <PageHeader
@@ -3796,14 +3801,8 @@ export function CheckoutLinksPage() {
           setShowNewModal(true);
         }}
         quickAddTitle="New Checkout Link"
-        onRowClick={(r) => {
-          setEditingLink(r);
-          setShowNewModal(true);
-        }}
-        onEditRow={(r) => {
-          setEditingLink(r);
-          setShowNewModal(true);
-        }}
+        onRowClick={editLink}
+        onEditRow={editLink}
         onArchiveRow={canEditLinks ? (r) => void setLinksVisibility([r], 2) : undefined}
         onBulkArchive={canEditLinks ? (list) => void setLinksVisibility(list, 2) : undefined}
         onRestoreRow={canEditLinks ? (r) => void setLinksVisibility([r], 0) : undefined}
