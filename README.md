@@ -134,7 +134,7 @@ If you used **Deploy to Cloudflare**, the **Update Freshbos** workflow checks we
 
 - [Deploying to Cloudflare](docs/deploy-cloudflare.md): free accounts, custom domains, backups
 - [Configuration](docs/configuration.md): environment variables, email, Stripe, PayPal
-- [Single sign-on (OIDC)](docs/oidc.md): Pocket ID, Authentik, Keycloak, Okta, Google Workspace or any OIDC provider
+- [Single sign-on (OIDC)](docs/oidc.md) with providers that support the authorization code flow with PKCE (S256)
 - [Error tracking with Sentry](docs/configuration.md#error-tracking-sentry): optional, off unless you set your own `SENTRY_DSN`
 - [Off-site backups](docs/offsite-backups.md): automatic, encrypted copies in Google Drive, R2 (another account), Backblaze B2 or AWS S3
 - [Running a public demo](docs/demo.md): a separate Worker where every visitor gets a throwaway business
