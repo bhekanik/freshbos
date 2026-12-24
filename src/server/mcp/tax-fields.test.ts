@@ -46,6 +46,13 @@ beforeEach(async () => {
 afterEach(() => app.close());
 
 describe("taxes in the assistant tools' descriptions", () => {
+  it("bills the example total even if PST normally compounds", async () => {
+    await app.request("POST", "/api/resources/taxes", { name: "PST", amount: 7, compound: true });
+    const { lines, total } = example("create_invoice");
+    const doc = await call("create_invoice", { data: { clientSourceId, lines } });
+    expect(Number(doc.amount)).toBe(total);
+  });
+
   it.each([
     ["create_invoice", "update_invoice"],
     ["create_estimate", "update_estimate"],

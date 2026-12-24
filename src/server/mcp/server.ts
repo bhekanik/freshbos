@@ -244,8 +244,8 @@ const COMMON_LIST_PROPERTIES = {
  * sends these examples as written and checks the totals beside them.
  */
 const DOCUMENT_LINES =
-  'lines: [{"name":"Design","description":"Homepage","qty":10,"unitCost":100,"taxName1":"GST","taxPercent1":5,"taxName2":"PST","taxPercent2":7}] comes to 1120.00. ' +
-  "taxPercent1 and taxPercent2 are percents, never money: 5 is 5%. If you were given a tax as an amount, send the percent it is of the line. " +
+  'lines: [{"name":"Design","description":"Homepage","qty":10,"unitCost":100,"taxName1":"GST","taxPercent1":5,"taxName2":"PST","taxPercent2":7,"compoundedTax":false}] comes to 1120.00. ' +
+  "Omit compoundedTax to follow Settings. taxPercent1 and taxPercent2 are percents. For 5.00 tax on a taxable base of 200.00, send 2.5. " +
   "A tax's name without a percent uses the rate set in Settings → Taxes (0% if no tax has that name); send 0 for a zero-rated tax. " +
   "taxAmount1 and taxAmount2 on these lines are also read as percents";
 const BILL_LINES =
