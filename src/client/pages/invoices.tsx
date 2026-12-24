@@ -1208,6 +1208,7 @@ export function InvoicesPage() {
             onQuickAdd={() => navigate({ to: "/invoices/new" })}
             rows={pageRows}
             columns={columns}
+            defaultSortKey="dates"
             rowKey={(i) => i.sourceId}
             loading={tableQuery === null || invoicesPage.isLoading}
             loadError={pageData ? undefined : invoicesPage.error}

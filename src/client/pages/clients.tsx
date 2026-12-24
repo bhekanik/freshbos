@@ -901,6 +901,7 @@ export function ClientsPage() {
           title="Sent Emails"
           rows={sentEmails}
           columns={emailColumns}
+          defaultSortKey="date"
           rowKey={(e) => e.id}
           loading={emailQuery === null || emailsPage.isLoading}
           server={{ total: emailsPage.data?.total ?? 0, onQueryChange: setEmailQuery }}
@@ -2551,6 +2552,7 @@ export function ClientDetailPage() {
           title={`Invoices for ${name}`}
           rows={clientInvoices}
           columns={invoiceColumns}
+          defaultSortKey="date"
           rowKey={(i) => i.sourceId}
           loading={invoicesQuery.isLoading}
           // List active and archived invoices together here (deleted are already excluded, #1075).
