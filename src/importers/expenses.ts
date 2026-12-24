@@ -139,6 +139,7 @@ export function importExpense(ctx: ImportContext, raw: JsonRecord) {
       },
       !ctx.overwrites,
     );
+  ctx.sqlite.prepare("DELETE FROM expense_taxes WHERE expense_source_id = ?").run(expenseSourceId);
   importExpenseTax(ctx, expenseSourceId, 1, raw.taxName1, raw.taxPercent1, raw.taxAmount1);
   importExpenseTax(ctx, expenseSourceId, 2, raw.taxName2, raw.taxPercent2, raw.taxAmount2);
   if (isRecord(raw.attachment)) importExpenseAttachment(ctx, expenseSourceId, raw.attachment);
@@ -432,12 +433,9 @@ function importExpenseTax(
   taxPercent: unknown,
   taxAmountValue: unknown,
 ) {
-  if (taxName === null && taxPercent === null && taxAmountValue === null) return;
+  if (taxName == null && taxPercent == null && taxAmountValue == null) return;
   const taxAmount = money(taxAmountValue);
 
-  ctx.sqlite
-    .prepare("DELETE FROM expense_taxes WHERE expense_source_id = ? AND slot = ?")
-    .run(expenseSourceId, slot);
   ctx.sqlite
     .prepare(
       `INSERT INTO expense_taxes (

@@ -344,3 +344,30 @@ it("counts expense tax in the expense currency when its amount has no code", () 
   expect(card(usd, "Taxes Paid (Expenses)")).toBe(500);
   expect(card(report("tax-summary", endDec), "Taxes Paid (Expenses)")).toBe(0);
 });
+
+it("drops a removed second expense tax on re-import", () => {
+  const expense = {
+    id: 4,
+    date: "2026-11-01",
+    amount: money(11200),
+    taxName1: "GST",
+    taxPercent1: "5",
+    taxAmount1: money(500),
+  };
+  const paid = () => card(report("tax-summary", endDec), "Taxes Paid (Expenses)");
+  importRecord("expenses", {
+    ...expense,
+    taxName2: "PST",
+    taxPercent2: "7",
+    taxAmount2: money(700),
+  });
+  expect(paid()).toBe(1200);
+  importRecord("expenses", {
+    ...expense,
+    amount: money(10500),
+    taxName2: null,
+    taxPercent2: null,
+    taxAmount2: null,
+  });
+  expect(paid()).toBe(500);
+});
