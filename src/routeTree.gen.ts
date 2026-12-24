@@ -52,6 +52,7 @@ import { Route as ApiAgreementsRouteImport } from "./routes/api/agreements"
 import { Route as ApiBackupsRouteImport } from "./routes/api/backups"
 import { Route as ApiBusinessProfileRouteImport } from "./routes/api/business-profile"
 import { Route as ApiBusinessesRouteImport } from "./routes/api/businesses"
+import { Route as ApiClosedBannersRouteImport } from "./routes/api/closed-banners"
 import { Route as ApiDashboardRouteImport } from "./routes/api/dashboard"
 import { Route as ApiEmailsRouteImport } from "./routes/api/emails"
 import { Route as ApiExpensesRouteImport } from "./routes/api/expenses"
@@ -604,6 +605,11 @@ const ApiBusinessProfileRoute = ApiBusinessProfileRouteImport.update({
 const ApiBusinessesRoute = ApiBusinessesRouteImport.update({
   id: "/api/businesses",
   path: "/api/businesses",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiClosedBannersRoute = ApiClosedBannersRouteImport.update({
+  id: "/api/closed-banners",
+  path: "/api/closed-banners",
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDashboardRoute = ApiDashboardRouteImport.update({
@@ -2506,6 +2512,7 @@ export interface FileRoutesByFullPath {
   "/api/backups": typeof ApiBackupsRouteWithChildren
   "/api/business-profile": typeof ApiBusinessProfileRoute
   "/api/businesses": typeof ApiBusinessesRouteWithChildren
+  "/api/closed-banners": typeof ApiClosedBannersRoute
   "/api/dashboard": typeof ApiDashboardRouteWithChildren
   "/api/emails": typeof ApiEmailsRouteWithChildren
   "/api/expenses": typeof ApiExpensesRouteWithChildren
@@ -2888,6 +2895,7 @@ export interface FileRoutesByTo {
   "/api/backups": typeof ApiBackupsRouteWithChildren
   "/api/business-profile": typeof ApiBusinessProfileRoute
   "/api/businesses": typeof ApiBusinessesRouteWithChildren
+  "/api/closed-banners": typeof ApiClosedBannersRoute
   "/api/dashboard": typeof ApiDashboardRouteWithChildren
   "/api/emails": typeof ApiEmailsRouteWithChildren
   "/api/expenses": typeof ApiExpensesRouteWithChildren
@@ -3271,6 +3279,7 @@ export interface FileRoutesById {
   "/api/backups": typeof ApiBackupsRouteWithChildren
   "/api/business-profile": typeof ApiBusinessProfileRoute
   "/api/businesses": typeof ApiBusinessesRouteWithChildren
+  "/api/closed-banners": typeof ApiClosedBannersRoute
   "/api/dashboard": typeof ApiDashboardRouteWithChildren
   "/api/emails": typeof ApiEmailsRouteWithChildren
   "/api/expenses": typeof ApiExpensesRouteWithChildren
@@ -3655,6 +3664,7 @@ export interface FileRouteTypes {
     | "/api/backups"
     | "/api/business-profile"
     | "/api/businesses"
+    | "/api/closed-banners"
     | "/api/dashboard"
     | "/api/emails"
     | "/api/expenses"
@@ -4037,6 +4047,7 @@ export interface FileRouteTypes {
     | "/api/backups"
     | "/api/business-profile"
     | "/api/businesses"
+    | "/api/closed-banners"
     | "/api/dashboard"
     | "/api/emails"
     | "/api/expenses"
@@ -4419,6 +4430,7 @@ export interface FileRouteTypes {
     | "/api/backups"
     | "/api/business-profile"
     | "/api/businesses"
+    | "/api/closed-banners"
     | "/api/dashboard"
     | "/api/emails"
     | "/api/expenses"
@@ -4802,6 +4814,7 @@ export interface RootRouteChildren {
   ApiBackupsRoute: typeof ApiBackupsRouteWithChildren
   ApiBusinessProfileRoute: typeof ApiBusinessProfileRoute
   ApiBusinessesRoute: typeof ApiBusinessesRouteWithChildren
+  ApiClosedBannersRoute: typeof ApiClosedBannersRoute
   ApiDashboardRoute: typeof ApiDashboardRouteWithChildren
   ApiEmailsRoute: typeof ApiEmailsRouteWithChildren
   ApiExpensesRoute: typeof ApiExpensesRouteWithChildren
@@ -5287,6 +5300,13 @@ declare module "@tanstack/react-router" {
       path: "/api/businesses"
       fullPath: "/api/businesses"
       preLoaderRoute: typeof ApiBusinessesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/api/closed-banners": {
+      id: "/api/closed-banners"
+      path: "/api/closed-banners"
+      fullPath: "/api/closed-banners"
+      preLoaderRoute: typeof ApiClosedBannersRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/api/dashboard": {
@@ -8674,6 +8694,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBackupsRoute: ApiBackupsRouteWithChildren,
   ApiBusinessProfileRoute: ApiBusinessProfileRoute,
   ApiBusinessesRoute: ApiBusinessesRouteWithChildren,
+  ApiClosedBannersRoute: ApiClosedBannersRoute,
   ApiDashboardRoute: ApiDashboardRouteWithChildren,
   ApiEmailsRoute: ApiEmailsRouteWithChildren,
   ApiExpensesRoute: ApiExpensesRouteWithChildren,
