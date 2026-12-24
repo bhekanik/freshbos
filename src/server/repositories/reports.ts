@@ -129,6 +129,7 @@ import {
   formatMinor,
   lineAmountIn,
   moneyScale,
+  parseMinor,
   storedMoney,
   toThousandths,
 } from "../../shared/money";
@@ -482,7 +483,7 @@ let reportScale = 2;
 const toMinor = (v: number | string | null | undefined): number => amountToMinor(v, reportScale);
 const fromMinor = (minor: number): number => minorToAmount(minor, reportScale);
 /** Money rounded, half away from zero, to the report currency's decimals. */
-const roundAmount = (v: number): number => fromMinor(Math.round(v * 10 ** reportScale));
+const roundAmount = (v: number): number => fromMinor(parseMinor(v, reportScale));
 const mills = (v: number | string | null | undefined): number => amountToMinor(v, 3);
 const addMoney = (...amounts: Array<number | string | null | undefined>): number =>
   minorToAmount(
@@ -6210,7 +6211,7 @@ function buildReport(
           amount: 0,
           lines: [],
         };
-        cur.qty = round2(cur.qty + l.quantity);
+        cur.qty += l.quantity;
         cur.unitTotal = addMoney(cur.unitTotal, l.unitCostAmount);
         cur.count += 1;
         cur.tax = addMoney(cur.tax, l.taxAmount1, l.taxAmount2);
@@ -6229,8 +6230,9 @@ function buildReport(
           v.qty > 0
             ? roundAmount(addMoney(v.amount, v.discount) / v.qty)
             : roundAmount(v.unitTotal / v.count);
+        const qty = round2(v.qty);
         if (!details) {
-          rows.push({ label, cells: [v.qty, avgPrice, v.discount, v.tax, v.amount], kind: "line" });
+          rows.push({ label, cells: [qty, avgPrice, v.discount, v.tax, v.amount], kind: "line" });
           continue;
         }
         // Detail: the item, then each invoice line it was sold on.
@@ -6257,12 +6259,12 @@ function buildReport(
         }
         rows.push({
           label: `Total ${label}`,
-          cells: ["", "", v.qty, "", v.discount, v.tax, v.amount],
+          cells: ["", "", qty, "", v.discount, v.tax, v.amount],
           kind: "subtotal",
         });
       }
 
-      const totQty = sumMoney(sorted.map(([, v]) => v.qty));
+      const totQty = sumMoney(sorted.map(([, v]) => round2(v.qty)));
       const totTax = sumMoney(sorted.map(([, v]) => v.tax));
       const totDiscount = sumMoney(sorted.map(([, v]) => v.discount));
       const totAmt = sumMoney(sorted.map(([, v]) => v.amount));
@@ -7968,7 +7970,8 @@ function buildReport(
       const add = (cur: Hours, t: (typeof entries)[number]) => {
         const secs = t.duration ?? 0;
         cur.total += secs;
-        if (t.billable) cur.billable += secs;
+        // No billable flag means billable, as in Time Entry Details.
+        if (t.billable !== false) cur.billable += secs;
         if (t.billed) cur.billed += secs;
       };
       const byMember = new Map<string, Hours>();

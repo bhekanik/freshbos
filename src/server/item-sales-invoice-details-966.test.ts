@@ -418,3 +418,19 @@ describe("Invoice Details (#966)", () => {
     expect(r.summaryCards?.find((c) => c.label === "Clients Billed")?.value).toBe(2);
   });
 });
+
+it("Item Sales rounds the quantity and the average price once, half a cent up", async () => {
+  const client = await add("clients", { organization: "Acme Inc.", currencyCode: "USD" });
+  const third = { name: "Consulting", qty: 0.333333, unitCost: 100 };
+  await add("invoices", {
+    clientSourceId: client.sourceId,
+    currencyCode: "USD",
+    createDate: "2026-03-05",
+    status: "sent",
+    lines: [{ name: "Screws", qty: 2, unitCost: 0.145 }, third, third, third],
+  });
+  const { rows } = runReport(app.db, "item-sales", range);
+  const cells = (label: string) => rows.find((r) => r.label === label)!.cells;
+  expect(cells("Screws").slice(0, 2)).toEqual([2, 0.15]);
+  expect(cells("Consulting")[0]).toBe(1);
+});
