@@ -76,6 +76,8 @@ export function computeDocumentTotals(
     isCompound?: (taxName: string) => boolean;
     /** A credit reverses the invoice's taxes even if their settings have since changed. */
     keepStoredCompounding?: boolean;
+    /** Each tax is rounded once on the document, as some imported invoices' are (isTaxRoundedOnce). */
+    taxRoundedOnce?: boolean;
   } = {},
 ): DocumentTotals {
   // Each line in the order its taxes are charged: a compound tax goes second, on top of the first.
@@ -100,6 +102,8 @@ export function computeDocumentTotals(
       unitCost: n(l.rate),
       taxRate1: l.taxName1 ? n(l.taxPercent1) : 0,
       taxRate2: l.taxName2 ? n(l.taxPercent2) : 0,
+      taxName1: l.taxName1,
+      taxName2: l.taxName2,
       compoundedTax: l.compounded,
       discountable: isDiscountableLine(l),
     })),
@@ -107,6 +111,7 @@ export function computeDocumentTotals(
       discountPercent: n(opts.discountPercent),
       discountAmount: n(opts.discountAmount),
       currency: opts.currency,
+      taxRoundedOnce: opts.taxRoundedOnce,
     },
   );
 

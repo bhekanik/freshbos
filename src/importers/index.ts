@@ -17,7 +17,7 @@ import {
 } from "./journal-and-team";
 import { normalizeDocumentLanguage } from "../shared/document-i18n";
 import { NOT_INVITED_KEY } from "../shared/roles";
-import { spreadDiscountMinor } from "../shared/document-math";
+import { spreadDiscountMinor, taxesRoundedOnce } from "../shared/document-math";
 import { IMPORT_ADJUSTMENT_KEY, isDiscountableLine } from "../shared/late-payments";
 import { recordRecurringHistory } from "../server/recurring/mrr-history";
 import {
@@ -36,51 +36,6 @@ import {
 } from "../shared/credits";
 
 type ImportedLineTax = { baseMinor: number; t1: number; t2: number };
-
-/**
- * A tax rounded once on the combined base of its lines, and spread over them: each line keeps its own
- * rounded tax, and the cents left over go to the lines whose rounding was furthest off.
- */
-function taxRoundedOnce(bases: number[], rate: number): number[] {
-  const shares = bases.map((base) => percentOfMinor(base, rate));
-  const total = percentOfMinor(
-    bases.reduce((a, b) => a + b, 0),
-    rate,
-  );
-  const left = total - shares.reduce((a, b) => a + b, 0);
-  const cent = Math.sign(left);
-  const off = (i: number) => ((bases[i] * rate) / 100 - shares[i]) * cent;
-  const order = bases.map((_, i) => i).sort((a, b) => off(b) - off(a));
-  for (const i of order.slice(0, Math.abs(left))) shares[i] += cent;
-  return shares;
-}
-
-/** Every tax (by name and rate) rounded once on the document, a compound one last. */
-function taxesRoundedOnce(lines: JsonRecord[], taxes: ImportedLineTax[]): ImportedLineTax[] {
-  const out = taxes.map((t) => ({ ...t, t1: 0, t2: 0 }));
-  for (const compound of [false, true]) {
-    const slots = new Map<string, Array<{ i: number; slot: "t1" | "t2"; rate: number }>>();
-    lines.forEach((l, i) => {
-      for (const [slot, name, value] of [
-        ["t1", l.taxName1, l.taxAmount1],
-        ["t2", l.taxName2, l.taxAmount2],
-      ] as const) {
-        const rate = Number(stringOrNull(value) ?? 0) || 0;
-        if (rate === 0 || (slot === "t2" && Boolean(l.compounded_tax)) !== compound) continue;
-        const key = `${(stringOrNull(name) ?? "").trim().toLowerCase()}|${rate}`;
-        slots.set(key, [...(slots.get(key) ?? []), { i, slot, rate }]);
-      }
-    });
-    for (const list of slots.values()) {
-      const shares = taxRoundedOnce(
-        list.map(({ i }) => out[i].baseMinor + (compound ? out[i].t1 : 0)),
-        list[0].rate,
-      );
-      list.forEach(({ i, slot }, n) => (out[i][slot] = shares[n]));
-    }
-  }
-  return out;
-}
 
 /**
  * Reconciles the line taxes worked out from the rates with the document's own total (FreshBooks gives
@@ -104,7 +59,16 @@ function reconcileImportedTaxes(
     list.reduce((left, t) => left - t.baseMinor - t.t1 - t.t2, grossMinor);
   const differenceMinor = difference(taxes);
   if (differenceMinor === 0) return { taxes, differenceMinor };
-  const once = taxesRoundedOnce(lines, taxes);
+  const once = taxesRoundedOnce(
+    lines.map((l) => ({
+      taxName1: stringOrNull(l.taxName1),
+      taxRate1: Number(stringOrNull(l.taxAmount1) ?? 0),
+      taxName2: stringOrNull(l.taxName2),
+      taxRate2: Number(stringOrNull(l.taxAmount2) ?? 0),
+      compoundedTax: Boolean(l.compounded_tax),
+    })),
+    taxes.map((t) => t.baseMinor),
+  ).map(({ tax1, tax2 }, i) => ({ baseMinor: taxes[i].baseMinor, t1: tax1, t2: tax2 }));
   return difference(once) === 0 ? { taxes: once, differenceMinor: 0 } : { taxes, differenceMinor };
 }
 
@@ -137,7 +101,11 @@ function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: numb
       ? parseMinor(money(line.amount).amount, decimals)
       : 0,
   );
-  const subtotalMinor = lineMinor.reduce((a, b) => a + Math.max(0, b), 0);
+  // A return (a negative line) takes its share back, as it does on an invoice made here.
+  const subtotalMinor = Math.max(
+    0,
+    lineMinor.reduce((a, b) => a + b, 0),
+  );
   const totalMinor = Math.abs(parseMinor(money(raw.discount_total).amount, decimals));
   const percent = Number(stringOrNull(raw.discount_value) ?? 0);
   const discountMinor = Math.min(
@@ -148,10 +116,7 @@ function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: numb
         ? Math.round((subtotalMinor * percent) / 100)
         : 0,
   );
-  return spreadDiscountMinor(
-    lineMinor.map((m) => Math.max(0, m)),
-    discountMinor,
-  );
+  return spreadDiscountMinor(lineMinor, discountMinor);
 }
 
 /** Exact `max(0, a - b)` as a fixed-decimal string. */

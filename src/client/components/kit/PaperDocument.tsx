@@ -204,6 +204,8 @@ export interface PaperDocumentData {
   /** The editor's discount type: a percent of the subtotal, or a flat amount. */
   discountMode?: "percent" | "amount";
   taxes?: PaperTaxBreakdown[];
+  /** Each tax is rounded once on the invoice (isTaxRoundedOnce), so an edit keeps its total. */
+  taxRoundedOnce?: boolean;
   total?: number;
   amountPaid?: number;
   depositPercent?: number;
@@ -1615,6 +1617,8 @@ export function PaperDocumentEditor({
   // Until the taxes are in, a saved line compounds as it was stored.
   const isCompound = useMemo(() => loadedTaxes && compoundTaxLookup(loadedTaxes), [loadedTaxes]);
 
+  const taxRoundedOnce = initialData?.taxRoundedOnce;
+
   // Discount is applied before tax; amounts are computed in minor units (see pages/documents/totals.ts).
   const totals = useMemo(
     () =>
@@ -1624,8 +1628,17 @@ export function PaperDocumentEditor({
         currency: currencyCode,
         taxNumbers,
         isCompound,
+        taxRoundedOnce,
       }),
-    [lines, discountPercent, discountFlatInput, currencyCode, taxNumbers, isCompound],
+    [
+      lines,
+      discountPercent,
+      discountFlatInput,
+      currencyCode,
+      taxNumbers,
+      isCompound,
+      taxRoundedOnce,
+    ],
   );
   const subtotal = totals.subtotal;
   const discountAmount = totals.discountAmount;

@@ -59,6 +59,17 @@ export function isDiscountableLine(line: unknown): boolean {
   return !isLateFeeLine(line) && !isImportAdjustmentLine(line);
 }
 
+export const BAD_DEBT_DESCRIPTION = "Written off as uncollectible";
+
+/** A write-off can also be positive when it reverses a return in a separate tax group. */
+export function isBadDebtLine(line: unknown): boolean {
+  if (!isRecord(line) || !/^\s*bad debt\s*$/i.test(String(line.name ?? ""))) return false;
+  if (line.description === BAD_DEBT_DESCRIPTION) return true;
+  const number = (v: unknown) => Number(isRecord(v) ? v.amount : v) || 0;
+  const cost = line.unitCostAmount ?? line.unit_cost ?? line.unitCost ?? line.rate;
+  return number(line.qty ?? line.quantity ?? 1) * number(cost) < 0;
+}
+
 function isLateFeeName(name: unknown): boolean {
   return typeof name === "string" && /^\s*late\s*fee\s*$/i.test(name);
 }

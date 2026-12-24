@@ -1,10 +1,13 @@
 import { depositProgress, requestedDepositMinor } from "../../../shared/deposit";
 import {
+  isBadDebtLine,
   isDiscountableLine,
   normalizeLateFee,
   normalizeReminders,
 } from "../../../shared/late-payments";
 import { currencyMinor, formatCurrencyMinor } from "../../../shared/money";
+import { isTaxRoundedOnce } from "../../../shared/tax-rounding";
+import type { InvoiceRow } from "../../lib/api";
 
 // Per-line tax fields. Lines carry up to two taxes. The rate is a percent and is stored explicitly in
 // taxPercentN / taxRateN. taxAmountN follows the FreshBooks line convention (also a percent) and is only
@@ -119,25 +122,18 @@ export function documentStyle(raw: Raw): {
 /** A stored line, in the shape the create API accepts, for a duplicate: amounts, taxes and the saved item it sells. */
 export function copyLine(l: Raw): Raw {
   const item = l.itemSourceId ?? l.itemid;
+  const compoundedTax = l.compoundedTax ?? l.compounded_tax;
   return {
     name: l.name,
     description: l.description,
     qty: rate(l.qty ?? l.quantity ?? 1),
     unitCost: rate(l.unit_cost ?? l.unitCost ?? 0),
     ...copyLineTaxes(l),
+    ...(compoundedTax != null ? { compoundedTax } : {}),
     ...(item !== undefined && item !== null && item !== "" && item !== 0
       ? { itemSourceId: String(item) }
       : {}),
   };
-}
-
-/** A negative "Bad Debt" line, added by Mark as Bad Debt to write the unpaid amount off. */
-export function isBadDebtLine(l: Raw): boolean {
-  const name = String(l.name ?? "")
-    .trim()
-    .toLowerCase();
-  const amount = rate(l.qty ?? l.quantity ?? 1) * rate(l.unit_cost ?? l.unitCost ?? l.rate ?? 0);
-  return name === "bad debt" && amount < 0;
 }
 
 /**
@@ -147,13 +143,13 @@ export function isBadDebtLine(l: Raw): boolean {
  * negative. So is an import difference, which only makes the original's total match its source. The
  * copy bills the work only.
  */
-export function copyLines(lines: unknown, copy: (l: Raw) => Raw = copyLine): Raw[] {
+export function copyLines(lines: unknown): Raw[] {
   return (Array.isArray(lines) ? (lines as unknown[]) : [])
     .filter(
       (l): l is Raw =>
-        typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l as Raw),
+        typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l),
     )
-    .map(copy);
+    .map(copyLine);
 }
 
 /**
@@ -189,13 +185,11 @@ export function copiedDocumentFields(
  * rather than picking up the client's or Settings' defaults). A setting the original never chose is left
  * out, so the copy takes the default as the original did.
  */
-export function copiedInvoiceSettings(
-  row: { lateRemindersJson?: unknown; lateFeeJson?: unknown },
-  raw: Raw,
-): Raw {
+export function copiedInvoiceSettings(row: Partial<InvoiceRow>, raw: Raw): Raw {
   const reminders = raw.late_reminders !== undefined ? raw.late_reminders : row.lateRemindersJson;
   const lateFee = raw.late_fee !== undefined ? raw.late_fee : row.lateFeeJson;
   return {
+    ...(isTaxRoundedOnce(row.lines, row.amount, row.currencyCode) ? { taxRoundedOnce: true } : {}),
     ...(typeof raw.onlinePaymentsEnabled === "boolean"
       ? { onlinePaymentsEnabled: raw.onlinePaymentsEnabled }
       : {}),

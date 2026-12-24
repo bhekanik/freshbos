@@ -87,6 +87,7 @@ import {
 } from "../../shared/money";
 import { expenseBilledAmount } from "../../shared/project-expenses";
 import { compoundTaxLookup } from "../../shared/document-math";
+import { isTaxRoundedOnce } from "../../shared/tax-rounding";
 import { useBusinessProfile, useToday } from "../lib/business";
 import { currencyOptions, languageOptions } from "./documents/locale";
 import { shippingSameAsBilling } from "../lib/client-address";
@@ -97,7 +98,6 @@ import { creditRemainingThousandths, thousandthsToAmount } from "./ops/clients";
 import { fileContentUrl, safeReceiptUrl, uploadReceipt } from "./documents/receipt";
 import {
   copiedDocumentFields,
-  copyLine,
   copyLines,
   documentStyle,
   lineQty,
@@ -1116,6 +1116,7 @@ export function InvoiceEditPage() {
     discountPercent: amt(raw.discountPercent ?? raw.discount_value ?? 0),
     // A flat discount: the stored discount, used when there is no percent.
     discountAmount: Math.abs(amt(inv.discountTotal ?? 0)) || undefined,
+    taxRoundedOnce: isTaxRoundedOnce(inv.lines, inv.amount, inv.currencyCode),
     paymentScheduleInput: invoicePaymentSchedule(raw),
     depositPercent: amt(raw.depositPercent ?? raw.deposit_percentage ?? raw.deposit_percent ?? 0),
     depositAmount: amt(raw.depositAmount ?? raw.deposit_amount ?? 0),
@@ -1629,12 +1630,7 @@ export function estimateCopyEditorData(
   const raw = (est.rawJson ?? {}) as Raw;
   const copied = copiedDocumentFields(est, raw);
   // The editor's total needs the compound flag until the taxes load (it's not sent to the server).
-  const lines = mapRawLinesToPaperLines({
-    lines: copyLines(raw.lines, (l) => ({
-      ...copyLine(l),
-      compoundedTax: l.compoundedTax ?? l.compounded_tax,
-    })),
-  });
+  const lines = mapRawLinesToPaperLines({ lines: copyLines(raw.lines) });
   const proposal =
     raw.documentType === "proposal" ||
     Boolean(raw.rich_proposal) ||

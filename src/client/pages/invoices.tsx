@@ -214,6 +214,7 @@ import {
   templateFilterLabel,
 } from "../lib/invoice-search";
 import { daysOverdue, receivableBalance, summarizeReceivables } from "../../shared/receivables";
+import { isTaxRoundedOnce } from "../../shared/tax-rounding";
 import { recurringMonthlyByCurrency } from "../../shared/recurring-revenue";
 import type { InvoiceBucket, InvoiceListSearch } from "../lib/invoice-search";
 import { DecimalInput } from "../components/decimal-input";
@@ -2558,6 +2559,7 @@ export function InvoiceDetailPage() {
       discountPercent: amt(raw.discountPercent ?? raw.discount_value ?? 0),
       discountAmount: Math.abs(amt(inv.discountTotal ?? 0)),
       paid: amountPaid,
+      taxRoundedOnce: isTaxRoundedOnce(inv.lines, inv.amount, currency),
     });
     if (!badDebt) {
       toast(

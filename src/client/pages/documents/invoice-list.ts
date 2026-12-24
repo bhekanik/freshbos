@@ -4,6 +4,7 @@ import { fromMinor, toMinor } from "../../../shared/business";
 import { moneyDecimals } from "../../../shared/money";
 import { tabUrl } from "../../lib/tab-business";
 import {
+  BAD_DEBT_DESCRIPTION,
   defaultRemindersSettings,
   isImportAdjustmentLine,
   isLateFeeLine,
@@ -188,16 +189,26 @@ function taxGroups(lines: BadDebtSourceLine[], undiscountedApart: boolean): TaxG
  */
 export function badDebtLines(
   lines: BadDebtSourceLine[],
-  opts: { discountPercent?: number; discountAmount?: number; paid: number; currency?: string },
+  opts: {
+    discountPercent?: number;
+    discountAmount?: number;
+    paid: number;
+    currency?: string;
+    taxRoundedOnce?: boolean;
+  },
 ): BadDebtLine[] | null {
   const discountPercent = Number(opts.discountPercent ?? 0);
   if (!discountPercent && Number(opts.discountAmount ?? 0) > 0) return null;
-  const { currency } = opts;
+  const { currency, taxRoundedOnce } = opts;
   const decimals = moneyDecimals(currency);
   const units = (amount: number) => toMinor(amount, decimals);
   const totalOf = (extra: TotalsLine[]) => {
     // The displayed total hides negative amounts, which the server refuses.
-    const t = computeDocumentTotals([...lines, ...extra], { discountPercent, currency });
+    const t = computeDocumentTotals([...lines, ...extra], {
+      discountPercent,
+      currency,
+      taxRoundedOnce,
+    });
     return units(t.subtotal) - units(t.discountAmount) + units(t.taxTotal);
   };
   const targetMinor = units(opts.paid);
@@ -212,7 +223,7 @@ export function badDebtLines(
     .filter((g) => g.minor !== 0);
   const line = (rateMinor: number, taxes: LineTaxes): BadDebtLine => ({
     name: "Bad Debt",
-    description: "Written off as uncollectible",
+    description: BAD_DEBT_DESCRIPTION,
     qty: 1,
     rate: fromMinor(rateMinor, decimals),
     ...taxes,
