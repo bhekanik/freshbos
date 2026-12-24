@@ -223,6 +223,11 @@ test("an account from a FreshBooks import says why it has no deposits, until the
   await page.goto(`/banking/reconcile/${reconciliation.sourceId}`);
   const why = page.getByText("brings expenses but no deposits");
   await expect(why).toBeVisible();
+  await expect(why).toContainText("same amount and currency within 7 days");
+  await expect(why.getByRole("link", { name: "Bank Connections" })).toHaveAttribute(
+    "href",
+    "/banking",
+  );
   await expectNoSeriousViolations(page, "Reconcile an imported account", testInfo);
   await line("Mobile deposit", -500);
   await page.reload();

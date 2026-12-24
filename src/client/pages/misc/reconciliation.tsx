@@ -642,13 +642,13 @@ export function ReconciliationDetailPage({ reconciliationId }: { reconciliationI
       rec.bankConnectionSourceId.startsWith("freshbooks-import:") &&
       !transactions.some((t) => Number(t.amount) < 0) ? (
         <div className="notice" role="status" style={{ marginBottom: 16 }}>
-          This account came from your FreshBooks import, which brings expenses but no deposits:
-          FreshBooks doesn't share them. To add them, choose <strong>Import statement</strong> for
-          this account on{" "}
+          Your FreshBooks import brings expenses but no deposits. To add deposits, choose{" "}
+          <strong>Import statement</strong> for this account on{" "}
           <Link className="text-link" to="/banking">
             Bank Connections
           </Link>
-          . Expenses that are already here are left out.
+          . Check the preview for possible duplicates. A charge for the same amount and currency
+          within 7 days of an imported expense may be left out, even if the names differ.
         </div>
       ) : null}
 
