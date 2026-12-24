@@ -87,10 +87,10 @@ describe("parseMinor / formatMinor", () => {
 describe("tax helpers", () => {
   it("computes percentage tax once, half away from zero", () => {
     // 0.15 * 10% = 0.015 → 0.02 (float math gives 0.01)
-    expect(percentOfMinor(15, "10")).toBe(2);
-    expect(percentOfMinor(10000, "13")).toBe(1300);
-    expect(percentOfMinor(10000, "14.975")).toBe(1498);
-    expect(percentOfMinor(10000, null)).toBe(0);
+    expect(percentOfMinor(15, "10", "USD")).toBe(2);
+    expect(percentOfMinor(10000, "13", "USD")).toBe(1300);
+    expect(percentOfMinor(10000, "14.975", "USD")).toBe(1498);
+    expect(percentOfMinor(10000, null, "USD")).toBe(0);
   });
 
   it("compounds the second tax on the rounded first tax", () => {
@@ -99,10 +99,10 @@ describe("tax helpers", () => {
   });
 
   it("extracts tax included in a gross amount", () => {
-    expect(inclusiveTaxMinor(11300, "13")).toBe(1300);
-    expect(inclusiveTaxMinor(10500, "5")).toBe(500);
-    expect(inclusiveTaxMinor(100, "20")).toBe(17);
-    expect(inclusiveTaxMinor(100, "0")).toBe(0);
+    expect(inclusiveTaxMinor(11300, "13", "USD")).toBe(1300);
+    expect(inclusiveTaxMinor(10500, "5", "USD")).toBe(500);
+    expect(inclusiveTaxMinor(100, "20", "USD")).toBe(17);
+    expect(inclusiveTaxMinor(100, "0", "USD")).toBe(0);
   });
 });
 
@@ -130,14 +130,14 @@ describe("parseLocalizedAmount", () => {
 describe("moneyAmountProblem", () => {
   it("accepts amounts of up to 2 decimals, up to 999,999,999.99", () => {
     for (const v of ["12", "12.5", "12.50", "12.500", 0.1 + 0.2, "999999999.99", "-5", "1e1"])
-      expect(moneyAmountProblem(v)).toBeNull();
+      expect(moneyAmountProblem(v, "USD")).toBeNull();
   });
   it("refuses a third decimal, huge amounts and text", () => {
-    expect(moneyAmountProblem("150.005")).toMatch(/2 decimal places/);
-    expect(moneyAmountProblem(12.345)).toMatch(/2 decimal places/);
-    expect(moneyAmountProblem("1000000000")).toMatch(/999,999,999.99/);
-    expect(moneyAmountProblem("99999999999999")).toMatch(/999,999,999.99/);
-    expect(moneyAmountProblem("abc")).toMatch(/number/);
+    expect(moneyAmountProblem("150.005", "USD")).toMatch(/2 decimal places/);
+    expect(moneyAmountProblem(12.345, "USD")).toMatch(/2 decimal places/);
+    expect(moneyAmountProblem("1000000000", "USD")).toMatch(/999,999,999.99/);
+    expect(moneyAmountProblem("99999999999999", "USD")).toMatch(/999,999,999.99/);
+    expect(moneyAmountProblem("abc", "USD")).toMatch(/number/);
   });
 });
 

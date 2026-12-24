@@ -607,9 +607,8 @@ function num(value: unknown): number {
  * An amount rounded to the cent, or with a currency to the decimals it keeps amounts at (moneyScale:
  * 3 for KWD, BHD, JOD, OMR and TND, #460).
  */
-function round2(value: number, currency?: string | null): number {
-  if (currency && moneyScale(currency) === 3) return roundMoney(value, currency);
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+function round2(value: number, currency: string | null | undefined): number {
+  return roundMoney(value, currency);
 }
 
 type Deposit = { percent: number; amount: number };
@@ -955,10 +954,8 @@ function assertUnitCost(value: unknown, label = "Rate"): void {
 }
 
 /** An amount as stored text: 2 decimals, or with a currency its own (moneyScale: "10.005" KWD). */
-function fmt2(value: unknown, currency?: string | null): string {
-  if (currency && moneyScale(currency) === 3)
-    return storedMoney(round2(num(value), currency), currency);
-  return round2(num(value)).toFixed(2);
+function fmt2(value: unknown, currency: string | null | undefined): string {
+  return storedMoney(num(value), currency);
 }
 
 /**
@@ -4399,7 +4396,7 @@ export function summarizeDashboard(
       categoryId: item.categoryId,
       categoryName: item.categoryName,
       amount: round2(item.amount, currency),
-      percentage: totalSpending > 0 ? round2((item.amount / totalSpending) * 100) : 0,
+      percentage: totalSpending > 0 ? round2((item.amount / totalSpending) * 100, null) : 0,
     }));
 
   // Unbilled Time: the same figure (and rate rule) as the dashboard card and the reports.
@@ -7635,7 +7632,7 @@ function checkedProjectSettings(
 }
 
 function checkedMarkup(value: unknown): string {
-  const n = round2(num(value));
+  const n = round2(num(value), null);
   if (n < 0 || n > 1000) throw httpError(400, "Markup must be between 0 and 1000%");
   return String(n);
 }
