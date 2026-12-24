@@ -105,6 +105,8 @@ Before deploying with either method, turn on R2 in the Cloudflare dashboard unde
 
 ### Command line
 
+For deployment and local development, use Node.js 24.22+ (24.x) or 26.12+ (26.x) and [pnpm](https://pnpm.io/installation) 11.28.4 or newer. If an older pnpm fails with `ENOEXEC`, run `pnpm self-update`.
+
 ```sh
 git clone https://github.com/wesbos/freshbos.git && cd freshbos
 pnpm install
@@ -112,18 +114,19 @@ pnpm exec cf auth login
 pnpm run deploy
 ```
 
-Then set the secrets and `APP_URL`: see [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md).
+Add the two secrets above, open the printed URL and finish setup. Then set `APP_URL` and redeploy. You can also [set the secrets on the first deploy](docs/deploy-cloudflare.md#first-deploy-cli).
 
 ### Run it locally
 
-No Cloudflare account needed. Needs Node.js 24.22+ or 26.12+ and [pnpm](https://pnpm.io/installation) 11.28.4 or newer (older pnpm, such as 10.x from Homebrew, fails with `ENOEXEC`; run `pnpm self-update`).
+Use the same Node.js and pnpm versions as above. No Cloudflare account is needed.
 
 ```sh
 git clone https://github.com/wesbos/freshbos.git && cd freshbos
 pnpm install
-pnpm run dev        # http://localhost:5173
-pnpm run seed:demo  # optional: fill an empty install with fictional demo data
+pnpm run dev
 ```
+
+Open http://localhost:5173 to set up your business. To try fictional data instead, leave the server running and run `pnpm run seed:demo` in a second terminal in the same folder **before setup**. It prints the demo login.
 
 ## Updating
 
