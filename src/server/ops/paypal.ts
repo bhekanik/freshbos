@@ -210,7 +210,7 @@ export const invoicePayPal = defineOp({
           returnUrl: `${base}/view/invoice/${encoded}?paypal=return`,
           cancelUrl: `${base}/view/invoice/${encoded}?paypal=cancelled`,
           brandName: profile.name || null,
-          requestId: `freshbos-paypal-order-${inv.sourceId}-${n}-${chargeMinor}-${tipMinor}`,
+          requestId: `freshbos-paypal-order-${paypalCustomId(inv.sourceId, businessTagOf(ctx))}-${n}-${chargeMinor}-${tipMinor}`,
         });
       } catch (err) {
         ctx.services.recordEvent("paypal.order_failed", "public-api", {
