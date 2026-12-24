@@ -52,9 +52,20 @@ const OPEN_EVENT = "bosbooks:open-timer";
  * from the tab that logged its time would otherwise delete the timer another tab just started.
  */
 async function inTabOrder(send: () => Promise<void>): Promise<void> {
-  // Browsers offer locks on HTTPS and localhost only.
-  if (navigator.locks) await navigator.locks.request(storageKey(), send);
-  else await send();
+  let acquired = false;
+  try {
+    if (navigator.locks) {
+      await navigator.locks.request(storageKey(), () => {
+        acquired = true;
+        return send();
+      });
+      return;
+    }
+  } catch (error) {
+    if (acquired) throw error;
+  }
+  // With locks unavailable or denied, keep this tab's own queue moving.
+  await send();
 }
 
 type StoredTimerState = {

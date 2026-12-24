@@ -762,6 +762,19 @@ test("leaving the pop-out after resetting doesn't let an earlier save bring the 
     .toBeNull();
 });
 
+test("the timer still saves when the browser refuses a lock", async ({ page }) => {
+  await page.goto("/timer");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "locks", {
+      value: { request: () => Promise.reject(new DOMException("Unavailable", "SecurityError")) },
+    });
+  });
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect
+    .poll(async () => (await api(page, "GET", "/api/timer")).data?.running, { timeout: 3000 })
+    .toBe(true);
+});
+
 // Two tabs share one timer through localStorage (#1245): a tab that receives the timer from
 // another must never write that copy back. If it did, a slow tab could put an older note over the
 // one being typed, and letters would vanish.
