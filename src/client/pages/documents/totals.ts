@@ -72,11 +72,14 @@ export function computeDocumentTotals(
      * compounds when it says so (`compoundedTax`, as stored).
      */
     isCompound?: (taxName: string) => boolean;
+    /** A credit reverses the invoice's taxes even if their settings have since changed. */
+    keepStoredCompounding?: boolean;
   } = {},
 ): DocumentTotals {
   // Each line in the order its taxes are charged: a compound tax goes second, on top of the first.
   const ordered = lines.map((l) => {
-    if (!opts.isCompound) return { ...l, compounded: Boolean(l.compoundedTax) };
+    if (!opts.isCompound || (opts.keepStoredCompounding && l.compoundedTax != null))
+      return { ...l, compounded: Boolean(l.compoundedTax) };
     const { swap, compounded } = lineCompounding(l, opts.isCompound);
     return swap
       ? {

@@ -59,6 +59,7 @@ describe("New Credit Note lines", () => {
   it("refuses an empty credit, a zero rate and the same tax twice", () => {
     expect(creditDraftProblem([emptyCreditLine("x")])).toMatch(/Add a line/);
     expect(creditDraftProblem([line({ rate: "0" })])).toMatch(/rate/);
+    expect(creditDraftProblem([line({ rate: "-10" })])).toMatch(/more than zero/);
     expect(creditDraftProblem([line({ taxName2: "gst", taxPercent2: 5 })])).toMatch(/same tax/);
     expect(creditDraftProblem([line()])).toBeNull();
   });

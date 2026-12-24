@@ -2453,16 +2453,16 @@ function NewCreditNoteModal({
                   const at = val.lastIndexOf(":");
                   const tName = val ? val.slice(0, at) : "";
                   const tPct = val ? Number(val.slice(at + 1)) : null;
-                  updateLine(
-                    l.id,
-                    slot === 1
+                  updateLine(l.id, {
+                    compoundedTax: undefined,
+                    ...(slot === 1
                       ? {
                           taxName1: tName,
                           taxPercent1: tPct,
                           ...(tName ? {} : { taxName2: "", taxPercent2: null }),
                         }
-                      : { taxName2: tName, taxPercent2: tPct },
-                  );
+                      : { taxName2: tName, taxPercent2: tPct }),
+                  });
                 }}
               >
                 <option value="">

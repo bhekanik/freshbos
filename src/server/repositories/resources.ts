@@ -144,6 +144,7 @@ import {
   computeDocumentMath,
   lineCompounding,
 } from "../../shared/document-math";
+import { linesAfterDiscount } from "../../shared/credit-from-invoice";
 import { normalizeProposalSections } from "../../shared/rich-text";
 import type { ProposalSection } from "../../shared/rich-text";
 import { isLateFeeLine, normalizeReminders } from "../../shared/late-payments";
@@ -9711,13 +9712,16 @@ function createTypedResourceImpl(
       if (sourceInvoice) {
         const invRaw = isRecord(sourceInvoice.rawJson) ? sourceInvoice.rawJson : {};
         const invProject = str(invRaw.project_id ?? invRaw.projectSourceId);
-        const srcLines = db
+        const allLines = db
           .select()
           .from(invoiceLines)
           .where(eq(invoiceLines.invoiceSourceId, sourceInvoice.sourceId))
           .orderBy(asc(invoiceLines.position), asc(invoiceLines.id))
-          .all()
-          .filter((l) => !isLateFeeLine(l as unknown as Record<string, unknown>));
+          .all();
+        const charged = linesAfterDiscount(allLines, sourceInvoice.amount, currency);
+        const srcLines = allLines.filter(
+          (l) => !isLateFeeLine(l as unknown as Record<string, unknown>),
+        );
         const defaultProjectFor = (
           invLine: (typeof srcLines)[number] | undefined,
         ): string | null => {
@@ -9732,7 +9736,11 @@ function createTypedResourceImpl(
             ...body,
             lines: srcLines.map((il) => {
               const pid = defaultProjectFor(il);
-              const base = lineCopied(il as unknown as Record<string, unknown>);
+              // Credited at what the invoice charged, after its discount.
+              const base = {
+                ...lineCopied(il as unknown as Record<string, unknown>),
+                ...charged[allLines.indexOf(il)],
+              };
               return pid ? { ...base, projectSourceId: pid, project_id: pid } : base;
             }),
           };
