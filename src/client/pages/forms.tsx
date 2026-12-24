@@ -1321,7 +1321,14 @@ function useSaveRecurringTemplate() {
             {},
           );
         } catch (err) {
-          if ((err as { status?: number })?.status !== 409) throw err;
+          if ((err as { status?: number })?.status !== 409) {
+            // The template is saved: saving again would answer with this one and drop later edits.
+            toast(
+              `Recurring template created, but today's invoice couldn't be issued: ${errorMessage(err)}`,
+              "error",
+            );
+            return () => navigate({ to: "/recurring-templates" });
+          }
           // The scheduler issued today's invoice between the save and this call (#574): the 409
           // names it, so the editor opens it as if it had issued it itself.
           const issued = (err as { body?: { invoiceSourceId?: unknown; sent?: unknown } }).body;
