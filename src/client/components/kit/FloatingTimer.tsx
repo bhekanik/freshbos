@@ -616,7 +616,8 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     };
     const onPageHide = () => {
       const pending = pendingSyncRef.current;
-      if (!pending) return;
+      // A clear sent again isn't handed over: the next refresh finds that timer again by itself.
+      if (!pending || pending.clearOnlyMs !== undefined) return;
       const debounced = syncDebounceRef.current !== null;
       if (syncDebounceRef.current !== null) window.clearTimeout(syncDebounceRef.current);
       syncDebounceRef.current = null;
