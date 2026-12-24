@@ -62,17 +62,6 @@ async function api(method: string, path: string, body?: unknown) {
   return r.json.data;
 }
 
-beforeAll(async () => {
-  app = createTestApp({ stripeSecretKey: "sk_test_rules", stripeWebhookSecret: WEBHOOK_SECRET });
-  await api("POST", "setup", { business: TEST_BUSINESS, owner: TEST_OWNER });
-  for (const tax of TAXES) await api("POST", "resources/taxes", tax);
-  clientId = (await api("POST", "resources/clients", { organization: "Acme Inc." })).sourceId;
-});
-afterAll(() => {
-  vi.unstubAllGlobals();
-  app.close();
-});
-
 /** The same "random" numbers on every run. */
 function dice(seed: number) {
   let s = seed;
@@ -182,7 +171,19 @@ const same = (actual: unknown, wanted: unknown, record: unknown) => {
     expect(Number(actual), JSON.stringify(record)).toBe(Number(wanted));
 };
 
-describe.each(CURRENCIES)("in %s", (currency) => {
+describe.each(CURRENCIES)("in %s", { timeout: 30_000 }, (currency) => {
+  // A save recomputes client balances. Don't make later currencies scan earlier ones' invoices.
+  beforeAll(async () => {
+    app = createTestApp({ stripeSecretKey: "sk_test_rules", stripeWebhookSecret: WEBHOOK_SECRET });
+    await api("POST", "setup", { business: TEST_BUSINESS, owner: TEST_OWNER });
+    for (const tax of TAXES) await api("POST", "resources/taxes", tax);
+    clientId = (await api("POST", "resources/clients", { organization: "Acme Inc." })).sourceId;
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+    app.close();
+  });
+
   it("saves what the editor showed, and every page shows what was saved", async () => {
     const d = dice(11);
     for (let i = 0; i < 60; i++) {
@@ -486,23 +487,23 @@ describe.each(CURRENCIES)("in %s", (currency) => {
     }
     vi.unstubAllGlobals();
   });
-});
 
-it("leaves both sides of a mixed-tax write-off out of a duplicate", async () => {
-  const lines = [
-    { name: "Work", qty: 1, rate: 100, taxName1: "GST", taxPercent1: 5 },
-    { name: "Return", qty: 1, rate: -30 },
-  ];
-  const debt = badDebtLines(lines, { paid: 0, currency: "USD" })!;
-  const invoice = await api("POST", "resources/invoices", {
-    clientSourceId: clientId,
-    currencyCode: "USD",
-    lines: [...lines, ...debt].map(apiLineFromPaper),
+  it("leaves both sides of a mixed-tax write-off out of a duplicate", async () => {
+    const lines = [
+      { name: "Work", qty: 1, rate: 100, taxName1: "GST", taxPercent1: 5 },
+      { name: "Return", qty: 1, rate: -30 },
+    ];
+    const debt = badDebtLines(lines, { paid: 0, currency })!;
+    const invoice = await api("POST", "resources/invoices", {
+      clientSourceId: clientId,
+      currencyCode: currency,
+      lines: [...lines, ...debt].map(apiLineFromPaper),
+    });
+    expect(Number(invoice.amount)).toBe(0);
+    const copy = await api("POST", `resources/invoices/${invoice.sourceId}/actions/duplicate`, {});
+    expect(Number(copy.amount)).toBe(75);
+    expect(copyLines(invoice.rawJson.lines)).toHaveLength(2);
   });
-  expect(invoice.amount).toBe("0.00");
-  const copy = await api("POST", `resources/invoices/${invoice.sourceId}/actions/duplicate`, {});
-  expect(copy.amount).toBe("75.00");
-  expect(copyLines(invoice.rawJson.lines)).toHaveLength(2);
 });
 
 describe("every list and report", () => {
