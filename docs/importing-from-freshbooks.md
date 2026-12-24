@@ -52,6 +52,14 @@ To see which FreshBooks features BosBooks has, and which are still missing, see
 - Your business details and logo, used only to fill settings that are still
   empty in BosBooks
 
+Not imported: **bank deposits**. FreshBooks' API has no endpoint for bank
+transactions. An imported bank account only has the expenses FreshBooks made from
+it, so Bank Reconciliation shows withdrawals and no deposits. To add the
+deposits, open Bank Connections, choose **Import statement** on that account and pick a file from your bank. A row with the same amount as an
+imported expense, up to 7 days apart, is left out as a possible duplicate,
+so the expense isn't booked twice. The preview shows which rows, and a switch
+imports them anyway.
+
 Not imported: **retainers**. FreshBooks' API has no endpoint that lists them.
 Clients only say that they have one (`has_retainer`, `retainer_id`), so after an
 import BosBooks lists **These clients have a retainer in FreshBooks**, in the

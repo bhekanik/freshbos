@@ -25,6 +25,7 @@ import {
   storedMoney,
 } from "../../shared/money";
 import { countryToCode } from "../../shared/countries";
+import { MAX_DUPLICATE_DAYS } from "../../shared/expense-duplicates";
 import { canonicalUncategorized, UNCATEGORIZED_LABEL } from "../../shared/uncategorized";
 import {
   isBeforeImportFrom,
@@ -103,7 +104,10 @@ export type ParsedStatementTransaction = {
   confidence: number;
   matchedRule: string;
   isDuplicate?: boolean;
-  /** The date of a row in the account that is the same but for day and month, read the other way. */
+  /**
+   * The date of a row in the account this may be: the same but for day and month, read the other
+   * way, or a FreshBooks expense of the same amount on a nearby date.
+   */
   possibleDuplicateOf?: string | null;
   /** The account has this row with money in and money out the other way around. */
   isOppositeImported?: boolean;
@@ -1347,6 +1351,44 @@ export function parseStatementRaw(
   return parseStatement(db, payload);
 }
 
+/**
+ * A FreshBooks import brings an account's money out as expenses (#1272), under FreshBooks' own ids
+ * and vendor names, so the bank's row for one of them is a possible duplicate by its amount and a
+ * nearby date. Each expense accounts for one row, the closest in date.
+ */
+function markImportedExpenses(
+  rows: ParsedStatementTransaction[],
+  lines: Array<typeof bankTransactions.$inferSelect>,
+  taken: Set<string>,
+) {
+  const day = (date: string | null) => Date.parse(`${date?.slice(0, 10)}T00:00:00Z`) / 86_400_000;
+  const key = (currency: string | null, amount: number | string | null) =>
+    `${currency?.toUpperCase()} ${storedMoney(amount ?? 0, currency ?? "")}`;
+  const byAmount = new Map<string, typeof lines>();
+  for (const line of lines) {
+    const raw = isRecord(line.rawJson) ? line.rawJson : {};
+    if (!raw.expenseSourceId || raw.fit_id || taken.has(line.sourceId)) continue;
+    const k = key(line.currencyCode, line.amount);
+    byAmount.set(k, [...(byAmount.get(k) ?? []), line]);
+  }
+  const pairs = rows.flatMap((row) =>
+    row.isDuplicate || row.possibleDuplicateOf
+      ? []
+      : (byAmount.get(key(row.currencyCode, row.amount)) ?? []).map((line) => ({
+          row,
+          line,
+          days: Math.abs(day(row.date) - day(line.date)),
+        })),
+  );
+  for (const { row, line } of pairs
+    .filter((p) => p.days <= MAX_DUPLICATE_DAYS)
+    .sort((a, b) => a.days - b.days)) {
+    if (row.possibleDuplicateOf || taken.has(line.sourceId)) continue;
+    row.possibleDuplicateOf = line.date;
+    taken.add(line.sourceId);
+  }
+}
+
 function parseStatement(
   db: DatabaseClient,
   payload: {
@@ -1447,6 +1489,12 @@ function parseStatement(
     }
   }
 
+  const accountLines = existingBankTxs.filter(
+    (tx) => tx.bankConnectionSourceId === bankConnectionSourceId,
+  );
+  // Lines of the account that a row of the file is already the same as.
+  const taken = new Set<string>();
+
   const maxRows = isDemoDatabase(db) ? DEMO_MAX_STATEMENT_ROWS : MAX_STATEMENT_ROWS;
   // For a file that doesn't name its currency.
   const defaultCurrency =
@@ -1520,6 +1568,7 @@ function parseStatement(
           : (byMadeUpId(fitId, isCharge) ?? byMadeUpId(legacyFitId, isCharge))) ??
         existingBySig.get(sig);
 
+      if (dupMatch?.txId) taken.add(dupMatch.txId);
       if (!bankFitId) madeUpFitIds?.add(transactions.length);
       transactions.push({
         fitId,
@@ -1537,6 +1586,7 @@ function parseStatement(
       });
     }
 
+    markImportedExpenses(transactions, accountLines, taken);
     return {
       formatDetected: "ofx",
       bankConnectionSourceId,
@@ -1586,6 +1636,7 @@ function parseStatement(
     const swapped = dupMatch?.txId ? null : otherReading(row.rawDate, date);
     const swappedSig = statementSignature(swapped, amount, merchant || description);
 
+    if (dupMatch?.txId) taken.add(dupMatch.txId);
     madeUpFitIds?.add(transactions.length);
     transactions.push({
       fitId,
@@ -1604,6 +1655,7 @@ function parseStatement(
     });
   }
 
+  markImportedExpenses(transactions, accountLines, taken);
   return {
     formatDetected: "csv",
     bankConnectionSourceId,
@@ -1862,7 +1914,7 @@ export function parseAndImportBankStatement(
     );
   if (skippedPossibleDuplicatesCount > 0)
     warnings.push(
-      `${skippedPossibleDuplicatesCount} possible ${skippedPossibleDuplicatesCount === 1 ? "duplicate was" : "duplicates were"} left out: the account has the same amount and text on a date with day and month swapped.`,
+      `${skippedPossibleDuplicatesCount} possible ${skippedPossibleDuplicatesCount === 1 ? "duplicate was" : "duplicates were"} left out: the account has the same amount on a nearby date, or on one with day and month swapped.`,
     );
 
   return {
