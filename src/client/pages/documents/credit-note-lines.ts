@@ -254,6 +254,7 @@ export function creditDraftToApiLines(lines: readonly CreditLineDraft[], currenc
 export function creditDraftProblem(
   lines: readonly CreditLineDraft[],
   currency?: string,
+  total = creditDraftTotals(lines, undefined, currency).total,
 ): string | null {
   const used = lines.filter((l) => num(l.rate) !== 0 || l.name.trim() || l.description.trim());
   if (used.length === 0) return "Add a line with an amount.";
@@ -263,8 +264,7 @@ export function creditDraftProblem(
     if (l.taxName1 && l.taxName1.trim().toLowerCase() === l.taxName2.trim().toLowerCase())
       return "The same tax can't be added twice to a line.";
   }
-  if (!(creditDraftTotals(used, undefined, currency).total > 0))
-    return "The credit must be more than zero.";
+  if (!(total > 0)) return "The credit must be more than zero.";
   return null;
 }
 

@@ -56,6 +56,13 @@ describe("New Credit Note lines", () => {
     });
   });
 
+  it("validates the displayed credit when a return leaves one cent", () => {
+    const lines = ["10.09", "10.09", "-20.17"].map((rate) => line({ rate, taxName2: "" }));
+    const draft = creditDraftTotals(lines, undefined, "CAD", true);
+    expect(draft.total).toBe(0.01);
+    expect(creditDraftProblem(lines, "CAD", draft.total)).toBeNull();
+  });
+
   it("refuses an empty credit, a zero rate and the same tax twice", () => {
     expect(creditDraftProblem([emptyCreditLine("x")])).toMatch(/Add a line/);
     expect(creditDraftProblem([line({ rate: "0" })])).toMatch(/rate/);

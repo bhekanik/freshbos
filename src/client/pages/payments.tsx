@@ -2190,7 +2190,6 @@ function NewCreditNoteModal({
   }, [taxesQuery.data]);
   const isCompound = useMemo(() => compoundTaxLookup(taxOptions), [taxOptions]);
   const draft = creditDraftTotals(lines, isCompound, currencyCode, taxRoundedOnce);
-  const problem = creditDraftProblem(lines, currencyCode);
   const updateLine = (id: string, patch: Partial<CreditLineDraft>) =>
     setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const [notifyClient, setNotifyClient] = useState(false);
@@ -2209,6 +2208,7 @@ function NewCreditNoteModal({
     existing && !changes.lines
       ? creditNotePreviewLines(existing, { name: "Credit", description }).totals
       : draft;
+  const problem = creditDraftProblem(lines, currencyCode, totals.total);
   const can = useCanRequest();
   const canReadProjects = can("GET", "/api/resources/projects");
   const canReadInvoices = can("GET", "/api/resources/invoices");
