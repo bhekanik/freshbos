@@ -6,6 +6,7 @@ import type { MoneyInput } from "./money";
 
 /** A stored line, as far as its taxes go: the amount and the taxes as money, the rates as percents. */
 export type StoredTaxLine = {
+  id?: unknown;
   amount?: unknown;
   taxName1?: unknown;
   taxRate1?: unknown;
@@ -28,6 +29,8 @@ export function isTaxRoundedOnce(
   currency?: string | null,
 ): boolean {
   if (!lines?.length) return false;
+  // Ties for the last cent were settled in insertion order, before sorting by source line ID.
+  lines = [...lines].sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
   const step = minorStep(currency);
   const units = (v: unknown) => currencyMinor(v as MoneyInput, currency) / step;
   const amounts = lines.map((l) => units(l.amount));

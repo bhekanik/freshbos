@@ -318,6 +318,15 @@ it("keeps tax rounded once when editing an imported credit's description", async
   expect((await api("GET", path)).amount).toBe("22.80");
 });
 
+it("credits an invoice whose line IDs sort differently from the import", async () => {
+  importDocument("invoices", 2121, [
+    line(1010, { ...gst, lineid: 2 }),
+    line(1010, { ...gst, lineid: 1 }),
+  ]);
+  const credit = await create("creditNotes", { invoiceSourceId: "3" });
+  expect(credit.amount).toBe("21.21");
+});
+
 it("reads the taxes of an imported credit note as rates, not dollars", () => {
   expect(importDocument("creditNotes", 112_000, [line(100_000, both)])).toEqual({
     GST: [-100_000, -5000],
