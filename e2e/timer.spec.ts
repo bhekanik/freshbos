@@ -946,6 +946,37 @@ test("copies from another tab in quick succession are never written back", async
   ).toEqual([]);
 });
 
+test("queued timer writes keep the winning note in either order", async ({ page }) => {
+  await page.goto("/timer");
+  await page.getByLabel("Note").fill("Draft");
+  const saved = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("bosbooks:timer:v2"))!;
+    const timer = JSON.parse(localStorage.getItem(key)!) as { rev: number };
+    // Both writes happened before this tab got either event.
+    const write = (note: string, rev: number, tabId: string) => {
+      const oldValue = localStorage.getItem(key);
+      const newValue = JSON.stringify({ ...timer, note, rev, tabId });
+      localStorage.setItem(key, newValue);
+      return new StorageEvent("storage", { key, oldValue, newValue });
+    };
+    const deliver = (first: StorageEvent, second: StorageEvent) => {
+      window.dispatchEvent(first);
+      window.dispatchEvent(second);
+      return JSON.parse(localStorage.getItem(key)!).note;
+    };
+    const rev = timer.rev;
+    return [
+      deliver(write("Old", 0, "a"), write("New", rev + 1, "0")),
+      deliver(write("Full note", rev + 4, "0"), write("Full n", rev + 3, "a")),
+      // Repairing the late write must leave the next revision free for the writer's next letter.
+      deliver(write("Full note!", rev + 5, "0"), write("Full n", rev + 3, "a")),
+      deliver(write("Last word", rev + 6, "z"), write("Last", rev + 6, "y")),
+    ];
+  });
+  expect(saved).toEqual(["New", "Full note", "Full note!", "Last word"]);
+  await expect(page.getByLabel("Note")).toHaveValue("Last word");
+});
+
 test("an older copy of the timer from another tab doesn't undo newer typing", async ({ page }) => {
   const note = uniq("Newer note");
   await page.goto("/timer");
