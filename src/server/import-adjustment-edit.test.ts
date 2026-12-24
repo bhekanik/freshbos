@@ -74,6 +74,14 @@ async function imported() {
 }
 
 describe("editing an imported invoice with an import difference line", () => {
+  it("does not add the import difference to the catalog as a saleable item", async () => {
+    const { t, get, put } = await imported();
+    const lines = mapRawLinesToPaperLines((await get()).rawJson);
+    await put({ lines: lines.map(apiLineFromPaper) });
+    const items = await t.request("GET", "/api/resources/items");
+    expect(items.json.data.map((item: { name: string }) => item.name)).toEqual(["Work"]);
+  });
+
   it("keeps its total when the editor saves it, more than once", async () => {
     const { get, put } = await imported();
     for (let i = 0; i < 2; i++) {
