@@ -455,7 +455,9 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       }
 
       const prevUpdatedAt = local.serverUpdatedAtMs ?? 0;
-      if (!localActive || remote.updatedAtMs > prevUpdatedAt) {
+      // A reset in another tab keeps the old timestamp until DELETE finishes. A focus or poll
+      // mustn't reopen that same timer in the meantime.
+      if (remote.updatedAtMs > prevUpdatedAt) {
         const now = Date.now();
         const clockOffsetMs = now - res.serverNowMs;
         const adjustedStart =
