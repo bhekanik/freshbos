@@ -131,8 +131,7 @@ function importedLineTaxes(line: JsonRecord, baseMinor: number): ImportedLineTax
  * discount_total when given, else discount_value percent of the subtotal; it is spread like
  * BosBooks spreads its own discounts (src/shared/document-math.ts).
  */
-function importedLineDiscounts(raw: JsonRecord, lines: unknown[]): number[] {
-  const decimals = moneyDecimals(money(raw.amount).code);
+function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: number): number[] {
   const lineMinor = lines.map((line) =>
     isRecord(line) && isDiscountableLine(line)
       ? parseMinor(money(line.amount).amount, decimals)
@@ -846,6 +845,7 @@ function upsertClientContact(
 function importInvoice(ctx: ImportContext, raw: JsonRecord) {
   const invoiceSourceId = sourceId(raw);
   const amount = money(raw.amount);
+  amount.code ??= stringOrNull(raw.currency_code) ?? ctx.identity.baseCurrency;
   const paid = money(raw.paid);
   const outstanding = money(raw.outstanding);
   const discountTotal = money(raw.discount_total);
@@ -942,7 +942,7 @@ function importInvoice(ctx: ImportContext, raw: JsonRecord) {
       depositAmount: depositAmount.amount,
       depositPercentage: stringOrNull(raw.deposit_percentage),
       depositStatus: stringOrNull(raw.deposit_status),
-      currencyCode: amount.code ?? stringOrNull(raw.currency_code),
+      currencyCode: amount.code,
       amount: amount.amount,
       paidAmount: paid.amount,
       netPaidAmount: netPaidAmount.amount,
@@ -993,16 +993,12 @@ function importInvoice(ctx: ImportContext, raw: JsonRecord) {
   );
 
   const lines = (Array.isArray(raw.lines) ? raw.lines : []).filter(isRecord);
-  const lineDiscounts = importedLineDiscounts(raw, lines);
   const decimals = moneyDecimals(amount.code);
+  const lineDiscounts = importedLineDiscounts(raw, lines, decimals);
   const reconciled = reconcileImportedTaxes(
     lines,
     lines.map((line, i) =>
-      importedLineTaxes(
-        line,
-        parseMinor(money(line.amount).amount, moneyDecimals(money(line.amount).code)) -
-          lineDiscounts[i],
-      ),
+      importedLineTaxes(line, parseMinor(money(line.amount).amount, decimals) - lineDiscounts[i]),
     ),
     amount.amount === null ? null : parseMinor(amount.amount, decimals),
   );
@@ -1012,9 +1008,8 @@ function importInvoice(ctx: ImportContext, raw: JsonRecord) {
     const unitCost = money(line.unit_cost);
     const taxRate1 = stringOrNull(line.taxAmount1);
     const taxRate2 = stringOrNull(line.taxAmount2);
-    const lineDecimals = moneyDecimals(lineAmount.code);
-    const t1 = formatMinor(reconciled.taxes[i].t1, lineDecimals);
-    const t2 = formatMinor(reconciled.taxes[i].t2, lineDecimals);
+    const t1 = formatMinor(reconciled.taxes[i].t1, decimals);
+    const t2 = formatMinor(reconciled.taxes[i].t2, decimals);
 
     insertLine.run({
       invoiceSourceId,
@@ -1267,6 +1262,7 @@ function importInvoicePaymentOptions(ctx: ImportContext, raw: JsonRecord) {
 function importEstimate(ctx: ImportContext, raw: JsonRecord) {
   const estimateSourceId = sourceId(raw);
   const amount = money(raw.amount);
+  amount.code ??= stringOrNull(raw.currency_code) ?? ctx.identity.baseCurrency;
   const discountTotal = money(raw.discount_total);
   const normalizedStatus = normalizeEstimateStatus(raw);
   const clientSourceId = stringOrNull(raw.customerid ?? raw.clientid);
@@ -1348,7 +1344,7 @@ function importEstimate(ctx: ImportContext, raw: JsonRecord) {
       invoiceIdsJson: JSON.stringify(raw.invoices ?? []),
       isProposal: booleanToInteger(raw.rich_proposal),
       proposalSectionsJson: JSON.stringify(null),
-      currencyCode: amount.code ?? stringOrNull(raw.currency_code),
+      currencyCode: amount.code,
       amount: amount.amount,
       createDate: stringOrNull(raw.create_date),
       street: stringOrNull(raw.street),
@@ -1388,7 +1384,8 @@ function importEstimate(ctx: ImportContext, raw: JsonRecord) {
   );
 
   const lines = Array.isArray(raw.lines) ? raw.lines : [];
-  const lineDiscounts = importedLineDiscounts(raw, lines);
+  const decimals = moneyDecimals(amount.code);
+  const lineDiscounts = importedLineDiscounts(raw, lines, decimals);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!isRecord(line)) continue;
@@ -1396,12 +1393,9 @@ function importEstimate(ctx: ImportContext, raw: JsonRecord) {
     const unitCost = money(line.unit_cost);
     const taxRate1 = stringOrNull(line.taxAmount1);
     const taxRate2 = stringOrNull(line.taxAmount2);
-    const tax = importedLineTaxes(
-      line,
-      parseMinor(lineAmount.amount, moneyDecimals(lineAmount.code)) - lineDiscounts[i],
-    );
-    const t1 = formatMinor(tax.t1, moneyDecimals(lineAmount.code));
-    const t2 = formatMinor(tax.t2, moneyDecimals(lineAmount.code));
+    const tax = importedLineTaxes(line, parseMinor(lineAmount.amount, decimals) - lineDiscounts[i]);
+    const t1 = formatMinor(tax.t1, decimals);
+    const t2 = formatMinor(tax.t2, decimals);
 
     insertLine.run({
       estimateSourceId,
@@ -1894,11 +1888,10 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
     raw = { ...raw, overpayment_source: "freshbooks" };
   }
   const amount = money(raw.amount);
+  amount.code ??= stringOrNull(raw.currency_code) ?? ctx.identity.baseCurrency;
   const paid = money(raw.paid);
   const remainingAmount =
-    amount.amount && paid.amount
-      ? remainingMoney(amount.amount, paid.amount, amount.code ?? ctx.identity.baseCurrency)
-      : "0.00";
+    amount.amount && paid.amount ? remainingMoney(amount.amount, paid.amount, amount.code) : "0.00";
 
   ctx.sqlite
     .prepare(
@@ -1945,7 +1938,7 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
       amount: amount.amount,
       paidAmount: paid.amount,
       remainingAmount,
-      currencyCode: amount.code ?? stringOrNull(raw.currency_code),
+      currencyCode: amount.code,
       date: stringOrNull(raw.create_date ?? raw.date),
       status: stringOrNull(raw.display_status ?? raw.v3_status ?? raw.status),
       displayStatus: stringOrNull(raw.display_status),
@@ -2022,7 +2015,7 @@ function importCreditNote(ctx: ImportContext, raw: JsonRecord) {
       "1",
       amount.amount,
       amount.amount,
-      amount.code ?? stringOrNull(raw.currency_code),
+      amount.code,
       null,
       null,
       null,
