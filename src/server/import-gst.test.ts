@@ -351,6 +351,13 @@ it("duplicates an imported credit at its original rates", async () => {
   expect(copy.amount).toBe("22.80");
 });
 
+it("keeps imported compounding on a duplicate even without a current tax setting", async () => {
+  importDocument("invoices", 2282, [line(1010, qst), line(1010, qst)]);
+  const invoice = await api("GET", "resources/invoices/3");
+  const copy = await create("invoices", { lines: copyLines(invoice.rawJson.lines) });
+  expect(copy.amount).toBe("22.82");
+});
+
 it("reads the taxes of an imported credit note as rates, not dollars", () => {
   expect(importDocument("creditNotes", 112_000, [line(100_000, both)])).toEqual({
     GST: [-100_000, -5000],

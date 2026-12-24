@@ -98,7 +98,6 @@ import { creditRemainingThousandths, thousandthsToAmount } from "./ops/clients";
 import { fileContentUrl, safeReceiptUrl, uploadReceipt } from "./documents/receipt";
 import {
   copiedDocumentFields,
-  copyLine,
   copyLines,
   documentStyle,
   lineQty,
@@ -1631,12 +1630,7 @@ export function estimateCopyEditorData(
   const raw = (est.rawJson ?? {}) as Raw;
   const copied = copiedDocumentFields(est, raw);
   // The editor's total needs the compound flag until the taxes load (it's not sent to the server).
-  const lines = mapRawLinesToPaperLines({
-    lines: copyLines(raw.lines, (l) => ({
-      ...copyLine(l),
-      compoundedTax: l.compoundedTax ?? l.compounded_tax,
-    })),
-  });
+  const lines = mapRawLinesToPaperLines({ lines: copyLines(raw.lines) });
   const proposal =
     raw.documentType === "proposal" ||
     Boolean(raw.rich_proposal) ||

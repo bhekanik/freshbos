@@ -122,12 +122,14 @@ export function documentStyle(raw: Raw): {
 /** A stored line, in the shape the create API accepts, for a duplicate: amounts, taxes and the saved item it sells. */
 export function copyLine(l: Raw): Raw {
   const item = l.itemSourceId ?? l.itemid;
+  const compoundedTax = l.compoundedTax ?? l.compounded_tax;
   return {
     name: l.name,
     description: l.description,
     qty: rate(l.qty ?? l.quantity ?? 1),
     unitCost: rate(l.unit_cost ?? l.unitCost ?? 0),
     ...copyLineTaxes(l),
+    ...(compoundedTax != null ? { compoundedTax } : {}),
     ...(item !== undefined && item !== null && item !== "" && item !== 0
       ? { itemSourceId: String(item) }
       : {}),
@@ -141,13 +143,13 @@ export function copyLine(l: Raw): Raw {
  * negative. So is an import difference, which only makes the original's total match its source. The
  * copy bills the work only.
  */
-export function copyLines(lines: unknown, copy: (l: Raw) => Raw = copyLine): Raw[] {
+export function copyLines(lines: unknown): Raw[] {
   return (Array.isArray(lines) ? (lines as unknown[]) : [])
     .filter(
       (l): l is Raw =>
         typeof l === "object" && l !== null && isDiscountableLine(l) && !isBadDebtLine(l),
     )
-    .map(copy);
+    .map(copyLine);
 }
 
 /**
