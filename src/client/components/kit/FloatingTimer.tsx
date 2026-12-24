@@ -496,6 +496,11 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       }
 
       const prevUpdatedAt = local.serverUpdatedAtMs ?? 0;
+      // The server still holds the very timer this browser ended: that clear didn't get through.
+      if (!localActive && local.syncedToServer === false && remote.updatedAtMs === prevUpdatedAt) {
+        enqueueServerSync(local);
+        return;
+      }
       // A reset in another tab keeps the old timestamp until DELETE finishes. A focus or poll
       // mustn't reopen that same timer in the meantime.
       if (remote.updatedAtMs > prevUpdatedAt) {

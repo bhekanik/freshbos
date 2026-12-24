@@ -775,6 +775,34 @@ test("the timer still saves when the browser refuses a lock", async ({ page }) =
     .toBe(true);
 });
 
+test("a reset that couldn't reach the server is sent again", async ({ page }) => {
+  await page.goto("/timer");
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/api/timer"),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await saved;
+  let failed = false;
+  await page.route("**/api/timer", async (route) => {
+    if (route.request().method() !== "DELETE" || failed) return route.continue();
+    failed = true;
+    await route.abort();
+  });
+  const lost = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/timer"));
+  await page.getByTitle("Reset Timer").click();
+  await lost;
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        return (await api(page, "GET", "/api/timer")).data;
+      },
+      { timeout: 5000 },
+    )
+    .toBeNull();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+});
+
 test("a stalled timer response doesn't block another tab's reset", async ({ page, context }) => {
   await page.goto("/timer");
   const other = await context.newPage();
