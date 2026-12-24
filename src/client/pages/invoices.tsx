@@ -22,7 +22,6 @@ import {
   CreditCard,
   DollarSign,
   FileDown,
-  FileEdit,
   FileText,
   FolderPlus,
   History,
@@ -611,26 +610,7 @@ export function InvoicesPage() {
     return payable;
   };
   const bulkActions: BulkAction<InvoiceRow>[] = [
-    {
-      // FreshBooks: Bulk Actions → Edit and Duplicate, for one checked invoice.
-      label: "Edit",
-      icon: <FileEdit size={13} />,
-      isVisible: (rows) => rows.length === 1 && (rows[0].visibilityState ?? 0) === 0,
-      onClick: ([inv]) =>
-        void navigate({
-          to: "/invoices/$invoiceId/edit",
-          params: (p) => ({ ...p, invoiceId: inv.sourceId }),
-        }),
-    },
-    {
-      label: "Duplicate",
-      icon: <Copy size={13} />,
-      isVisible: (rows) => rows.length === 1,
-      onClick: ([inv], clearSelection) => {
-        clearSelection();
-        void duplicate(inv);
-      },
-    },
+    // No Edit or Duplicate: both take one invoice, and its row has a button for each.
     {
       // FreshBooks: Bulk Actions → Send by Email, each invoice to its client with the default email.
       label: "Send by Email",
