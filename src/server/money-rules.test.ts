@@ -22,6 +22,7 @@ import {
   creditNoteToDrafts,
 } from "../client/pages/documents/credit-note-lines";
 import { copyLines } from "../client/pages/documents/line-taxes";
+import { apiLineFromPaper, badDebtLines } from "../client/pages/documents/invoice-list";
 import { documentLines } from "../client/pages/documents/portal-data";
 import { computeDocumentTotals, storedDocumentTotals } from "../client/pages/documents/totals";
 import type { TotalsLine } from "../client/pages/documents/totals";
@@ -485,6 +486,23 @@ describe.each(CURRENCIES)("in %s", (currency) => {
     }
     vi.unstubAllGlobals();
   });
+});
+
+it("leaves both sides of a mixed-tax write-off out of a duplicate", async () => {
+  const lines = [
+    { name: "Work", qty: 1, rate: 100, taxName1: "GST", taxPercent1: 5 },
+    { name: "Return", qty: 1, rate: -30 },
+  ];
+  const debt = badDebtLines(lines, { paid: 0, currency: "USD" })!;
+  const invoice = await api("POST", "resources/invoices", {
+    clientSourceId: clientId,
+    currencyCode: "USD",
+    lines: [...lines, ...debt].map(apiLineFromPaper),
+  });
+  expect(invoice.amount).toBe("0.00");
+  const copy = await api("POST", `resources/invoices/${invoice.sourceId}/actions/duplicate`, {});
+  expect(copy.amount).toBe("75.00");
+  expect(copyLines(invoice.rawJson.lines)).toHaveLength(2);
 });
 
 describe("every list and report", () => {

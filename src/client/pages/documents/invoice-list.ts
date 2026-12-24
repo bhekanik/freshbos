@@ -4,6 +4,7 @@ import { fromMinor, toMinor } from "../../../shared/business";
 import { moneyDecimals } from "../../../shared/money";
 import { tabUrl } from "../../lib/tab-business";
 import {
+  BAD_DEBT_DESCRIPTION,
   defaultRemindersSettings,
   isImportAdjustmentLine,
   isLateFeeLine,
@@ -222,7 +223,7 @@ export function badDebtLines(
     .filter((g) => g.minor !== 0);
   const line = (rateMinor: number, taxes: LineTaxes): BadDebtLine => ({
     name: "Bad Debt",
-    description: "Written off as uncollectible",
+    description: BAD_DEBT_DESCRIPTION,
     qty: 1,
     rate: fromMinor(rateMinor, decimals),
     ...taxes,
