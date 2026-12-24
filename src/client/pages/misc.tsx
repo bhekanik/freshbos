@@ -39,7 +39,12 @@ import {
 import { DecimalField, Field, Modal, TextField, focusFirstInvalid } from "../components/form-bits";
 import { MoneyInput, Select, Toggle } from "../components/inputs";
 import type { Option } from "../components/inputs";
-import { ListTable as RecordTable, OnboardingBanner, SegmentedPillSwitch } from "../components/kit";
+import {
+  ListTable as RecordTable,
+  NarrowRowSummary,
+  OnboardingBanner,
+  SegmentedPillSwitch,
+} from "../components/kit";
 import type { BulkAction, ListColumn } from "../components/kit";
 import { useToast } from "../components/toast";
 import { exportCsv, parseCsvRecords, readFileText } from "../lib/csv";
@@ -552,6 +557,9 @@ export function ItemsPage() {
                 SKU: {info.sku}
               </div>
             )}
+            <NarrowRowSummary>
+              <span>{money(info.rate, info.currency)}</span>
+            </NarrowRowSummary>
           </div>
         );
       },
@@ -651,9 +659,14 @@ export function ItemsPage() {
       render: (s) => {
         const info = extractService(s);
         return (
-          <span className="cell-main" style={{ fontWeight: 600 }}>
-            {info.name}
-          </span>
+          <div>
+            <span className="cell-main" style={{ fontWeight: 600 }}>
+              {info.name}
+            </span>
+            <NarrowRowSummary>
+              <span>{money(info.rate, info.currency)} / hr</span>
+            </NarrowRowSummary>
+          </div>
         );
       },
     },

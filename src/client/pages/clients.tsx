@@ -50,6 +50,7 @@ import {
   AmountStatusCell,
   FolderSubTabs,
   ListTable as DataTable,
+  NarrowRowSummary,
   OnboardingBanner,
   PaperDocumentSheet,
   RecentCardsSection,
@@ -483,9 +484,19 @@ export function ClientsPage() {
       subHeader: "Primary Contact",
       sortable: true,
       sortValue: (c) => clientDisplayName(c).toLowerCase(),
-      render: (c) => (
-        <StackedCell primary={clientDisplayName(c)} secondary={clientContactDisplay(c)} />
-      ),
+      render: (c) => {
+        const out = seesBalances ? bal(c)?.outstanding : undefined;
+        return (
+          <>
+            <StackedCell primary={clientDisplayName(c)} secondary={clientContactDisplay(c)} />
+            {hasAny(out) ? (
+              <NarrowRowSummary>
+                <span>{formatCurrencyThousandths(out, clientCurrency(c))} outstanding</span>
+              </NarrowRowSummary>
+            ) : null}
+          </>
+        );
+      },
     },
     {
       key: "note",
