@@ -15,12 +15,9 @@ is optional: BosBooks works on its own from an empty database.
 > FreshBooks is a trademark of its owner; BosBooks is not affiliated with or
 > endorsed by FreshBooks.
 
-> **Status: feature complete, beta software.** BosBooks covers nearly everything
-> FreshBooks does ([parity list](docs/freshbooks-parity.md)) and has been through
-> several rounds of end-to-end testing. We're cautiously optimistic about its
-> stability, but it's new: keep backups, and check the numbers before you rely
-> on them. **Please try it and [send feedback](https://github.com/wesbos/freshbos/issues):**
-> bugs, rough edges and missing features all help.
+> **BosBooks is in beta.** Keep backups and check the numbers before you rely
+> on them. See [how BosBooks compares with FreshBooks](docs/freshbooks-parity.md)
+> or [report a bug or missing feature](https://github.com/wesbos/freshbos/issues).
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wesbos/freshbos)
 
@@ -53,11 +50,11 @@ All screenshots use fictional demo data from `pnpm run seed:demo`.
 - **Expenses:** receipt scanning, emailed-in receipts, AI categorization, recurring expenses, mileage, bills and vendors ([receipts](docs/receipts.md), [AI](docs/ai-categorization.md), [recurring](docs/recurring-expenses.md))
 - **Time tracking, projects and retainers**
 - **Reports, accounting and bank reconciliation**, with bank feeds through Plaid or SimpleFIN
-- **Documents in 15 languages**, per client (all of FreshBooks' languages)
+- **Documents in 15 languages**, chosen per client
 - **Team accounts** with roles, two-factor sign-in and optional [single sign-on (OIDC)](docs/oidc.md)
 - **[Several businesses](docs/multiple-businesses.md)** under one login, with a role in each (FreshBooks: the business menu)
-- **Light and dark mode**, installable as an app on phones and computers with push notifications ([docs](docs/configuration.md#install-as-an-app-and-push-notifications))
-- **[Off-site backups](docs/offsite-backups.md)**: automatic, encrypted copies in Google Drive, R2, Backblaze B2 or AWS S3
+- **Light and dark mode** on phones and computers. [Install the app and enable push notifications](docs/configuration.md#install-as-an-app-and-push-notifications).
+- **[Off-site backups](docs/offsite-backups.md)** with automatic, encrypted copies in Google Drive, R2 in another account, Backblaze B2 or AWS S3
 - **[Connect your AI assistant](docs/mcp.md)** (Claude, ChatGPT, Codex, Cursor and more) over MCP to ask about your books, run reports and draft invoices
 - **[Webhooks](docs/webhooks.md)** for Zapier, Make, n8n and your own apps
 - **[Import from FreshBooks](docs/importing-from-freshbooks.md)**. To move saved cards from FreshBooks Payments, [request a separate transfer through Stripe](docs/moving-saved-cards-from-freshbooks.md).
