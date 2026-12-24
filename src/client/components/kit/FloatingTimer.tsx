@@ -46,6 +46,16 @@ const NOTE_SYNC_DEBOUNCE_MS = 350;
 const storageKey = () => businessStorageKey(STORAGE_KEY);
 const OPEN_EVENT = "bosbooks:open-timer";
 
+/**
+ * One tab at a time saves or clears the timer on the server, in the order they asked: a slow clear
+ * from the tab that logged its time would otherwise delete the timer another tab just started.
+ */
+async function inTabOrder(send: () => Promise<void>): Promise<void> {
+  // Browsers offer locks on HTTPS and localhost only.
+  if (navigator.locks) await navigator.locks.request(storageKey(), send);
+  else await send();
+}
+
 type StoredTimerState = {
   open: boolean;
   minimized: boolean;
@@ -299,37 +309,41 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     syncLoopActiveRef.current = true;
     try {
       while (pendingSyncRef.current) {
-        const job = pendingSyncRef.current;
-        pendingSyncRef.current = null;
-        try {
-          if (isActiveTimer(job.state)) {
-            const res = await apiSend<TimerResponse>(
-              "/api/timer",
-              "PUT",
-              toServerPayload(job.state),
-            );
-            if (localSeqRef.current === job.seq) {
-              setState((prev) => ({
-                ...prev,
-                syncedToServer: true,
-                serverUpdatedAtMs: res.data?.updatedAtMs ?? prev.serverUpdatedAtMs,
-                ownerUserId: userId ?? prev.ownerUserId,
-              }));
+        await inTabOrder(async () => {
+          // Another tab may have changed the timer while this one waited its turn.
+          const job = pendingSyncRef.current;
+          if (!job) return;
+          pendingSyncRef.current = null;
+          try {
+            if (isActiveTimer(job.state)) {
+              const res = await apiSend<TimerResponse>(
+                "/api/timer",
+                "PUT",
+                toServerPayload(job.state),
+              );
+              if (localSeqRef.current === job.seq) {
+                setState((prev) => ({
+                  ...prev,
+                  syncedToServer: true,
+                  serverUpdatedAtMs: res.data?.updatedAtMs ?? prev.serverUpdatedAtMs,
+                  ownerUserId: userId ?? prev.ownerUserId,
+                }));
+              }
+            } else {
+              await apiSend("/api/timer", "DELETE");
+              if (localSeqRef.current === job.seq) {
+                setState((prev) => ({
+                  ...prev,
+                  syncedToServer: true,
+                  serverUpdatedAtMs: 0,
+                  ownerUserId: userId ?? prev.ownerUserId,
+                }));
+              }
             }
-          } else {
-            await apiSend("/api/timer", "DELETE");
-            if (localSeqRef.current === job.seq) {
-              setState((prev) => ({
-                ...prev,
-                syncedToServer: true,
-                serverUpdatedAtMs: 0,
-                ownerUserId: userId ?? prev.ownerUserId,
-              }));
-            }
+          } catch {
+            // Offline or transient error: keep syncedToServer=false so the next focus/poll retries.
           }
-        } catch {
-          // Offline or transient error: keep syncedToServer=false so the next focus/poll retries.
-        }
+        });
       }
     } finally {
       syncLoopActiveRef.current = false;
@@ -547,19 +561,18 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     };
     const onPageHide = () => {
       const pending = pendingSyncRef.current;
-      if (!pending || syncDebounceRef.current === null) return;
-      window.clearTimeout(syncDebounceRef.current);
+      if (!pending) return;
+      if (syncDebounceRef.current !== null) window.clearTimeout(syncDebounceRef.current);
       syncDebounceRef.current = null;
       pendingSyncRef.current = null;
-      if (isActiveTimer(pending.state)) {
-        void fetch("/api/timer", {
-          method: "PUT",
-          credentials: "same-origin",
-          keepalive: true,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(toServerPayload(pending.state)),
-        });
-      }
+      const active = isActiveTimer(pending.state);
+      void fetch("/api/timer", {
+        method: active ? "PUT" : "DELETE",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: active ? { "Content-Type": "application/json" } : undefined,
+        body: active ? JSON.stringify(toServerPayload(pending.state)) : undefined,
+      });
     };
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") void pullFromServer();

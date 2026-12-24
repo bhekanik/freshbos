@@ -635,6 +635,57 @@ test("an entry logged in one tab shows in another open tab", async ({ page, cont
   await expect(page.getByRole("row").filter({ hasText: note })).toBeVisible();
 });
 
+// Logging in one tab clears the timer on the server while another tab already starts the next one.
+// When that clear arrived last, it took the new timer with it, which vanished at the next sync.
+test("a timer started as another tab logs its time isn't cleared with it", async ({
+  page,
+  context,
+}) => {
+  const note = uniq("Next up");
+  await create(page, "timeEntries", {
+    duration: 3600,
+    isLogged: true,
+    note,
+    startedAt: `${today()}T12:00:00`,
+  });
+  const timer = page.getByRole("complementary", { name: "Time Tracking Timer" });
+  await page.goto("/time-tracking");
+  await page.evaluate(() => {
+    const held = JSON.stringify({ running: false, elapsedSec: 930, startedAtMs: null });
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith("bosbooks:timer:v2:"));
+    for (const key of ["bosbooks:timer:v2", ...keys]) localStorage.setItem(key, held);
+  });
+  await page.reload();
+  await page
+    .getByRole("row")
+    .filter({ hasText: note })
+    .getByRole("button", { name: "Start or resume a timer for this entry" })
+    .click();
+  await expect(timer.getByRole("alert")).toContainText("00:15:30");
+
+  const other = await context.newPage();
+  await other.route("**/api/timer", async (route) => {
+    if (route.request().method() === "DELETE") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await other.goto("/timer");
+  const onTimer = (r: Request, method: string) =>
+    r.method() === method && r.url().endsWith("/api/timer");
+  const cleared = other.waitForResponse((r) => onTimer(r.request(), "DELETE"));
+  const started = page.waitForResponse(
+    (r) => onTimer(r.request(), "PUT") && r.request().postDataJSON().note === note,
+  );
+  await other.getByRole("button", { name: "Log Time" }).click();
+  await Promise.all([cleared, started]);
+  await other.close();
+
+  const synced = page.waitForResponse((r) => onTimer(r.request(), "GET"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect((await (await synced).json()).data?.note).toBe(note);
+  await expect(timer.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(timer.getByLabel("Note")).toHaveValue(note);
+});
+
 // Two tabs share one timer through localStorage (#1245): a tab that receives the timer from
 // another must never write that copy back. If it did, a slow tab could put an older note over the
 // one being typed, and letters would vanish.
