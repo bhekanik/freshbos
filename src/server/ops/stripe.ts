@@ -961,6 +961,20 @@ function checkoutDeclinedEvent(
   });
 }
 
+/** The client and amount an AutoPay PaymentIntent charged, as its retry keeps them. */
+function declinedOfIntent(intent: Record<string, any>, meta: Record<string, unknown>) {
+  const currency = String(intent.currency ?? "").toUpperCase();
+  const amount = Number(intent.amount);
+  return {
+    clientSourceId: stringOrNull(meta.client_source_id),
+    amountMinor:
+      currency && Number.isFinite(amount) && amount > 0
+        ? currencyMinor(fromStripeAmount(amount, currency), currency)
+        : null,
+    currency: currency || null,
+  };
+}
+
 /** payment_intent.succeeded / payment_failed for a saved card charged by auto-bill. */
 function autoBillEvent(
   ctx: IntentRecorder,
@@ -1015,6 +1029,9 @@ function autoBillEvent(
           card: prev?.card ?? null,
           method,
           recordEvent: services.recordEvent,
+          // The retry charges only this client, for at most this amount. Charges made before the
+          // client was kept in their metadata have none: the retry then reads the charge in Stripe.
+          declined: declinedOfIntent(intent, meta),
         });
         recordStripeEventOnce(sqlite, eventKey, type);
       });

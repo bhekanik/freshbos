@@ -1414,6 +1414,14 @@ export const autobillRetries = sqliteTable(
     detail: text("detail"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    /**
+     * The client whose saved method was declined, and the amount declined (in the currency's minor
+     * units) with its currency (migration 67): a scheduled retry charges only that client, for at
+     * most that amount. Null on rows from before.
+     */
+    clientSourceId: text("client_source_id"),
+    amountMinor: integer("amount_minor"),
+    currency: text("currency"),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.invoiceSourceId, table.attempt] }),

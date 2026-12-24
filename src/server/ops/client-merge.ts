@@ -314,6 +314,11 @@ export function mergeClientRecords(ctx: OpContext, keep: ClientRow, dup: ClientR
   sqlite
     .prepare("UPDATE stripe_card_setups SET client_source_id = ? WHERE client_source_id = ?")
     .run(keep.sourceId, dup.sourceId);
+  // AutoPay retries follow the client whose charge was declined: they move with the invoices, so a
+  // merge doesn't stop a retry.
+  sqlite
+    .prepare("UPDATE autobill_retries SET client_source_id = ? WHERE client_source_id = ?")
+    .run(keep.sourceId, dup.sourceId);
   // Agreements (#361) move to the client that's kept.
   sqlite
     .prepare("UPDATE agreements SET client_source_id = ? WHERE client_source_id = ?")

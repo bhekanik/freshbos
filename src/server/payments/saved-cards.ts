@@ -730,6 +730,15 @@ export function recordAutoBillFailure(
     now?: Date;
     /** The invoice stays a draft (default: whether it is one now). */
     invoiceDraft?: boolean;
+    /**
+     * Who was charged and for how much (in the currency's minor units): kept with the scheduled
+     * retry, which charges only that client, for at most that amount.
+     */
+    declined?: {
+      clientSourceId: string | null;
+      amountMinor: number | null;
+      currency: string | null;
+    };
   },
 ): "retrying" | "failed" {
   const inv = db.select().from(invoices).where(eq(invoices.sourceId, invoiceSourceId)).get();
@@ -763,6 +772,9 @@ export function recordAutoBillFailure(
         trigger: "schedule",
         createdAt: nowIso,
         updatedAt: nowIso,
+        clientSourceId: failure.declined?.clientSourceId ?? null,
+        amountMinor: failure.declined?.amountMinor ?? null,
+        currency: failure.declined?.currency ?? null,
       })
       .onConflictDoNothing()
       .run();
@@ -854,6 +866,11 @@ export async function autoBillInvoice(
     /** 1 for the first charge; retries pass theirs (./autobill-retries.ts). */
     attempt?: number;
     /**
+     * The most to charge, in the invoice currency's minor units: a scheduled retry charges no more
+     * than the charge that was declined (./autobill-retries.ts), and less when part was paid since.
+     */
+    maxMinor?: number;
+    /**
      * Whether the invoice stays a draft after this charge (a template that doesn't send
      * automatically). Default: whether it is one now.
      */
@@ -898,14 +915,19 @@ export async function autoBillInvoice(
     );
     return { status: "skipped", reason: "no-card" };
   }
-  const outstanding =
-    inv.outstanding !== null && inv.outstanding !== "" ? inv.outstanding : inv.amount;
-  const amountMinor = parseMinor(outstanding ?? 0, 3);
+  const balance = inv.outstanding !== null && inv.outstanding !== "" ? inv.outstanding : inv.amount;
+  const amountMinor = parseMinor(balance ?? 0, 3);
   if (amountMinor <= 0) return { status: "skipped", reason: "nothing-due" };
 
   const label = cardLabel(card);
   const method = isBankMethodType(card.methodType) ? ("bank" as const) : ("card" as const);
   const currency = (inv.currencyCode || loadReportBusinessInfo(db).baseCurrency).toUpperCase();
+  // What is charged: the balance, or less when a retry may charge no more than was declined.
+  const balanceMinorFull = currencyMinor(balance ?? 0, currency);
+  const outstanding =
+    opts.maxMinor !== undefined && opts.maxMinor < balanceMinorFull
+      ? formatCurrencyMinor(Math.max(0, opts.maxMinor), currency)
+      : balance;
   // The Stripe account can't charge this currency (#461): don't try, and tell the owner why.
   const currencyProblem = stripeCurrencyProblem(db, stripe, currency);
   if (currencyProblem) {
@@ -964,6 +986,8 @@ export async function autoBillInvoice(
         invoice_source_id: invoiceSourceId,
         autobill_attempt: String(attempt),
         payment_method_type: card.methodType ?? "card",
+        // The client charged: a bank debit that fails days later retries only this client.
+        ...(card.clientSourceId ? { client_source_id: card.clientSourceId } : {}),
         ...(opts.recurringProfileSourceId
           ? { recurring_profile_source_id: opts.recurringProfileSourceId }
           : {}),
@@ -1014,6 +1038,11 @@ export async function autoBillInvoice(
     method,
     recordEvent: opts.recordEvent,
     invoiceDraft,
+    declined: {
+      clientSourceId: card.clientSourceId,
+      amountMinor: currencyMinor(amount, currency),
+      currency,
+    },
   });
   if (result.code === "mandate_missing")
     forgetMethodWithoutMandate(
