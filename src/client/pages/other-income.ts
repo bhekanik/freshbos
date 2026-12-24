@@ -131,6 +131,25 @@ export function otherIncomeSuggestedTaxes(
   });
 }
 
+/**
+ * The tax slots when the entry's amount changes. A tax that is what its rate gives on the old amount
+ * is emptied, so it follows the new one (an empty slot saves the suggested tax). One typed as
+ * something else is kept.
+ */
+export function taxSlotsForNewAmount<S extends { amount: string; manual?: boolean }>(
+  slots: readonly S[],
+  /** otherIncomeSuggestedTaxes for the old amount. */
+  suggested: ReadonlyArray<string | null>,
+): S[] {
+  return slots.map((s, i) => {
+    if (!s.amount.trim() || s.manual || suggested[i] == null) return s;
+    // Classify a saved tax once. A later keystroke can happen to match a manual amount.
+    return Number(s.amount) === Number(suggested[i])
+      ? { ...s, amount: "" }
+      : { ...s, manual: true };
+  });
+}
+
 /** The columns Payments → Other Income exports, and the import reads back (with a few aliases). */
 export const OTHER_INCOME_CSV_COLUMNS = [
   "date",

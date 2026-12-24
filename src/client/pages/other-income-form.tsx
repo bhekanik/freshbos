@@ -30,6 +30,7 @@ import {
   otherIncomeTaxesOf,
   parseOtherIncomeCsv,
   pastOtherIncomeSources,
+  taxSlotsForNewAmount,
 } from "./other-income";
 import type { OtherIncomeImportRow } from "./other-income";
 import { Modal } from "../components/form-bits";
@@ -43,7 +44,7 @@ import {
   useInlineCreateTax,
 } from "../components/kit/paper-editor-modals";
 
-type TaxSlot = { name: string; percent: string | null; amount: string };
+type TaxSlot = { name: string; percent: string | null; amount: string; manual?: boolean };
 
 function rawOf(row: GenericRow | null): Record<string, unknown> {
   const raw = row?.rawJson as unknown;
@@ -362,7 +363,10 @@ export function OtherIncomeForm({
               style={{ textAlign: "right", flex: 1, minWidth: 0 }}
               placeholder="0.00"
               value={amount}
-              onValueChange={(_, text) => setAmount(text)}
+              onValueChange={(_, text) => {
+                setAmount(text);
+                setSlots((list) => taxSlotsForNewAmount(list, suggested));
+              }}
             />
             <select
               className="select"
@@ -433,7 +437,7 @@ export function OtherIncomeForm({
                   disabled={!slot.name}
                   placeholder={slot.name ? (suggested[i] ?? "0.00") : "—"}
                   value={slot.name ? slot.amount : ""}
-                  onValueChange={(_, text) => setSlot(i, { amount: text })}
+                  onValueChange={(_, text) => setSlot(i, { amount: text, manual: true })}
                 />
               </div>
             </Fragment>
