@@ -2554,13 +2554,14 @@ export function InvoiceDetailPage() {
   // then counts the invoice as settled.
   const markBadDebt = () => {
     const badDebt = badDebtLines(paperLines, {
+      currency,
       discountPercent: amt(raw.discountPercent ?? raw.discount_value ?? 0),
       discountAmount: Math.abs(amt(inv.discountTotal ?? 0)),
       paid: amountPaid,
     });
     if (!badDebt) {
       toast(
-        "This invoice is partly paid and has lines taxed differently, or a fixed discount. Edit it and add negative Bad Debt lines instead.",
+        "We couldn't write off the exact balance automatically. Edit the invoice and add negative Bad Debt lines by hand.",
         "default",
       );
       return;

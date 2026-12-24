@@ -1,6 +1,7 @@
 // Pure helpers for the invoice list's bulk actions and CSV export, Assign to Project and Mark as Bad
 // Debt (src/client/pages/invoices.tsx).
 import { fromMinor, toMinor } from "../../../shared/business";
+import { moneyDecimals } from "../../../shared/money";
 import { tabUrl } from "../../lib/tab-business";
 import { defaultRemindersSettings, normalizeReminders } from "../../../shared/late-payments";
 import type { LateReminder } from "../../../shared/late-payments";
@@ -166,32 +167,41 @@ function taxGroups(
  *   line per tax, each reversing that tax's lines, so every tax nets to zero.
  *
  * Null when no such lines can: different taxes with part paid (which tax the payment covered is the
- * owner's call), or a fixed-amount discount. Then the lines have to be added by hand in the editor.
+ * owner's call), a fixed-amount discount, or rounding that skips the amount paid.
  */
 export function badDebtLines(
   lines: BadDebtSourceLine[],
-  opts: { discountPercent?: number; discountAmount?: number; paid: number },
+  opts: { discountPercent?: number; discountAmount?: number; paid: number; currency?: string },
 ): BadDebtLine[] | null {
   const discountPercent = Number(opts.discountPercent ?? 0);
   if (!discountPercent && Number(opts.discountAmount ?? 0) > 0) return null;
-  const totalOf = (extra: TotalsLine[]) =>
-    toMinor(computeDocumentTotals([...lines, ...extra], { discountPercent }).total);
-  const targetMinor = toMinor(opts.paid);
+  const { currency } = opts;
+  const decimals = moneyDecimals(currency);
+  const units = (amount: number) => toMinor(amount, decimals);
+  const totalOf = (extra: TotalsLine[]) => {
+    // The displayed total hides negative amounts, which the server refuses.
+    const t = computeDocumentTotals([...lines, ...extra], { discountPercent, currency });
+    return units(t.subtotal) - units(t.discountAmount) + units(t.taxTotal);
+  };
+  const targetMinor = units(opts.paid);
   const writeOffMinor = totalOf([]) - targetMinor;
   if (writeOffMinor <= 0) return null;
-  const groups = taxGroups(lines).filter(
-    (g) => toMinor(computeDocumentTotals(g.lines, {}).subtotal) !== 0,
-  );
+  const groups = taxGroups(lines)
+    .map(({ taxes, lines }) => ({
+      taxes,
+      minor: units(computeDocumentTotals(lines, { currency }).subtotal),
+    }))
+    .filter((g) => g.minor !== 0);
   const line = (rateMinor: number, taxes: LineTaxes): BadDebtLine => ({
     name: "Bad Debt",
     description: "Written off as uncollectible",
     qty: 1,
-    rate: fromMinor(rateMinor),
+    rate: fromMinor(rateMinor, decimals),
     ...taxes,
   });
-  // Rounding per line can leave a cent either way: move the first line's rate until the total lands.
+  // Per-line tax rounding can leave a few units either way. Only accept an exact match.
   const landed = (draft: BadDebtLine[]): BadDebtLine[] | null => {
-    const first = toMinor(draft[0].rate);
+    const first = units(draft[0].rate);
     for (let step = 0; step <= 20; step++) {
       for (const minor of step === 0 ? [first] : [first - step, first + step]) {
         const tried = [line(minor, lineTaxes(draft[0]).taxes), ...draft.slice(1)];
@@ -201,8 +211,10 @@ export function badDebtLines(
     return null;
   };
 
-  if (groups.length <= 1) {
-    const taxes = groups[0]?.taxes ?? {};
+  if (!groups.length) return null;
+  if (targetMinor > 0) {
+    if (groups.length !== 1) return null;
+    const taxes = groups[0].taxes;
     const t1 = taxes.taxName1 ? Number(taxes.taxPercent1 ?? 0) / 100 : 0;
     const t2 = taxes.taxName2 ? Number(taxes.taxPercent2 ?? 0) / 100 : 0;
     const factor =
@@ -210,16 +222,8 @@ export function badDebtLines(
     if (factor <= 0) return null;
     return landed([line(Math.round(-writeOffMinor / factor), taxes)]);
   }
-  // Different taxes: only a full write-off says how much of each tax to reverse.
-  if (targetMinor !== 0) return null;
-  // The largest group first, so a rounding cent lands on it.
-  const reversals = groups
-    .map((g) => ({
-      minor: -toMinor(computeDocumentTotals(g.lines, {}).subtotal),
-      taxes: g.taxes,
-    }))
-    .sort((a, b) => a.minor - b.minor)
-    .map((g) => line(g.minor, g.taxes));
+  // Reverse the actual rounded subtotals, largest first, even with a percentage discount.
+  const reversals = groups.sort((a, b) => b.minor - a.minor).map((g) => line(-g.minor, g.taxes));
   return landed(reversals);
 }
 

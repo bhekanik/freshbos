@@ -92,6 +92,27 @@ describe("Mark as Bad Debt", () => {
     return out?.[0] ?? null;
   };
 
+  it.each([
+    ["KWD", 1, 100.125, 0, 0, 0, -100.125],
+    ["USD", 3, 784.2844, 0, 33.33, 0, -2352.85],
+    ["JPY", 2, 143, 5, 0, 120, -171],
+  ] as const)(
+    "matches the signed %s total to payments",
+    (currency, qty, rate, tax, discountPercent, paid, reversal) => {
+      const lines = [{ qty, rate, taxName1: tax ? "GST" : null, taxPercent1: tax }];
+      const opts = { currency, discountPercent, paid };
+      const line = badDebtLine(lines, opts)!;
+      expect(line.rate).toBe(reversal);
+      const totals = computeDocumentTotals([...lines, line], opts);
+      expect(totals.subtotal - totals.discountAmount + totals.taxTotal).toBe(paid);
+    },
+  );
+
+  it("requires a manual adjustment when tax rounding skips the amount paid", () => {
+    const lines = [{ qty: 1, rate: 10, taxName1: "GST", taxPercent1: 5 }];
+    expect(badDebtLines(lines, { paid: 0.11 })).toBeNull();
+  });
+
   it("writes off the unpaid amount with an untaxed line", () => {
     const lines = [{ name: "Work", qty: 1, rate: 250 }];
     const line = badDebtLine(lines, { paid: 0 })!;
