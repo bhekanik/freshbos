@@ -4,7 +4,7 @@
  */
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { clients, invoices } from "../db/schema";
+import { clients, expenses, invoices } from "../db/schema";
 import { recomputeClientBalances } from "./repositories/resources";
 import { createTestApp, TEST_BUSINESS, TEST_OWNER } from "./test-utils";
 
@@ -193,6 +193,30 @@ describe("a percent that can be read", () => {
 });
 
 describe("a currency in small letters", () => {
+  it("bills and edits an older usd expense in USD", async () => {
+    const expense = await made("resources/expenses", {
+      ...record("expenses"),
+      clientSourceId,
+      currencyCode: "USD",
+      billable: true,
+    });
+    app.db
+      .update(expenses)
+      .set({ currencyCode: "usd" })
+      .where(eq(expenses.sourceId, expense.sourceId))
+      .run();
+    await made("resources/invoices", {
+      clientSourceId,
+      currencyCode: "USD",
+      lines: [{ ...line, expenseSourceId: expense.sourceId }],
+    });
+    const path = `resources/expenses/${expense.sourceId}`;
+    const edit = await put(path, { currencyCode: "usd", notes: "Updated" });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    expect(edit.json.data.currencyCode).toBe("USD");
+    expect((await put(path, { currencyCode: "EUR" })).status).toBe(409);
+  });
+
   it.each([
     ...DOCUMENTS,
     "resources/bills",

@@ -7512,7 +7512,12 @@ function markExpenseInvoiced(
       exp.clientSourceId !== inv.clientSourceId
     )
       throw httpError(400, `The ${label} expense belongs to another client`);
-    if (inv && exp.currencyCode && inv.currencyCode && exp.currencyCode !== inv.currencyCode)
+    if (
+      inv &&
+      exp.currencyCode &&
+      inv.currencyCode &&
+      exp.currencyCode.toUpperCase() !== inv.currencyCode.toUpperCase()
+    )
       throw httpError(
         400,
         `The ${label} expense is in ${exp.currencyCode}, so it can't go on a ${inv.currencyCode} invoice`,
@@ -11652,7 +11657,10 @@ function updateTypedResourceImpl(
         if ((clientSourceId ?? null) !== ((existing.clientSourceId as string | null) ?? null))
           changed.push("client");
         if (toMinor(num(amountVal)) !== toMinor(oldTotal)) changed.push("amount");
-        if (currency !== ((existing.currencyCode as string | null) ?? currency))
+        if (
+          currency.toUpperCase() !==
+          ((existing.currencyCode as string | null) ?? currency).toUpperCase()
+        )
           changed.push("currency");
         if (
           newTaxes &&
