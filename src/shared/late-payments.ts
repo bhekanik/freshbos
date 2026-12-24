@@ -45,6 +45,8 @@ export const LEGACY_IMPORT_ADJUSTMENT_KEY = "freshbos_import_adjustment";
 /** The line the importer adds to hold an unexplained difference in a source document's total. */
 export function isImportAdjustmentLine(line: unknown): boolean {
   if (!isRecord(line)) return false;
+  // `importAdjustment: true` on the editor's and API's lines, like `lateFee`.
+  if (line.importAdjustment === true) return true;
   const raw = isRecord(line.rawJson) ? line.rawJson : line;
   return raw[IMPORT_ADJUSTMENT_KEY] === true || raw[LEGACY_IMPORT_ADJUSTMENT_KEY] === true;
 }

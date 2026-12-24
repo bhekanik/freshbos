@@ -5,6 +5,7 @@ import { moneyDecimals } from "../../../shared/money";
 import { tabUrl } from "../../lib/tab-business";
 import {
   defaultRemindersSettings,
+  isImportAdjustmentLine,
   isLateFeeLine,
   normalizeReminders,
 } from "../../../shared/late-payments";
@@ -147,16 +148,24 @@ function lineTaxes(l: BadDebtSourceLine): { key: string; taxes: LineTaxes } {
   };
 }
 
-type TaxGroup = { taxes: LineTaxes; lateFee: boolean; lines: BadDebtSourceLine[] };
+/** The mark that keeps the discount off a line: a write-off of the line carries the same one. */
+type LineMark = Pick<TotalsLine, "lateFee" | "importAdjustment">;
+type TaxGroup = { taxes: LineTaxes; mark: LineMark; lines: BadDebtSourceLine[] };
 
 /** The invoice's lines grouped by how they're taxed (late fees included: their tax is charged too). */
-function taxGroups(lines: BadDebtSourceLine[], lateFeesApart: boolean): TaxGroup[] {
+function taxGroups(lines: BadDebtSourceLine[], undiscountedApart: boolean): TaxGroup[] {
   const groups = new Map<string, TaxGroup>();
   for (const l of lines) {
-    const lateFee = lateFeesApart && isLateFeeLine(l);
+    const mark: LineMark = !undiscountedApart
+      ? {}
+      : isLateFeeLine(l)
+        ? { lateFee: true }
+        : isImportAdjustmentLine(l)
+          ? { importAdjustment: true }
+          : {};
     const { key: taxKey, taxes } = lineTaxes(l);
-    const key = `${lateFee} ${taxKey}`;
-    const g = groups.get(key) ?? { taxes, lateFee, lines: [] };
+    const key = `${JSON.stringify(mark)} ${taxKey}`;
+    const g = groups.get(key) ?? { taxes, mark, lines: [] };
     g.lines.push(l);
     groups.set(key, g);
   }
@@ -171,8 +180,8 @@ function taxGroups(lines: BadDebtSourceLine[], lateFeesApart: boolean): TaxGroup
  * - Lines that all share one tax: one Bad Debt line with that tax, for the unpaid amount.
  * - Lines taxed differently (a taxed late fee on untaxed work, say) and nothing paid: one Bad Debt
  *   line per tax, each reversing that tax's lines, so every tax nets to zero.
- * - A late fee on a discounted invoice, and nothing paid: the fee is reversed by its own line, also
- *   marked as a late fee, because the discount applies to neither.
+ * - A late fee or an import difference on a discounted invoice, and nothing paid: it is reversed by
+ *   its own line with the same mark, because the discount applies to neither.
  *
  * Null when no such lines can: different taxes with part paid (which tax the payment covered is the
  * owner's call), a fixed-amount discount, or rounding that skips the amount paid.
@@ -195,9 +204,9 @@ export function badDebtLines(
   const writeOffMinor = totalOf([]) - targetMinor;
   if (writeOffMinor <= 0) return null;
   const groups = taxGroups(lines, discountPercent > 0 && targetMinor <= 0)
-    .map(({ taxes, lateFee, lines }) => ({
+    .map(({ taxes, mark, lines }) => ({
       taxes,
-      lateFee,
+      mark,
       minor: units(computeDocumentTotals(lines, { currency }).subtotal),
     }))
     .filter((g) => g.minor !== 0);
@@ -234,7 +243,7 @@ export function badDebtLines(
   // Reverse the actual rounded subtotals, largest first, even with a percentage discount.
   const reversals = groups
     .sort((a, b) => b.minor - a.minor)
-    .map((g) => ({ ...line(-g.minor, g.taxes), ...(g.lateFee ? { lateFee: true } : {}) }));
+    .map((g) => ({ ...line(-g.minor, g.taxes), ...g.mark }));
   return landed(reversals);
 }
 
@@ -267,6 +276,7 @@ export function apiLineFromPaper(
     ...(l.projectSourceId ? { projectSourceId: l.projectSourceId } : {}),
     ...(l.itemSourceId ? { itemSourceId: l.itemSourceId } : {}),
     ...(l.lateFee ? { lateFee: true } : {}),
+    ...(l.importAdjustment ? { importAdjustment: true } : {}),
   };
 }
 
