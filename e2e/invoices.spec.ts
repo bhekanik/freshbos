@@ -9,6 +9,7 @@ import {
   pickClient,
   test,
 } from "./helpers";
+import { newLogin } from "./business-helpers";
 
 test("create a client", async ({ page }) => {
   const name = uniq("Acme Widgets");
@@ -264,9 +265,27 @@ test("edit the business details over the invoice, keeping what was typed", async
     await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
     await expect(page).toHaveURL(/\/(dashboard)?$/);
     expect(questions).toEqual([]);
+
+    // An estimate has the same pop-up.
+    await page.goto("/estimates/new");
+    await edit("16 Sample Street");
+    await expect(page).toHaveURL(/\/estimates\/new$/);
   } finally {
     await api(page, "PUT", "/api/settings/business", { address1: before?.address1 ?? "" });
   }
+});
+
+test("a manager can write an invoice but isn't offered the business details", async ({
+  page,
+  browser,
+}) => {
+  const manager = await newLogin(page, browser, { role: "manager" });
+  await manager.page.goto("/invoices/new");
+  await expect(manager.page.getByRole("combobox", { name: "Item name" }).first()).toBeVisible();
+  // The sender's block is there, without its button.
+  await expect(manager.page.locator(".ui-paper-sender strong")).toBeVisible();
+  await expect(manager.page.getByText("Edit business details")).toHaveCount(0);
+  await manager.context.close();
 });
 
 test("send an invoice by email: it is marked sent and the email is logged", async ({ page }) => {
