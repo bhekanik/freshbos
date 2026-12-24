@@ -35,7 +35,7 @@ const ALLOWED: Record<string, [count: number, what: string]> = {
   "server/freshbooks/client.ts": [1, "retry delay in milliseconds"],
   "server/ops/domain-mileage.ts": [3, "distances"],
   "server/repositories/reports.ts": [
-    8,
+    7,
     "hours, quantities, distances, sums, a tax base, report totals and a tax footnote",
   ],
   "server/repositories/resources.ts": [2, "round2 and fmt2 at the two-decimal storage scale"],

@@ -125,10 +125,15 @@ import {
 } from "../../shared/fiscal-year";
 import type { FiscalStart, MonthBucket as SharedMonthBucket } from "../../shared/fiscal-year";
 import {
+  divRound,
   moneyDecimals,
   formatMinor,
   lineAmountIn,
   moneyScale,
+  parseMinor,
+  parseScaled,
+  QTY_DECIMALS,
+  roundShift,
   storedMoney,
   toThousandths,
 } from "../../shared/money";
@@ -482,7 +487,7 @@ let reportScale = 2;
 const toMinor = (v: number | string | null | undefined): number => amountToMinor(v, reportScale);
 const fromMinor = (minor: number): number => minorToAmount(minor, reportScale);
 /** Money rounded, half away from zero, to the report currency's decimals. */
-const roundAmount = (v: number): number => fromMinor(Math.round(v * 10 ** reportScale));
+const roundAmount = (v: number): number => fromMinor(parseMinor(v, reportScale));
 const mills = (v: number | string | null | undefined): number => amountToMinor(v, 3);
 const addMoney = (...amounts: Array<number | string | null | undefined>): number =>
   minorToAmount(
@@ -6183,7 +6188,7 @@ function buildReport(
       }
 
       type ItemTotals = {
-        qty: number;
+        qty: bigint;
         unitTotal: number;
         count: number;
         tax: number;
@@ -6202,7 +6207,7 @@ function buildReport(
           continue;
         }
         const cur = byItem.get(key) ?? {
-          qty: 0,
+          qty: 0n,
           unitTotal: 0,
           count: 0,
           tax: 0,
@@ -6210,7 +6215,7 @@ function buildReport(
           amount: 0,
           lines: [],
         };
-        cur.qty = round2(cur.qty + l.quantity);
+        cur.qty += parseScaled(l.quantity, QTY_DECIMALS) ?? 0n;
         cur.unitTotal = addMoney(cur.unitTotal, l.unitCostAmount);
         cur.count += 1;
         cur.tax = addMoney(cur.tax, l.taxAmount1, l.taxAmount2);
@@ -6224,13 +6229,19 @@ function buildReport(
       const sorted = Array.from(byItem.entries()).sort((a, b) => b[1].amount - a[1].amount);
       const details = params.view === "details";
       const rows: ReportRow[] = [];
+      const shownUnits = (qty: bigint) =>
+        minorToAmount(Number(roundShift(qty, QTY_DECIMALS - 2)), 2);
       for (const [label, v] of sorted.slice(0, ITEM_SALES_ROW_LIMIT)) {
-        const avgPrice =
-          v.qty > 0
-            ? roundAmount(addMoney(v.amount, v.discount) / v.qty)
-            : roundAmount(v.unitTotal / v.count);
+        const qty = shownUnits(v.qty);
         if (!details) {
-          rows.push({ label, cells: [v.qty, avgPrice, v.discount, v.tax, v.amount], kind: "line" });
+          // Divide in minor units before rounding: 7.35 / 6 as a float is just below 1.225.
+          const gross = toMinor(v.amount) + toMinor(v.discount);
+          const avgMinor =
+            v.qty > 0n
+              ? divRound(BigInt(gross) * 10n ** BigInt(QTY_DECIMALS), v.qty)
+              : divRound(BigInt(toMinor(v.unitTotal)), BigInt(v.count));
+          const avgPrice = fromMinor(Number(avgMinor));
+          rows.push({ label, cells: [qty, avgPrice, v.discount, v.tax, v.amount], kind: "line" });
           continue;
         }
         // Detail: the item, then each invoice line it was sold on.
@@ -6257,12 +6268,12 @@ function buildReport(
         }
         rows.push({
           label: `Total ${label}`,
-          cells: ["", "", v.qty, "", v.discount, v.tax, v.amount],
+          cells: ["", "", qty, "", v.discount, v.tax, v.amount],
           kind: "subtotal",
         });
       }
 
-      const totQty = sumMoney(sorted.map(([, v]) => v.qty));
+      const totQty = sumMoney(sorted.map(([, v]) => shownUnits(v.qty)));
       const totTax = sumMoney(sorted.map(([, v]) => v.tax));
       const totDiscount = sumMoney(sorted.map(([, v]) => v.discount));
       const totAmt = sumMoney(sorted.map(([, v]) => v.amount));
@@ -7968,7 +7979,8 @@ function buildReport(
       const add = (cur: Hours, t: (typeof entries)[number]) => {
         const secs = t.duration ?? 0;
         cur.total += secs;
-        if (t.billable) cur.billable += secs;
+        // No billable flag means billable, as in Time Entry Details.
+        if (t.billable !== false) cur.billable += secs;
         if (t.billed) cur.billed += secs;
       };
       const byMember = new Map<string, Hours>();
