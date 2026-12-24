@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { assertDemoTemplateRoom } from "../demo/limits";
 import { documentStyleForUpdate } from "../../shared/document-style";
 import { invalidDateMessage, isRealIsoDate, isRealIsoDay } from "../../shared/iso-date";
+import { recordVersion } from "../../shared/record-version";
 import { lineTimeEntryIds } from "../../shared/line-time-entries";
 import {
   parseMarkupPercent,
@@ -252,7 +253,7 @@ import {
   uniqueTaxesByName,
 } from "./account-mapping";
 import { fiscalPeriod, fiscalStartOf, fiscalYearDates } from "../../shared/fiscal-year";
-import { splitExpenseTotal } from "../../shared/expense-tax";
+import { splitExpenseTotal, taxesInsideTotalMinor } from "../../shared/expense-tax";
 import {
   isReceivableInvoice,
   receivableBalance,
@@ -1539,13 +1540,23 @@ export function unwrapBody(body: Body, resource?: string): Body {
   const keep = resource ? INNER_OBJECT_FIELDS[resource] : undefined;
   const keys = keep ? WRAPPER_KEYS.filter((k) => !keep.has(k)) : WRAPPER_KEYS;
   const wrapper = keys.find((key) => isRecord(body[key]));
-  if (!wrapper) return body;
+  if (!wrapper) return withUpperCurrency(body);
   const flat: Body = { ...body, ...(body[wrapper] as Body) };
   const innerKeep = keep ?? (wrapper === "bill" ? INNER_OBJECT_FIELDS.bills : undefined);
   for (const key of keys) {
     if (!innerKeep?.has(key) && isRecord(flat[key])) delete flat[key];
   }
-  return flat;
+  return withUpperCurrency(flat);
+}
+
+/** The body with its currency codes in capitals, so "usd" and "USD" are never two currencies. */
+function withUpperCurrency(body: Body): Body {
+  const next: Body = { ...body };
+  for (const key of ["currencyCode", "currency_code", "unitCostCurrencyCode"])
+    if (typeof next[key] === "string") next[key] = next[key].trim().toUpperCase();
+  if (isRecord(next.amount) && typeof next.amount.code === "string")
+    next.amount = { ...next.amount, code: next.amount.code.trim().toUpperCase() };
+  return next;
 }
 
 function matchesVisibility(
@@ -5734,7 +5745,10 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
     .filter((c) => (c.visibilityState ?? 0) === 0);
 
   const today = businessToday(loadReportBusinessInfo(db));
-  const defaultCurr = client.currencyCode || baseCurrency;
+  // In capitals: records saved before "usd" was stored as USD count with the others.
+  const codeOf = (code: string | null) =>
+    (code || client.currencyCode || baseCurrency).toUpperCase();
+  const defaultCurr = codeOf(null);
 
   const draftByCurr = new Map<string, number>();
   const outByCurr = new Map<string, number>();
@@ -5743,7 +5757,7 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
   const creditByCurr = new Map<string, number>();
 
   for (const inv of clientInvs) {
-    const curr = inv.currencyCode || defaultCurr;
+    const curr = codeOf(inv.currencyCode);
     const amt = num(inv.amount);
     const out = num(inv.outstanding);
     const isDraft =
@@ -5767,7 +5781,7 @@ export function recomputeClientBalances(db: DatabaseClient, clientSourceId: stri
   }
 
   for (const cn of activeCredits) {
-    const curr = cn.currencyCode || defaultCurr;
+    const curr = codeOf(cn.currencyCode);
     const rem = num(cn.remainingAmount ?? cn.amount);
     if (rem > 0) {
       creditByCurr.set(curr, (creditByCurr.get(curr) ?? 0) + rem);
@@ -6714,8 +6728,10 @@ function billMoneyFromBody(
           : str(l.taxName2 ?? l.tax_name2);
       const percent =
         i === 1
-          ? str(l.taxPercent ?? l.taxPercent1 ?? l.taxRate1 ?? l.tax_percent1 ?? l.tax_percent)
-          : str(l.taxPercent2 ?? l.taxRate2 ?? l.tax_percent2);
+          ? percentText(
+              l.taxPercent ?? l.taxPercent1 ?? l.taxRate1 ?? l.tax_percent1 ?? l.tax_percent,
+            )
+          : percentText(l.taxPercent2 ?? l.taxRate2 ?? l.tax_percent2);
       const amountIn =
         i === 1
           ? (l.taxAmount ?? l.taxAmount1 ?? l.tax_amount1 ?? l.tax_amount ?? l.tax)
@@ -6914,7 +6930,7 @@ function billMoneyFromBody(
   const categoryFields = resolveCategory(selection);
   const category = categoryFields.category;
   const requestedName = str(body.taxName ?? body.tax_name ?? body.taxName1 ?? body.tax_name1);
-  const requestedPercent = str(
+  const requestedPercent = percentText(
     body.taxPercent ?? body.tax_percent ?? body.taxPercent1 ?? body.tax_percent1,
   );
   // An edit that doesn't name the tax keeps the one the bill has.
@@ -7106,6 +7122,10 @@ function keepBillPaymentAsSupplierCredit(
 function moneyInput(value: unknown): string | number | null {
   const v = isRecord(value) ? value.amount : value;
   return typeof v === "string" || typeof v === "number" ? v : null;
+}
+
+function percentText(value: unknown): string | null {
+  return str(moneyInput(value));
 }
 
 /**
@@ -7331,12 +7351,12 @@ export function previewExpenseTotal(
     [
       {
         name: str(body.taxName1),
-        percent: str(body.taxPercent1 ?? body.taxRate1),
+        percent: percentText(body.taxPercent1 ?? body.taxRate1),
         amount: body.taxAmount1,
       },
       {
         name: str(body.taxName2),
-        percent: str(body.taxPercent2 ?? body.taxRate2),
+        percent: percentText(body.taxPercent2 ?? body.taxRate2),
         amount: body.taxAmount2,
       },
     ],
@@ -7356,91 +7376,57 @@ export function previewExpenseTotal(
  * (tax is backed out of it), otherwise the pre-tax subtotal (tax is added on top). An explicit tax
  * amount wins over the percent.
  *
- * Two taxes on the same amount (neither compound) are backed out of a total together: the subtotal
- * is total / (1 + r1 + r2) and each tax is its rate of that subtotal, so the subtotal plus both taxes
- * is the total (backing each out on its own, total × r / (100 + r), takes too much tax).
- *
- * A compound tax with a primary tax beside it (lineCompounding) is worked out on the amount plus
- * the primary tax, as on invoices: added on top, it is the rate of (subtotal + primary tax); backed
- * out of a total, it is the outer layer (total × rate / (100 + rate)) and the primary tax is backed
- * out of what is left, so the subtotal is total / ((1 + r1)(1 + r2)).
+ * Out of a total the taxes are split as the expense form does it (taxesInsideTotalMinor). Added on
+ * top, a compound tax with a primary tax beside it (lineCompounding) is the rate of the subtotal plus
+ * the primary tax, as on invoices.
  */
-function expenseAmounts(
+export function expenseAmounts(
   entered: number,
   taxInclusive: boolean,
   slots: Array<{ name: string | null; percent: string | null; amount: unknown }>,
-  isCompound?: (taxName: string) => boolean,
+  isCompound: (taxName: string) => boolean = () => false,
   currency?: string | null,
 ): { total: number; subtotal: number; taxes: ExpenseTaxSlot[]; compounded: boolean } {
-  const { swap, compounded } = isCompound
-    ? lineCompounding({ taxName1: slots[0]?.name, taxName2: slots[1]?.name }, isCompound)
-    : { swap: false, compounded: false };
+  const { swap, compounded } = lineCompounding(
+    { taxName1: slots[0]?.name, taxName2: slots[1]?.name },
+    isCompound,
+  );
   // Minor units at the currency's scale: fils for KWD (#481), else cents.
   const scale = moneyScale(currency);
   const toMinor = (v: unknown) => toMinorAt(v as number, scale);
   const fromMinor = (m: number) => fromMinorAt(m, scale);
-  // Work out the primary tax first and the compound tax on top of it (inclusive: the other way).
-  const compoundAt = compounded ? (swap ? 0 : 1) : -1;
-  const primaryAt = 1 - compoundAt;
-  const order = !compounded
-    ? slots.map((_, i) => i)
-    : taxInclusive
-      ? [compoundAt, primaryAt]
-      : [primaryAt, compoundAt];
-  const taxes: ExpenseTaxSlot[] = slots.map((slot) => ({
+  // An amount sent for a tax, or null to work it out from its percent.
+  const given = slots.map((slot) =>
+    slot.amount !== undefined && slot.amount !== null && slot.amount !== ""
+      ? toMinor(checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency))
+      : null,
+  );
+  const enteredMinor = toMinor(entered);
+  let taxesMinor: number[];
+  if (taxInclusive) {
+    taxesMinor = taxesInsideTotalMinor(
+      enteredMinor,
+      slots.map((slot, i) => ({ ...slot, fixedMinor: given[i] })),
+      isCompound,
+      currency,
+    );
+  } else {
+    // Rounded once, in the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
+    const onTop = (i: number, baseMinor: number) =>
+      given[i] ?? percentOfMinor(baseMinor, num(slots[i].percent), currency);
+    taxesMinor = slots.map((_, i) => onTop(i, enteredMinor));
+    if (compounded) {
+      const [primary, compound] = swap ? [1, 0] : [0, 1];
+      taxesMinor[compound] = onTop(compound, enteredMinor + taxesMinor[primary]);
+    }
+  }
+  const taxes: ExpenseTaxSlot[] = slots.map((slot, i) => ({
     name: slot.name,
     percent: slot.percent,
-    amount: 0,
+    amount: fromMinor(taxesMinor[i]),
   }));
-  const explicit = (slot: (typeof slots)[number]) =>
-    slot.amount !== undefined && slot.amount !== null && slot.amount !== "";
-  // Taxes side by side in a total: backed out together, from what is left after any tax given as
-  // an amount, at the sum of their rates.
-  const together = taxInclusive && !compounded;
-  const togetherBaseMinor = together
-    ? toMinor(entered) -
-      slots.reduce(
-        (s, slot) =>
-          s +
-          (explicit(slot)
-            ? toMinor(checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency))
-            : 0),
-        0,
-      )
-    : 0;
-  const togetherRate = together
-    ? slots.reduce((s, slot) => s + (!explicit(slot) && slot.percent ? num(slot.percent) : 0), 0)
-    : 0;
-  for (const i of order) {
-    const slot = slots[i];
-    let amount: number;
-    if (explicit(slot)) {
-      amount = checkedAmount(slot.amount, "Tax amount", { allowZero: true }, currency);
-    } else if (slot.percent && together) {
-      const rate = num(slot.percent);
-      amount = fromMinor(Math.round((togetherBaseMinor * rate) / (100 + togetherRate)));
-    } else if (slot.percent) {
-      const rate = num(slot.percent);
-      // The other tax, when this one is worked out with it: on top of it (a compound tax added
-      // on), or out of what is left once the compound tax is backed out (the primary tax).
-      const otherMinor = compounded && order[0] !== i ? toMinor(taxes[order[0]].amount) : 0;
-      const baseMinor = taxInclusive
-        ? toMinor(entered) - (compoundAt !== i ? otherMinor : 0)
-        : toMinor(entered) + (compoundAt === i ? otherMinor : 0);
-      amount = fromMinor(
-        taxInclusive
-          ? Math.round((baseMinor * rate) / (100 + rate))
-          : percentOfMinor(baseMinor, rate, currency),
-      );
-    } else {
-      amount = 0;
-    }
-    // In the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
-    if (taxInclusive && !explicit(slot)) amount = lineAmountIn(1, amount, currency);
-    taxes[i] = { name: slot.name, percent: slot.percent, amount };
-  }
-  const taxMinor = taxes.reduce((s, t) => s + toMinor(t.amount), 0);
-  const total = taxInclusive ? entered : fromMinor(toMinor(entered) + taxMinor);
+  const taxMinor = taxesMinor.reduce((s, m) => s + m, 0);
+  const total = taxInclusive ? entered : fromMinor(enteredMinor + taxMinor);
   const subtotal = fromMinor(toMinor(total) - taxMinor);
   if (subtotal < 0) throw httpError(400, "Tax can't be more than the expense total");
   if (total >= MAX_RECORD_AMOUNT) throw httpError(400, "Amount is too large");
@@ -7501,7 +7487,12 @@ function markExpenseInvoiced(
       exp.clientSourceId !== inv.clientSourceId
     )
       throw httpError(400, `The ${label} expense belongs to another client`);
-    if (inv && exp.currencyCode && inv.currencyCode && exp.currencyCode !== inv.currencyCode)
+    if (
+      inv &&
+      exp.currencyCode &&
+      inv.currencyCode &&
+      exp.currencyCode.toUpperCase() !== inv.currencyCode.toUpperCase()
+    )
       throw httpError(
         400,
         `The ${label} expense is in ${exp.currencyCode}, so it can't go on a ${inv.currencyCode} invoice`,
@@ -8238,8 +8229,9 @@ function createTypedResourceImpl(
       const clientRow = clientSourceId
         ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
         : undefined;
-      const currency =
-        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency
+      ).toUpperCase();
       const givenInvoiceNumber = str(body.invoiceNumber ?? body.invoice_number);
       // As in FreshBooks, a number is used once, archived and deleted invoices included (#509).
       if (givenInvoiceNumber) assertDocumentNumberFree(db, "invoices", givenInvoiceNumber);
@@ -8516,8 +8508,9 @@ function createTypedResourceImpl(
       const clientRow = clientSourceId
         ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
         : undefined;
-      const currency =
-        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code ?? clientRow?.currencyCode) ?? baseCurrency
+      ).toUpperCase();
       const givenEstimateNumber = str(body.estimateNumber ?? body.estimate_number);
       // As in FreshBooks, a number is used once, archived and deleted estimates included (#509).
       if (givenEstimateNumber) assertDocumentNumberFree(db, "estimates", givenEstimateNumber);
@@ -8748,13 +8741,14 @@ function createTypedResourceImpl(
             .where(eq(invoices.sourceId, invoiceSourceId))
             .get()?.currencyCode
         : null;
-      const currency =
+      const currency = (
         str(
           body.currencyCode ??
             body.currency_code ??
             (isRecord(body.amount) ? body.amount.code : null) ??
             invoiceCurrency,
-        ) ?? baseCurrency;
+        ) ?? baseCurrency
+      ).toUpperCase();
       // A fraction in a whole-unit currency is accepted only as the exact residue left to settle
       // (checked below, once the invoice and credit are known; #508).
       const residue = isWholeUnitResidue(moneyInput(body.amount), currency);
@@ -8958,8 +8952,8 @@ function createTypedResourceImpl(
       // paid) and tax is backed out of it. Send taxInclusive: false (or set the business
       // setting expenseAmountsIncludeTax to false) to enter pre-tax amounts; the stored
       // amount is then the pre-tax amount plus tax.
-      const taxPercent1 = str(body.taxPercent1 ?? body.taxRate1);
-      const taxPercent2 = str(body.taxPercent2 ?? body.taxRate2);
+      const taxPercent1 = percentText(body.taxPercent1 ?? body.taxRate1);
+      const taxPercent2 = percentText(body.taxPercent2 ?? body.taxRate2);
       const taxInclusive =
         body.taxInclusive !== undefined
           ? body.taxInclusive !== false
@@ -9519,10 +9513,11 @@ function createTypedResourceImpl(
       const dueDate = str(body.dueDate ?? body.due_date) ?? issueDate;
       if (dueDate < issueDate) throw httpError(400, "The due date can't be before the issue date");
       const vendorRaw = vendorRow && isRecord(vendorRow.rawJson) ? vendorRow.rawJson : {};
-      const currency =
+      const currency = (
         str(body.currencyCode ?? body.currency_code) ??
         str(vendorRaw.currency_code) ??
-        baseCurrency;
+        baseCurrency
+      ).toUpperCase();
       // Subtotal and tax are kept apart (#160), as in FreshBooks: the bill posts its cost and its
       // recoverable tax separately, like a paid expense. `amount` is the total with tax.
       const money = billMoneyFromBody(db, body, currency);
@@ -9704,8 +9699,11 @@ function createTypedResourceImpl(
       const clientSourceId = requestedClient ?? sourceInvoice?.clientSourceId ?? null;
       const creditNumber = str(body.creditNumber ?? body.credit_number) ?? nextCreditNumber(db);
       const creditType = str(body.creditType ?? body.credit_type) ?? "goodwill";
-      const currency =
-        str(body.currencyCode ?? body.currency_code) ?? sourceInvoice?.currencyCode ?? baseCurrency;
+      const currency = (
+        str(body.currencyCode ?? body.currency_code) ??
+        sourceInvoice?.currencyCode ??
+        baseCurrency
+      ).toUpperCase();
 
       // Creating a credit note from an invoice defaults each line's project from the source
       // invoice line (or invoice-level project) when that project is valid for the client/currency.
@@ -11561,7 +11559,7 @@ function updateTypedResourceImpl(
           return {
             name: body[nameKey] !== undefined ? str(body[nameKey]) : (old?.taxName ?? null),
             percent: pctSent
-              ? str(body[pctKeys[0]] ?? body[pctKeys[1]])
+              ? percentText(body[pctKeys[0]] ?? body[pctKeys[1]])
               : (old?.taxPercent ?? null),
             // A changed percent or amount recomputes the tax unless an amount is sent with it.
             amount:
@@ -11634,7 +11632,10 @@ function updateTypedResourceImpl(
         if ((clientSourceId ?? null) !== ((existing.clientSourceId as string | null) ?? null))
           changed.push("client");
         if (toMinor(num(amountVal)) !== toMinor(oldTotal)) changed.push("amount");
-        if (currency !== ((existing.currencyCode as string | null) ?? currency))
+        if (
+          currency.toUpperCase() !==
+          ((existing.currencyCode as string | null) ?? currency).toUpperCase()
+        )
           changed.push("currency");
         if (
           newTaxes &&
@@ -12511,7 +12512,9 @@ function updateTypedResourceImpl(
       // An imported bill keeps what FreshBooks says was paid (see ensureBillPaidElsewhere).
       const paidElsewhereMinor = ensureBillPaidElsewhere(db, sourceId);
       const paidMinor = recordedBillPaidMinor(db, sourceId) + paidElsewhereMinor;
-      const prevCurrency = String(existing.currencyCode ?? prevRaw.currency_code ?? baseCurrency);
+      const prevCurrency = String(
+        existing.currencyCode ?? prevRaw.currency_code ?? baseCurrency,
+      ).toUpperCase();
       const currencyKey = sent("currencyCode", "currency_code");
       let currency = prevCurrency;
       if (currencyKey) {
@@ -12732,14 +12735,15 @@ function updateTypedResourceImpl(
         .all();
       const lineCount = existingLines.length;
       const cnCurrency = (existing.currencyCode as string | null) || baseCurrency;
-      const math = Array.isArray(body.lines)
-        ? computeDocumentLinesAndTotals(
-            { ...body, lines: body.lines },
-            undefined,
-            compoundTaxes(db),
-            true,
-            cnCurrency,
-          )
+      // A returned credit line's taxAmount is money. Repricing it as a rate also loses any discount.
+      const replaceLines =
+        Array.isArray(body.lines) &&
+        ([...DISCOUNT_KEYS, "discountTotal", "discount_total", "discount"].some(
+          (key) => body[key] !== undefined,
+        ) ||
+          recordVersion(body.lines) !== recordVersion(existing.lines));
+      const math = replaceLines
+        ? computeDocumentLinesAndTotals(body, undefined, compoundTaxes(db), true, cnCurrency)
         : null;
       if (math && math.lines.length === 0) throw httpError(400, "Add at least one line");
       if (math) {
@@ -14064,8 +14068,11 @@ function generateInvoiceFromTime(
     ? db.select().from(clients).where(eq(clients.sourceId, clientSourceId)).get()
     : undefined;
   // The invoice's currency: its lines round as it does (whole yen, fils for KWD, #616).
-  const currencyCode =
-    str(body.currencyCode) ?? client?.currencyCode ?? loadReportBusinessInfo(db).baseCurrency;
+  const currencyCode = (
+    str(body.currencyCode) ??
+    client?.currencyCode ??
+    loadReportBusinessInfo(db).baseCurrency
+  ).toUpperCase();
 
   // An override rate is an hourly rate: whole cents, like every hourly rate (HOURLY_RATE_DECIMALS).
   const explicitRate = normalizeHourlyRate(num(body.rate)) || null;

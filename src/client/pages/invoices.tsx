@@ -2554,13 +2554,14 @@ export function InvoiceDetailPage() {
   // then counts the invoice as settled.
   const markBadDebt = () => {
     const badDebt = badDebtLines(paperLines, {
+      currency,
       discountPercent: amt(raw.discountPercent ?? raw.discount_value ?? 0),
       discountAmount: Math.abs(amt(inv.discountTotal ?? 0)),
       paid: amountPaid,
     });
     if (!badDebt) {
       toast(
-        "This invoice is partly paid and has lines taxed differently, or a fixed discount. Edit it and add negative Bad Debt lines instead.",
+        "We couldn't write off the exact balance automatically. Edit the invoice and add negative Bad Debt lines by hand.",
         "default",
       );
       return;
@@ -2570,7 +2571,7 @@ export function InvoiceDetailPage() {
       !window.confirm(
         badDebt.length === 1
           ? `Write off ${amount} as bad debt? A "Bad Debt" line of ${amount} is added, and the invoice is settled.`
-          : `Write off ${amount} as bad debt? A "Bad Debt" line is added for each tax on the invoice, so no tax is left charged, and the invoice is settled.`,
+          : `Write off ${amount} as bad debt? ${badDebt.length} "Bad Debt" lines are added, so no tax is left charged, and the invoice is settled.`,
       )
     )
       return;

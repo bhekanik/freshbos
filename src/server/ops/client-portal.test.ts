@@ -309,6 +309,38 @@ describe("sign-in emails go out after the response", () => {
 });
 
 describe("client portal documents", () => {
+  it("combines older lowercase currencies for balances and invoice selection", async () => {
+    const { t, signIn } = await setup();
+    const old = { clientSourceId: "c-acme", currencyCode: "usd", status: "sent", rawJson: {} };
+    t.db
+      .insert(schema.invoices)
+      .values({
+        ...old,
+        sourceId: "older-invoice",
+        amount: "14.00",
+        outstanding: "14.00",
+      })
+      .run();
+    t.db
+      .insert(schema.creditNotes)
+      .values({
+        ...old,
+        sourceId: "older-credit",
+        amount: "3.00",
+        remainingAmount: "3.00",
+      })
+      .run();
+    const b = await signIn("ap@acme.example.com");
+    const { data } = (await b.call("GET", "/api/portal/documents")).json;
+    expect(data.totals).toEqual({
+      outstanding: [{ currencyCode: "USD", amount: "114.00" }],
+      credit: [{ currencyCode: "USD", amount: "23.00" }],
+    });
+    expect(data.invoices.every((i: { currencyCode: string }) => i.currencyCode === "USD")).toBe(
+      true,
+    );
+  });
+
   it("lists only the signed-in client's sent invoices, estimates, payments and credits", async () => {
     const { signIn } = await setup();
     const b = await signIn("ap@acme.example.com");

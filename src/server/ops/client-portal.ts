@@ -578,7 +578,12 @@ export const portalDocuments = defineOp({
     const full = access === "full";
     const { db, sqlite } = ctx;
     const clientId = client.sourceId;
-    const fallbackCurrency = client.currencyCode || getBusinessProfile(db).currency || "USD";
+    const fallbackCurrency = (
+      client.currencyCode ||
+      getBusinessProfile(db).currency ||
+      "USD"
+    ).toUpperCase();
+    const codeOf = (code: string | null) => (code || fallbackCurrency).toUpperCase();
 
     const invoiceRows = db
       .select()
@@ -591,7 +596,7 @@ export const portalDocuments = defineOp({
     const stripeConfig = full ? getStripeCheckoutConfig(ctx) : null;
     const onlinePayment = Boolean(stripeConfig);
     const invoiceList = invoiceRows.map((inv) => {
-      const currencyCode = inv.currencyCode || fallbackCurrency;
+      const currencyCode = codeOf(inv.currencyCode);
       // In thousandths, so totals across invoices add up whatever the currency (#460).
       const outstandingMinor = toThousandths(
         formatCurrencyMinor(Math.max(0, invoiceOutstandingMinor(inv)), inv.currencyCode),
@@ -666,7 +671,7 @@ export const portalDocuments = defineOp({
           isProposal: Boolean(est.isProposal),
           createDate: est.createDate ?? "",
           amount: fromThousandths(toThousandths(est.amount)),
-          currencyCode: est.currencyCode || fallbackCurrency,
+          currencyCode: codeOf(est.currencyCode),
           url: `/view/estimate/${estToken}`,
         };
       });
@@ -696,7 +701,7 @@ export const portalDocuments = defineOp({
     const paymentList = paymentRows.map((p) => ({
       date: p.date ?? "",
       amount: fromThousandths(toThousandths(p.amount)),
-      currencyCode: p.currencyCode || fallbackCurrency,
+      currencyCode: codeOf(p.currencyCode),
       type: p.type ?? "",
       invoiceNumber: p.invoiceSourceId ? (invoiceNumbers.get(p.invoiceSourceId) ?? "") : "",
       // What of an online payment was refunded (#699): a refunded payment isn't just "0.00".
@@ -718,7 +723,7 @@ export const portalDocuments = defineOp({
     const creditList = creditRows
       .filter((c) => !isDeleted(c) && !isDraftStatus(c.status, c.displayStatus, c.v3Status))
       .map((c) => {
-        const currencyCode = c.currencyCode || fallbackCurrency;
+        const currencyCode = codeOf(c.currencyCode);
         const remainingMinor = Math.max(0, toThousandths(c.remainingAmount));
         addTo(creditBalance, currencyCode, remainingMinor);
         return {

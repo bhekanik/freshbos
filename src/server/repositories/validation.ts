@@ -1,4 +1,5 @@
 import { invalidDateMessage, isRealIsoDay } from "../../shared/iso-date";
+import { parseScaled } from "../../shared/money";
 import { z } from "zod";
 import {
   MAX_LINE_DESCRIPTION_LENGTH,
@@ -16,24 +17,28 @@ import {
 
 const isBlank = (v: unknown) => v === undefined || v === null || v === "";
 
-const numeric = z.union([
-  z.number().finite(),
+/** A number, text that is one, or a money object holding either. */
+const numberOr = (text: z.ZodString) =>
+  z.union([
+    z.number().finite(),
+    text,
+    z.object({ amount: z.union([z.number().finite(), text]) }).passthrough(),
+  ]);
+
+const numeric = numberOr(
   z
     .string()
     .trim()
     .regex(/^-?\d+(\.\d+)?$/, "must be a number"),
-  z
-    .object({
-      amount: z.union([
-        z.number().finite(),
-        z
-          .string()
-          .trim()
-          .regex(/^-?\d+(\.\d+)?$/, "must be a number"),
-      ]),
-    })
-    .passthrough(),
-]);
+);
+
+/**
+ * A percent, for fields that were never checked. Text the writers can't read ("12,5", "5%") would be
+ * saved as 0, so it is refused; what they do read (".5", "5.", blank for none) stays accepted.
+ */
+const looseNumber = numberOr(
+  z.string().refine((s) => !s.trim() || parseScaled(s) !== null, "must be a number"),
+);
 
 const isoDate = z
   .string()
@@ -207,6 +212,31 @@ const MONEY_FIELDS = [
   "duration",
 ] as const;
 
+/** Percents the writers read from a record. */
+const PERCENT_FIELDS = [
+  "discountPercent",
+  "discount_percent",
+  "depositPercent",
+  "markupPercent",
+  "markup_percent",
+  "taxPercent",
+  "tax_percent",
+  "tax_percent1",
+] as const;
+
+/** The names a line's tax rate and unit price are read under, besides those in lineSchema. */
+const LINE_NUMBER_FIELDS = [
+  "taxPercent1",
+  "taxPercent2",
+  "tax_percent1",
+  "tax_percent2",
+  "tax_rate_1",
+  "tax_rate_2",
+  "taxPercent",
+  "tax_percent",
+  "unitCostAmount",
+] as const;
+
 const lineSchema = z
   .object({
     name: maxText(MAX_LINE_NAME_LENGTH),
@@ -234,6 +264,7 @@ const lineSchema = z
     taxAmount2: optional(numeric),
     debit: optional(numeric),
     credit: optional(numeric),
+    ...Object.fromEntries(LINE_NUMBER_FIELDS.map((k) => [k, optional(looseNumber)])),
   })
   .passthrough();
 
@@ -244,6 +275,15 @@ const bodySchema = z
     ...Object.fromEntries(LONG_TEXT_FIELDS.map((k) => [k, maxText(MAX_LONG_TEXT_LENGTH)])),
     ...Object.fromEntries(DATE_FIELDS.map((k) => [k, optional(isoDate)])),
     ...Object.fromEntries(MONEY_FIELDS.map((k) => [k, optional(numeric)])),
+    ...Object.fromEntries(PERCENT_FIELDS.map((k) => [k, optional(looseNumber)])),
+    // FreshBooks' shape, { rate, type }; a plain `discount` isn't read.
+    discount: z.preprocess(
+      (v) => (typeof v === "object" && v !== null && "rate" in v ? v : undefined),
+      z
+        .object({ rate: optional(looseNumber) })
+        .passthrough()
+        .optional(),
+    ),
     totalOccurrences: totalOccurrencesField,
     total_occurrences: totalOccurrencesField,
     numberOfInvoices: totalOccurrencesField,

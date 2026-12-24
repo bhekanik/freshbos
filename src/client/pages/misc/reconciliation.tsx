@@ -638,6 +638,20 @@ export function ReconciliationDetailPage({ reconciliationId }: { reconciliationI
         ) : null}
       </section>
 
+      {editable &&
+      rec.bankConnectionSourceId.startsWith("freshbooks-import:") &&
+      !transactions.some((t) => Number(t.amount) < 0) ? (
+        <div className="notice" role="status" style={{ marginBottom: 16 }}>
+          Your FreshBooks import brings expenses but no deposits. To add deposits, choose{" "}
+          <strong>Import statement</strong> for this account on{" "}
+          <Link className="text-link" to="/banking">
+            Bank Connections
+          </Link>
+          . Check the preview for possible duplicates. A charge for the same amount and currency
+          within 7 days of an imported expense may be left out, even if the names differ.
+        </div>
+      ) : null}
+
       <section className="card">
         {transactions.length === 0 ? (
           <div className="muted" style={{ padding: "20px 24px" }}>

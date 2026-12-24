@@ -82,7 +82,6 @@ import {
   currencyMinor,
   formatCurrencyMinor,
   moneyText,
-  percentOfMinor,
   roundMinorToCurrency,
   settleAmountText,
   storedMoney,
@@ -104,7 +103,7 @@ import {
   normalizeExpenseCategoryRows,
 } from "../components/expense-category-picker";
 import type { RawExpenseCategoryRow } from "../components/expense-category-picker";
-import { splitExpenseTotal } from "../../shared/expense-tax";
+import { expenseTaxesForEntry, splitExpenseTotal } from "../../shared/expense-tax";
 import { invalidDateMessage, isRealIsoDate } from "../../shared/iso-date";
 import { compoundTaxLookup } from "../../shared/document-math";
 import {
@@ -1623,16 +1622,14 @@ export function ExpensesPage({ openExpenseId }: { openExpenseId?: string } = {})
                   const taxCurrency = newCurrency || baseCurrency;
                   if (!t || t.percent === null || amt === null)
                     return formatCurrencyMinor(0, taxCurrency);
-                  // Tax-inclusive: tax = amount * rate / (100 + rate). Pre-tax: tax = amount * rate / 100.
-                  // In the currency's minor units: fils for KWD (#601).
-                  const base = currencyMinor(amt, taxCurrency);
-                  const tax = newTaxInclusive
-                    ? roundMinorToCurrency(
-                        Math.round((base * t.percent) / (100 + t.percent)),
-                        taxCurrency,
-                      )
-                    : percentOfMinor(base, t.percent, taxCurrency);
-                  return moneyText(formatCurrencyMinor(tax, taxCurrency), taxCurrency);
+                  const [tax] = expenseTaxesForEntry(
+                    amt,
+                    [{ name: t.name, percent: t.percent }],
+                    newTaxInclusive,
+                    undefined,
+                    taxCurrency,
+                  );
+                  return moneyText(Number(tax.amount), taxCurrency);
                 })()}
                 value={newTaxAmount}
                 onValueChange={(_, text) => setNewTaxAmount(text)}
