@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { documentLines } from "../../client/pages/documents/portal-data";
 import { createTestDirectory } from "../directory/test-directory";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -8,6 +9,7 @@ import {
   clients,
   estimates,
   files,
+  invoiceLines,
   invoices,
   otherIncomes,
   payments,
@@ -26,7 +28,7 @@ import {
 } from "../services/auth-store";
 import { createMemoryStorage, TEST_BUSINESS, TEST_OWNER } from "../test-utils";
 import { executeOp } from "./execute";
-import { appBaseUrl, checkoutLinkPricing, totalsFor } from "./public-shared";
+import { appBaseUrl, checkoutLinkPricing, lineDto, totalsFor } from "./public-shared";
 import type { RequestMeta } from "./types";
 
 const closers: Array<() => void> = [];
@@ -112,6 +114,19 @@ function data<T = any>(res: { ok: boolean } & Record<string, any>): T {
 }
 
 describe("share links", () => {
+  it("distinguishes a missing quantity from zero on a shared document", async () => {
+    const t = await setup();
+    const rows = t.db
+      .insert(invoiceLines)
+      .values([
+        { invoiceSourceId: "1", quantity: null, unitCostAmount: "50", amount: "50", rawJson: {} },
+        { invoiceSourceId: "1", quantity: "0", unitCostAmount: "50", amount: "0", rawJson: {} },
+      ])
+      .returning()
+      .all();
+    expect(documentLines(rows.map(lineDto), {}).map((line) => line.qty)).toEqual([1, 0]);
+  });
+
   it("need a session, and build URLs from APP_URL", async () => {
     const t = await setup();
     t.db

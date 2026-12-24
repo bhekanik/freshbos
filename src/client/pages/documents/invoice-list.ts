@@ -248,7 +248,7 @@ export function apiLineFromPaper(
     itemSourceId?: string;
   },
 ): Record<string, unknown> {
-  const qty = Number(l.qty) || 1;
+  const qty = Number(l.qty) || 0;
   const unitCost = Number(l.rate) || 0;
   return {
     name: l.name || "Item",
