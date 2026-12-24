@@ -3202,9 +3202,11 @@ export function InvoiceDetailPage() {
             </div>
             {canRecordPayment ? (
               <div className="actions" style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="btn sm" onClick={() => setShowApplyCredit(true)}>
-                  Apply Credit
-                </button>
+                {amountDue > 0 ? (
+                  <button type="button" className="btn sm" onClick={() => setShowApplyCredit(true)}>
+                    Apply Credit
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="btn sm primary"
