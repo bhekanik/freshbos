@@ -910,6 +910,20 @@ describe("a scheduled retry due while Stripe can't be reached", () => {
     expect(s.retryRows(inv)[0].status).toBe("done");
   });
 
+  it("waits when only the cancellation of the old charge is unavailable", async () => {
+    const { s, opts, stripe, inv, due } = await declinedOnce();
+    opts.down = false;
+    const answer = fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      url.endsWith("/cancel") ? Response.json({}, { status: 503 }) : answer(url, init),
+    );
+    expect(await s.retries(new Date(due))).toBe(due + HOUR);
+    expect(stripe.charges()).toHaveLength(1);
+    vi.stubGlobal("fetch", answer);
+    await s.retries(new Date(due + HOUR));
+    expect(stripe.charges()).toHaveLength(2);
+  });
+
   it("stops after two days and tells the owner nothing was charged", async () => {
     const { s, stripe, inv, due } = await declinedOnce();
     let at: number | null = due;

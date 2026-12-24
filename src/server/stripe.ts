@@ -1189,7 +1189,14 @@ export async function cancelStripePaymentIntent(
   if (ok) return String(json.status ?? "canceled");
   // Already canceled, or past the point where it can be: report what it is now.
   const current = await getStripePaymentIntent(config, paymentIntentId);
-  if (current) return current.status;
+  // Still cancelable: the cancellation failed, so the caller must handle the error.
+  if (
+    current &&
+    !["requires_payment_method", "requires_confirmation", "requires_action"].includes(
+      current.status,
+    )
+  )
+    return current.status;
   throw stripeError(status, json);
 }
 
