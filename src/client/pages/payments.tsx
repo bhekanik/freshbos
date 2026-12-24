@@ -2183,8 +2183,8 @@ function NewCreditNoteModal({
     return out;
   }, [taxesQuery.data]);
   const isCompound = useMemo(() => compoundTaxLookup(taxOptions), [taxOptions]);
-  const totals = creditDraftTotals(lines, isCompound);
-  const problem = creditDraftProblem(lines);
+  const draft = creditDraftTotals(lines, isCompound, currencyCode);
+  const problem = creditDraftProblem(lines, currencyCode);
   const updateLine = (id: string, patch: Partial<CreditLineDraft>) =>
     setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const [notifyClient, setNotifyClient] = useState(false);
@@ -2198,6 +2198,11 @@ function NewCreditNoteModal({
     notes,
   };
   const [openedBody] = useState(editBody);
+  const changes = changedFields(openedBody, editBody);
+  const totals =
+    existing && !changes.lines
+      ? creditNotePreviewLines(existing, { name: "Credit", description }).totals
+      : draft;
   const can = useCanRequest();
   const canReadProjects = can("GET", "/api/resources/projects");
   const canReadInvoices = can("GET", "/api/resources/invoices");
@@ -2281,7 +2286,7 @@ function NewCreditNoteModal({
             onClick={() =>
               onSave(
                 editing
-                  ? changedFields(openedBody, editBody)
+                  ? changes
                   : {
                       ...(creditNumber.trim() ? { creditNumber: creditNumber.trim() } : {}),
                       title: clientDisplay,
@@ -2431,7 +2436,7 @@ function NewCreditNoteModal({
       <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
         <span style={{ fontSize: 13, fontWeight: 700 }}>Line Items</span>
         {lines.map((l, idx) => {
-          const lineTotal = totals.lineTotals[idx] ?? 0;
+          const lineTotal = draft.lineTotals[idx] ?? 0;
           const taxSelect = (slot: 1 | 2) => {
             const name = slot === 1 ? l.taxName1 : l.taxName2;
             const pct = slot === 1 ? l.taxPercent1 : l.taxPercent2;
@@ -2463,6 +2468,11 @@ function NewCreditNoteModal({
                 <option value="">
                   {slot === 1 ? (taxOptions.length ? "No Tax" : "No taxes set up") : "No 2nd Tax"}
                 </option>
+                {name && !taxOptions.some((t) => t.name === name && t.percent === pct) ? (
+                  <option value={`${name}:${pct ?? 0}`}>
+                    {name} ({pct ?? 0}%)
+                  </option>
+                ) : null}
                 {taxOptions
                   .filter((t) => !other || t.name.toLowerCase() !== other)
                   .map((t) => (

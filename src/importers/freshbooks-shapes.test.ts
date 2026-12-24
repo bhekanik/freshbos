@@ -39,6 +39,28 @@ function ctx(): ImportContext {
 }
 
 const endpoint = (id: string) => allFreshBooksEndpoints.find((e) => e.id === id)!;
+
+it.each([
+  ["invoices", "invoice_lines", "JPY", "1010", "1061", "51"],
+  ["estimates", "estimate_lines", "KWD", "1.010", "1.061", "0.051"],
+  ["creditNotes", "credit_note_lines", "KWD", "1.010", "1.061", "0.051"],
+])(
+  "uses the document currency for %s with unlabelled amounts",
+  (id, table, code, net, gross, tax) => {
+    const c = ctx();
+    const doc = {
+      id: 1,
+      currency_code: code,
+      amount: id === "invoices" ? { amount: gross, code } : gross,
+      lines: [{ amount: net, taxName1: "GST", taxAmount1: "5" }],
+    };
+    expect(importRecordBatch(c, { exportId: "x", mode: "merge" }, id, [doc]).imported).toBe(1);
+    expect(c.sqlite.prepare(`SELECT tax_amount_1 FROM ${table}`).all()).toEqual([
+      { tax_amount_1: tax },
+    ]);
+  },
+);
+
 const list = (key: string, items: unknown[]) => ({
   response: { result: { [key]: items, page: 1, pages: 1, per_page: 100, total: items.length } },
 });
