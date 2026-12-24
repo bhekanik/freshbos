@@ -289,11 +289,11 @@ const EN = {
     "{business} would like you to add a card or bank account for automatic payments of your invoices. You enter it on Stripe's secure payment page, and nothing is charged now.",
   cardRequestLink:
     "Add your payment details with this link. It signs you in to your client account, works once and expires in 7 days:",
-  cardUpdateSubject: "{business} asks you to update your payment details",
-  cardUpdateIntro:
-    "{business} would like you to update the card or bank account on file for automatic payments of your invoices. You enter the new one on Stripe's secure payment page, it replaces the one on file, and nothing is charged now.",
-  cardUpdateLink:
-    "Update your payment details with this link. It signs you in to your client account, works once and expires in 7 days:",
+  cardAnotherSubject: "{business} asks you to add another payment method",
+  cardAnotherIntro:
+    "{business} would like you to add another card or bank account for automatic payments of your invoices. The one on file stays saved, and you can choose which one is your default. You enter it on Stripe's secure payment page, and nothing is charged now.",
+  cardAnotherLink:
+    "Add another card or bank account with this link. It signs you in to your client account, works once and expires in 7 days:",
   portalEmailFooter:
     "See all your invoices, estimates and payments from {business} in your client account:",
   emailPayNowLink: "Pay now: view and pay invoice {number} online at",
@@ -790,11 +790,11 @@ const FR: Dictionary = {
     "{business} souhaite que vous ajoutiez une carte ou un compte bancaire pour le paiement automatique de vos factures. Vous le saisissez sur la page de paiement sécurisée de Stripe, et rien n'est débité maintenant.",
   cardRequestLink:
     "Ajoutez vos informations de paiement avec ce lien. Il vous connecte à votre espace client, ne fonctionne qu'une fois et expire dans 7 jours :",
-  cardUpdateSubject: "{business} vous demande de mettre à jour vos informations de paiement",
-  cardUpdateIntro:
-    "{business} souhaite que vous mettiez à jour la carte ou le compte bancaire enregistré pour le paiement automatique de vos factures. Vous saisissez le nouveau sur la page de paiement sécurisée de Stripe, il remplace celui enregistré, et rien n'est débité maintenant.",
-  cardUpdateLink:
-    "Mettez à jour vos informations de paiement avec ce lien. Il vous connecte à votre espace client, ne fonctionne qu'une fois et expire dans 7 jours :",
+  cardAnotherSubject: "{business} vous demande d'ajouter un autre moyen de paiement",
+  cardAnotherIntro:
+    "{business} souhaite que vous ajoutiez une autre carte ou un autre compte bancaire pour le paiement automatique de vos factures. Celui déjà enregistré est conservé, et vous choisissez lequel est utilisé par défaut. Vous le saisissez sur la page de paiement sécurisée de Stripe, et rien n'est débité maintenant.",
+  cardAnotherLink:
+    "Ajoutez une autre carte ou un autre compte bancaire avec ce lien. Il vous connecte à votre espace client, ne fonctionne qu'une fois et expire dans 7 jours :",
   portalEmailFooter:
     "Retrouvez toutes vos factures, devis et paiements de {business} dans votre espace client :",
   emailPayNowLink: "Payer maintenant : consultez et réglez la facture {number} en ligne sur",
@@ -1292,11 +1292,11 @@ const ES: Dictionary = {
     "{business} quiere que añada una tarjeta o cuenta bancaria para el pago automático de sus facturas. Los introduce en la página de pago segura de Stripe y no se cobra nada ahora.",
   cardRequestLink:
     "Añada sus datos de pago con este enlace. Inicia sesión en su cuenta de cliente, funciona una sola vez y caduca en 7 días:",
-  cardUpdateSubject: "{business} le pide que actualice sus datos de pago",
-  cardUpdateIntro:
-    "{business} quiere que actualice la tarjeta o cuenta bancaria registrada para el pago automático de sus facturas. Introduce la nueva en la página de pago segura de Stripe, sustituye a la registrada y no se cobra nada ahora.",
-  cardUpdateLink:
-    "Actualice sus datos de pago con este enlace. Inicia sesión en su cuenta de cliente, funciona una sola vez y caduca en 7 días:",
+  cardAnotherSubject: "{business} le pide que añada otro método de pago",
+  cardAnotherIntro:
+    "{business} quiere que añada otra tarjeta o cuenta bancaria para el pago automático de sus facturas. La registrada se conserva, y puede elegir cuál es la predeterminada. La introduce en la página de pago segura de Stripe y no se cobra nada ahora.",
+  cardAnotherLink:
+    "Añada otra tarjeta o cuenta bancaria con este enlace. Inicia sesión en su cuenta de cliente, funciona una sola vez y caduca en 7 días:",
   portalEmailFooter:
     "Vea todas sus facturas, presupuestos y pagos de {business} en su cuenta de cliente:",
   emailPayNowLink: "Pagar ahora: vea y pague la factura {number} en línea en",
@@ -1800,11 +1800,11 @@ const DE: Dictionary = {
     "{business} möchte, dass Sie eine Karte oder ein Bankkonto für die automatische Zahlung Ihrer Rechnungen hinzufügen. Sie geben die Daten auf der sicheren Zahlungsseite von Stripe ein, und jetzt wird nichts belastet.",
   cardRequestLink:
     "Fügen Sie Ihre Zahlungsdaten über diesen Link hinzu. Er meldet Sie in Ihrem Kundenkonto an, funktioniert einmal und läuft in 7 Tagen ab:",
-  cardUpdateSubject: "{business} bittet Sie, Ihre Zahlungsdaten zu aktualisieren",
-  cardUpdateIntro:
-    "{business} möchte, dass Sie die hinterlegte Karte oder das hinterlegte Bankkonto für die automatische Zahlung Ihrer Rechnungen aktualisieren. Sie geben die neuen Daten auf der sicheren Zahlungsseite von Stripe ein, sie ersetzen die hinterlegten, und jetzt wird nichts belastet.",
-  cardUpdateLink:
-    "Aktualisieren Sie Ihre Zahlungsdaten über diesen Link. Er meldet Sie in Ihrem Kundenkonto an, funktioniert einmal und läuft in 7 Tagen ab:",
+  cardAnotherSubject: "{business} bittet Sie, eine weitere Zahlungsmethode hinzuzufügen",
+  cardAnotherIntro:
+    "{business} möchte, dass Sie eine weitere Karte oder ein weiteres Bankkonto für die automatische Zahlung Ihrer Rechnungen hinzufügen. Die hinterlegte Zahlungsmethode bleibt gespeichert, und Sie wählen, welche Ihre Standardmethode ist. Sie geben die Daten auf der sicheren Zahlungsseite von Stripe ein, und jetzt wird nichts belastet.",
+  cardAnotherLink:
+    "Fügen Sie über diesen Link eine weitere Karte oder ein weiteres Bankkonto hinzu. Er meldet Sie in Ihrem Kundenkonto an, funktioniert einmal und läuft in 7 Tagen ab:",
   portalEmailFooter:
     "Alle Ihre Rechnungen, Angebote und Zahlungen von {business} finden Sie in Ihrem Kundenkonto:",
   emailPayNowLink: "Jetzt bezahlen: Rechnung {number} online ansehen und bezahlen unter",
@@ -2309,11 +2309,11 @@ const IT: Dictionary = {
     "{business} vorrebbe che aggiungessi una carta o un conto bancario per il pagamento automatico delle tue fatture. Li inserisci nella pagina di pagamento sicura di Stripe e ora non viene addebitato nulla.",
   cardRequestLink:
     "Aggiungi i tuoi dati di pagamento con questo link. Ti fa accedere al tuo account cliente, funziona una sola volta e scade tra 7 giorni:",
-  cardUpdateSubject: "{business} ti chiede di aggiornare i tuoi dati di pagamento",
-  cardUpdateIntro:
-    "{business} vorrebbe che aggiornassi la carta o il conto bancario registrato per il pagamento automatico delle tue fatture. Inserisci quelli nuovi nella pagina di pagamento sicura di Stripe, sostituiscono quelli registrati e ora non viene addebitato nulla.",
-  cardUpdateLink:
-    "Aggiorna i tuoi dati di pagamento con questo link. Ti fa accedere al tuo account cliente, funziona una sola volta e scade tra 7 giorni:",
+  cardAnotherSubject: "{business} ti chiede di aggiungere un altro metodo di pagamento",
+  cardAnotherIntro:
+    "{business} vorrebbe che aggiungessi un'altra carta o un altro conto bancario per il pagamento automatico delle tue fatture. Quello registrato resta salvato e puoi scegliere quale usare come predefinito. Lo inserisci nella pagina di pagamento sicura di Stripe e ora non viene addebitato nulla.",
+  cardAnotherLink:
+    "Aggiungi un'altra carta o un altro conto bancario con questo link. Ti fa accedere al tuo account cliente, funziona una sola volta e scade tra 7 giorni:",
   portalEmailFooter:
     "Vedi tutte le tue fatture, i preventivi e i pagamenti di {business} nel tuo account cliente:",
   emailPayNowLink: "Paga ora: visualizza e paga la fattura {number} online su",
@@ -2815,11 +2815,11 @@ const NL: Dictionary = {
     "{business} vraagt u een kaart of bankrekening toe te voegen voor automatische betaling van uw facturen. U voert die in op de beveiligde betaalpagina van Stripe, en er wordt nu niets afgeschreven.",
   cardRequestLink:
     "Voeg uw betaalgegevens toe met deze link. Hij logt u in op uw klantaccount, werkt één keer en verloopt over 7 dagen:",
-  cardUpdateSubject: "{business} vraagt u uw betaalgegevens bij te werken",
-  cardUpdateIntro:
-    "{business} vraagt u de opgeslagen kaart of bankrekening voor automatische betaling van uw facturen bij te werken. U voert de nieuwe in op de beveiligde betaalpagina van Stripe, die vervangt de opgeslagen, en er wordt nu niets afgeschreven.",
-  cardUpdateLink:
-    "Werk uw betaalgegevens bij met deze link. Hij logt u in op uw klantaccount, werkt één keer en verloopt over 7 dagen:",
+  cardAnotherSubject: "{business} vraagt u een extra betaalmethode toe te voegen",
+  cardAnotherIntro:
+    "{business} vraagt u een extra kaart of bankrekening toe te voegen voor automatische betaling van uw facturen. De opgeslagen betaalmethode blijft bewaard, en u kiest welke uw standaard is. U voert die in op de beveiligde betaalpagina van Stripe, en er wordt nu niets afgeschreven.",
+  cardAnotherLink:
+    "Voeg met deze link een extra kaart of bankrekening toe. Hij logt u in op uw klantaccount, werkt één keer en verloopt over 7 dagen:",
   portalEmailFooter:
     "Bekijk al uw facturen, offertes en betalingen van {business} in uw klantaccount:",
   emailPayNowLink: "Nu betalen: bekijk en betaal factuur {number} online op",
@@ -3310,11 +3310,11 @@ const PT: Dictionary = {
     "{business} gostaria que adicionasse um cartão ou conta bancária para o pagamento automático das suas faturas. Introduz os dados na página de pagamento segura da Stripe e nada é cobrado agora.",
   cardRequestLink:
     "Adicione os seus dados de pagamento com este link. Inicia sessão na sua conta de cliente, funciona uma vez e expira em 7 dias:",
-  cardUpdateSubject: "{business} pede que atualize os seus dados de pagamento",
-  cardUpdateIntro:
-    "{business} gostaria que atualizasse o cartão ou conta bancária registado para o pagamento automático das suas faturas. Introduz os novos dados na página de pagamento segura da Stripe, que substituem os registados, e nada é cobrado agora.",
-  cardUpdateLink:
-    "Atualize os seus dados de pagamento com este link. Inicia sessão na sua conta de cliente, funciona uma vez e expira em 7 dias:",
+  cardAnotherSubject: "{business} pede que adicione outro método de pagamento",
+  cardAnotherIntro:
+    "{business} gostaria que adicionasse outro cartão ou conta bancária para o pagamento automático das suas faturas. O registado continua guardado, e pode escolher qual é o predefinido. Introduz os dados na página de pagamento segura da Stripe e nada é cobrado agora.",
+  cardAnotherLink:
+    "Adicione outro cartão ou conta bancária com este link. Inicia sessão na sua conta de cliente, funciona uma vez e expira em 7 dias:",
   portalEmailFooter:
     "Veja todas as suas faturas, orçamentos e pagamentos de {business} na sua conta de cliente:",
   emailPayNowLink: "Pagar agora: veja e pague a fatura {number} online em",
@@ -3803,11 +3803,11 @@ const SV: Dictionary = {
     "{business} vill att du lägger till ett kort eller bankkonto för automatisk betalning av dina fakturor. Du anger det på Stripes säkra betalningssida, och inget debiteras nu.",
   cardRequestLink:
     "Lägg till dina betalningsuppgifter med den här länken. Den loggar in dig på ditt kundkonto, fungerar en gång och upphör om 7 dagar:",
-  cardUpdateSubject: "{business} ber dig uppdatera dina betalningsuppgifter",
-  cardUpdateIntro:
-    "{business} vill att du uppdaterar det sparade kortet eller bankkontot för automatisk betalning av dina fakturor. Du anger det nya på Stripes säkra betalningssida, det ersätter det sparade, och inget debiteras nu.",
-  cardUpdateLink:
-    "Uppdatera dina betalningsuppgifter med den här länken. Den loggar in dig på ditt kundkonto, fungerar en gång och upphör om 7 dagar:",
+  cardAnotherSubject: "{business} ber dig lägga till ett betalningssätt till",
+  cardAnotherIntro:
+    "{business} vill att du lägger till ytterligare ett kort eller bankkonto för automatisk betalning av dina fakturor. Det sparade finns kvar, och du väljer vilket som är ditt standardval. Du anger det på Stripes säkra betalningssida, och inget debiteras nu.",
+  cardAnotherLink:
+    "Lägg till ytterligare ett kort eller bankkonto med den här länken. Den loggar in dig på ditt kundkonto, fungerar en gång och upphör om 7 dagar:",
   portalEmailFooter:
     "Se alla dina fakturor, offerter och betalningar från {business} i ditt kundkonto:",
   emailPayNowLink: "Betala nu: visa och betala faktura {number} online på",
@@ -4296,11 +4296,11 @@ const DA: Dictionary = {
     "{business} vil gerne have, at du tilføjer et kort eller en bankkonto til automatisk betaling af dine fakturaer. Du indtaster det på Stripes sikre betalingsside, og der trækkes intet nu.",
   cardRequestLink:
     "Tilføj dine betalingsoplysninger med dette link. Det logger dig ind på din kundekonto, virker én gang og udløber om 7 dage:",
-  cardUpdateSubject: "{business} beder dig opdatere dine betalingsoplysninger",
-  cardUpdateIntro:
-    "{business} vil gerne have, at du opdaterer det gemte kort eller den gemte bankkonto til automatisk betaling af dine fakturaer. Du indtaster det nye på Stripes sikre betalingsside, det erstatter det gemte, og der trækkes intet nu.",
-  cardUpdateLink:
-    "Opdater dine betalingsoplysninger med dette link. Det logger dig ind på din kundekonto, virker én gang og udløber om 7 dage:",
+  cardAnotherSubject: "{business} beder dig tilføje endnu en betalingsmetode",
+  cardAnotherIntro:
+    "{business} vil gerne have, at du tilføjer endnu et kort eller en bankkonto til automatisk betaling af dine fakturaer. Den gemte bliver gemt, og du vælger, hvilken der er din standard. Du indtaster det på Stripes sikre betalingsside, og der trækkes intet nu.",
+  cardAnotherLink:
+    "Tilføj endnu et kort eller en bankkonto med dette link. Det logger dig ind på din kundekonto, virker én gang og udløber om 7 dage:",
   portalEmailFooter:
     "Se alle dine fakturaer, tilbud og betalinger fra {business} på din kundekonto:",
   emailPayNowLink: "Betal nu: se og betal faktura {number} online på",
@@ -4789,11 +4789,11 @@ const NB: Dictionary = {
     "{business} ønsker at du legger til et kort eller en bankkonto for automatisk betaling av fakturaene dine. Du legger det inn på Stripes sikre betalingsside, og ingenting trekkes nå.",
   cardRequestLink:
     "Legg til betalingsopplysningene dine med denne lenken. Den logger deg inn på kundekontoen din, virker én gang og utløper om 7 dager:",
-  cardUpdateSubject: "{business} ber deg oppdatere betalingsopplysningene dine",
-  cardUpdateIntro:
-    "{business} ønsker at du oppdaterer det lagrede kortet eller den lagrede bankkontoen for automatisk betaling av fakturaene dine. Du legger inn det nye på Stripes sikre betalingsside, det erstatter det lagrede, og ingenting trekkes nå.",
-  cardUpdateLink:
-    "Oppdater betalingsopplysningene dine med denne lenken. Den logger deg inn på kundekontoen din, virker én gang og utløper om 7 dager:",
+  cardAnotherSubject: "{business} ber deg legge til en betalingsmetode til",
+  cardAnotherIntro:
+    "{business} ønsker at du legger til et kort eller en bankkonto til for automatisk betaling av fakturaene dine. Den lagrede beholdes, og du velger hvilken som er standard. Du legger det inn på Stripes sikre betalingsside, og ingenting trekkes nå.",
+  cardAnotherLink:
+    "Legg til et kort eller en bankkonto til med denne lenken. Den logger deg inn på kundekontoen din, virker én gang og utløper om 7 dager:",
   portalEmailFooter: "Se alle fakturaer, tilbud og betalinger fra {business} på kundekontoen din:",
   emailPayNowLink: "Betal nå: se og betal faktura {number} på nett på",
   emailViewInvoiceLink: "Se faktura {number} på nett på",
@@ -5282,11 +5282,11 @@ const HR: Dictionary = {
     "{business} želi da dodate karticu ili bankovni račun za automatsko plaćanje vaših računa. Podatke unosite na Stripeovoj sigurnoj stranici za plaćanje i sada se ništa ne naplaćuje.",
   cardRequestLink:
     "Dodajte svoje podatke za plaćanje putem ove poveznice. Prijavljuje vas u vaš klijentski račun, radi jednom i istječe za 7 dana:",
-  cardUpdateSubject: "{business} traži da ažurirate svoje podatke za plaćanje",
-  cardUpdateIntro:
-    "{business} želi da ažurirate spremljenu karticu ili bankovni račun za automatsko plaćanje vaših računa. Nove podatke unosite na Stripeovoj sigurnoj stranici za plaćanje, oni zamjenjuju spremljene i sada se ništa ne naplaćuje.",
-  cardUpdateLink:
-    "Ažurirajte svoje podatke za plaćanje putem ove poveznice. Prijavljuje vas u vaš klijentski račun, radi jednom i istječe za 7 dana:",
+  cardAnotherSubject: "{business} traži da dodate još jedan način plaćanja",
+  cardAnotherIntro:
+    "{business} želi da dodate još jednu karticu ili bankovni račun za automatsko plaćanje vaših računa. Spremljeni ostaje sačuvan, a vi birate koji je zadani. Podatke unosite na Stripeovoj sigurnoj stranici za plaćanje i sada se ništa ne naplaćuje.",
+  cardAnotherLink:
+    "Dodajte još jednu karticu ili bankovni račun putem ove poveznice. Prijavljuje vas u vaš klijentski račun, radi jednom i istječe za 7 dana:",
   portalEmailFooter:
     "Sve svoje račune, ponude i uplate od {business} pogledajte u svom klijentskom računu:",
   emailPayNowLink: "Platite sada: pogledajte i platite račun {number} online na",
@@ -5775,11 +5775,11 @@ const ET: Dictionary = {
     "{business} soovib, et lisaksid kaardi või pangakonto oma arvete automaatseks tasumiseks. Sisestad selle Stripe'i turvalisel maksele lehel ja praegu midagi ei võeta.",
   cardRequestLink:
     "Lisa oma makseandmed selle lingi kaudu. See logib sind kliendikontole sisse, töötab üks kord ja aegub 7 päeva pärast:",
-  cardUpdateSubject: "{business} palub sul makseandmeid uuendada",
-  cardUpdateIntro:
-    "{business} soovib, et uuendaksid salvestatud kaarti või pangakontot oma arvete automaatseks tasumiseks. Sisestad uue Stripe'i turvalisel maksele lehel, see asendab salvestatu ja praegu midagi ei võeta.",
-  cardUpdateLink:
-    "Uuenda oma makseandmeid selle lingi kaudu. See logib sind kliendikontole sisse, töötab üks kord ja aegub 7 päeva pärast:",
+  cardAnotherSubject: "{business} palub sul lisada veel ühe makseviisi",
+  cardAnotherIntro:
+    "{business} soovib, et lisaksid oma arvete automaatseks tasumiseks veel ühe kaardi või pangakonto. Salvestatud makseviis jääb alles ja sina valid, milline on vaikimisi. Sisestad selle Stripe'i turvalisel maksele lehel ja praegu midagi ei võeta.",
+  cardAnotherLink:
+    "Lisa selle lingi kaudu veel üks kaart või pangakonto. See logib sind kliendikontole sisse, töötab üks kord ja aegub 7 päeva pärast:",
   portalEmailFooter:
     "Kõiki oma arveid, pakkumisi ja makseid ettevõttelt {business} näed oma kliendikontol:",
   emailPayNowLink: "Maksa kohe: vaata ja maksa arve {number} veebis aadressil",
@@ -6267,11 +6267,11 @@ const EL: Dictionary = {
     "Η {business} θα ήθελε να προσθέσετε μια κάρτα ή έναν τραπεζικό λογαριασμό για την αυτόματη πληρωμή των τιμολογίων σας. Τα εισάγετε στην ασφαλή σελίδα πληρωμής της Stripe και δεν χρεώνεται τίποτα τώρα.",
   cardRequestLink:
     "Προσθέστε τα στοιχεία πληρωμής σας με αυτόν τον σύνδεσμο. Σας συνδέει στον λογαριασμό πελάτη σας, λειτουργεί μία φορά και λήγει σε 7 ημέρες:",
-  cardUpdateSubject: "Η {business} σας ζητά να ενημερώσετε τα στοιχεία πληρωμής σας",
-  cardUpdateIntro:
-    "Η {business} θα ήθελε να ενημερώσετε την αποθηκευμένη κάρτα ή τον αποθηκευμένο τραπεζικό λογαριασμό για την αυτόματη πληρωμή των τιμολογίων σας. Εισάγετε τα νέα στοιχεία στην ασφαλή σελίδα πληρωμής της Stripe, αντικαθιστούν τα αποθηκευμένα και δεν χρεώνεται τίποτα τώρα.",
-  cardUpdateLink:
-    "Ενημερώστε τα στοιχεία πληρωμής σας με αυτόν τον σύνδεσμο. Σας συνδέει στον λογαριασμό πελάτη σας, λειτουργεί μία φορά και λήγει σε 7 ημέρες:",
+  cardAnotherSubject: "Η {business} σας ζητά να προσθέσετε άλλον έναν τρόπο πληρωμής",
+  cardAnotherIntro:
+    "Η {business} θα ήθελε να προσθέσετε άλλη μία κάρτα ή άλλον έναν τραπεζικό λογαριασμό για την αυτόματη πληρωμή των τιμολογίων σας. Ο αποθηκευμένος παραμένει, και επιλέγετε εσείς ποιος είναι ο προεπιλεγμένος. Τα εισάγετε στην ασφαλή σελίδα πληρωμής της Stripe και δεν χρεώνεται τίποτα τώρα.",
+  cardAnotherLink:
+    "Προσθέστε άλλη μία κάρτα ή άλλον έναν τραπεζικό λογαριασμό με αυτόν τον σύνδεσμο. Σας συνδέει στον λογαριασμό πελάτη σας, λειτουργεί μία φορά και λήγει σε 7 ημέρες:",
   portalEmailFooter:
     "Δείτε όλα τα τιμολόγια, τις προσφορές και τις πληρωμές σας από {business} στον λογαριασμό πελάτη σας:",
   emailPayNowLink: "Πληρωμή τώρα: δείτε και πληρώστε το τιμολόγιο {number} online στο",
@@ -6774,11 +6774,11 @@ const RO: Dictionary = {
     "{business} dorește să adăugați un card sau un cont bancar pentru plata automată a facturilor dvs. Le introduceți pe pagina de plată securizată Stripe și acum nu se debitează nimic.",
   cardRequestLink:
     "Adăugați datele de plată folosind acest link. Vă conectează la contul de client, funcționează o singură dată și expiră în 7 zile:",
-  cardUpdateSubject: "{business} vă solicită să actualizați datele de plată",
-  cardUpdateIntro:
-    "{business} dorește să actualizați cardul sau contul bancar salvat pentru plata automată a facturilor dvs. Introduceți datele noi pe pagina de plată securizată Stripe, acestea le înlocuiesc pe cele salvate, iar acum nu se debitează nimic.",
-  cardUpdateLink:
-    "Actualizați datele de plată folosind acest link. Vă conectează la contul de client, funcționează o singură dată și expiră în 7 zile:",
+  cardAnotherSubject: "{business} vă solicită să adăugați încă o metodă de plată",
+  cardAnotherIntro:
+    "{business} dorește să adăugați încă un card sau cont bancar pentru plata automată a facturilor dvs. Cel salvat rămâne păstrat și alegeți dvs. care este cel implicit. Îl introduceți pe pagina de plată securizată Stripe și acum nu se debitează nimic.",
+  cardAnotherLink:
+    "Adăugați încă un card sau cont bancar folosind acest link. Vă conectează la contul de client, funcționează o singură dată și expiră în 7 zile:",
   portalEmailFooter:
     "Vedeți toate facturile, ofertele și plățile de la {business} în contul dumneavoastră de client:",
   emailPayNowLink: "Plătiți acum: vedeți și plătiți factura {number} online la",
@@ -7277,11 +7277,11 @@ const RU: Dictionary = {
     "{business} просит вас добавить карту или банковский счёт для автоматической оплаты ваших счетов. Вы вводите данные на защищённой странице оплаты Stripe, и сейчас ничего не списывается.",
   cardRequestLink:
     "Добавьте платёжные данные по этой ссылке. Она выполняет вход в ваш клиентский кабинет, работает один раз и действует 7 дней:",
-  cardUpdateSubject: "{business} просит вас обновить платёжные данные",
-  cardUpdateIntro:
-    "{business} просит вас обновить сохранённую карту или банковский счёт для автоматической оплаты ваших счетов. Вы вводите новые данные на защищённой странице оплаты Stripe, они заменяют сохранённые, и сейчас ничего не списывается.",
-  cardUpdateLink:
-    "Обновите платёжные данные по этой ссылке. Она выполняет вход в ваш клиентский кабинет, работает один раз и действует 7 дней:",
+  cardAnotherSubject: "{business} просит вас добавить ещё один способ оплаты",
+  cardAnotherIntro:
+    "{business} просит вас добавить ещё одну карту или банковский счёт для автоматической оплаты ваших счетов. Сохранённый способ остаётся, и вы сами выбираете, какой из них основной. Вы вводите данные на защищённой странице оплаты Stripe, и сейчас ничего не списывается.",
+  cardAnotherLink:
+    "Добавьте ещё одну карту или банковский счёт по этой ссылке. Она выполняет вход в ваш клиентский кабинет, работает один раз и действует 7 дней:",
   portalEmailFooter:
     "Все ваши счета, сметы и платежи от {business} доступны в вашем личном кабинете клиента:",
   emailPayNowLink: "Оплатить сейчас: посмотрите и оплатите счёт {number} онлайн по ссылке",
@@ -7877,7 +7877,7 @@ export function defaultClientEmail(opts: {
   hasNumber?: boolean;
   /** Comment replies: a post in a project discussion, not a comment on an invoice or estimate. */
   project?: boolean;
-  /** Card requests: the client already has a card or bank account on file, so they're asked to update it. */
+  /** Card requests: the client already has a card or bank account on file, so they're asked to add another one (#1260). */
   hasSavedMethod?: boolean;
 }): { subject: string; body: string } {
   const t = documentTranslator(opts.language, opts);
@@ -8035,13 +8035,13 @@ export function defaultClientEmail(opts: {
       };
     }
     case "card_request": {
-      const update = opts.hasSavedMethod === true;
+      const another = opts.hasSavedMethod === true;
       return {
-        subject: t(update ? "cardUpdateSubject" : "cardRequestSubject", { business }),
+        subject: t(another ? "cardAnotherSubject" : "cardRequestSubject", { business }),
         body: lines(
-          t(update ? "cardUpdateIntro" : "cardRequestIntro", { business }),
+          t(another ? "cardAnotherIntro" : "cardRequestIntro", { business }),
           "",
-          `${t(update ? "cardUpdateLink" : "cardRequestLink")}\n{{sign_in_link}}`,
+          `${t(another ? "cardAnotherLink" : "cardRequestLink")}\n{{sign_in_link}}`,
           "",
           `${t("portalInviteLater")}\n{{account_link}}`,
         ),
