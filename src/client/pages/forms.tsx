@@ -952,9 +952,7 @@ export function InvoiceFormPage() {
         onSaveDraft={handleSaveDraft}
         onSend={handleSendInit}
         onCreateInlineClient={handleCreateInlineClient}
-        renderAttachments={() => (
-          <DocumentAttachments kind="invoice" sourceId={undefined} compact />
-        )}
+        attachmentsSlot={<DocumentAttachments kind="invoice" sourceId={undefined} compact />}
         // A template bills unbilled time with its own unbilled line (Recurring Template Settings),
         // not with time imported once (#313).
         renderUnbilledImport={makeRecurring ? undefined : renderUnbilledImport}
@@ -1047,6 +1045,7 @@ export function InvoiceEditPage() {
   // Marks the editor saved once the Send dialog has saved the document (#599).
   const saveControl = useRef<PaperEditorSaveControl | null>(null);
   const invoiceAttachments = useDocumentAttachments("invoice", invoiceId);
+  const [attaching, setAttaching] = useState(false);
   const {
     editorActions,
     paperClients,
@@ -1190,14 +1189,15 @@ export function InvoiceEditPage() {
         // The server refuses the change too.
         currencyLockedReason={invoiceCurrencyLockedReason(inv)}
         onCreateInlineClient={createInlineClient}
-        renderAttachments={(onUploadingChange) => (
+        attaching={attaching}
+        attachmentsSlot={
           <DocumentAttachments
             kind="invoice"
             sourceId={invoiceId}
-            onUploadingChange={onUploadingChange}
+            onUploadingChange={setAttaching}
             compact
           />
-        )}
+        }
         renderUnbilledImport={renderUnbilledImport}
       />
 
@@ -1736,9 +1736,7 @@ export function EstimateFormPage() {
         loading={resourcesLoading}
         onCancel={() => navigate({ to: "/estimates" })}
         onSaveDraft={handleSaveDraft}
-        renderAttachments={() => (
-          <DocumentAttachments kind="estimate" sourceId={undefined} compact />
-        )}
+        attachmentsSlot={<DocumentAttachments kind="estimate" sourceId={undefined} compact />}
         onSend={async (doc) => {
           if (!doc.client?.id) {
             toast("Please select or add a client before sending", "error");
@@ -1828,6 +1826,7 @@ export function EstimateEditPage() {
   // Marks the editor saved once the Send dialog has saved the document (#599).
   const saveControl = useRef<PaperEditorSaveControl | null>(null);
   const estimateAttachments = useDocumentAttachments("estimate", estimateId);
+  const [attaching, setAttaching] = useState(false);
   const {
     editorActions,
     paperClients,
@@ -1965,14 +1964,15 @@ export function EstimateEditPage() {
         }}
         saveControl={saveControl}
         onCreateInlineClient={createInlineClient}
-        renderAttachments={(onUploadingChange) => (
+        attaching={attaching}
+        attachmentsSlot={
           <DocumentAttachments
             kind="estimate"
             sourceId={estimateId}
-            onUploadingChange={onUploadingChange}
+            onUploadingChange={setAttaching}
             compact
           />
-        )}
+        }
       />
 
       {pendingSendDoc && (

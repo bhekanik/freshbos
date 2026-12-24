@@ -1183,7 +1183,9 @@ export interface PaperDocumentEditorProps {
   /** "edit" changes the page title from "New …" to "Edit …". */
   mode?: "new" | "edit";
   /** The document's Attachments section (pages/documents/attachments.tsx), under Notes and Terms. */
-  renderAttachments?: (onUploadingChange: (uploading: boolean) => void) => ReactNode;
+  attachmentsSlot?: ReactNode;
+  /** A file is uploading in `attachmentsSlot`: Save and Send wait for it. */
+  attaching?: boolean;
   /**
    * Invoices: "Add Unbilled Time & Expenses" next to "Add a Line" (pages/documents/unbilled-import.tsx).
    * Gets the chosen client, the currency and the lines; `addLines` puts the picked lines on the invoice.
@@ -1259,7 +1261,8 @@ export function PaperDocumentEditor({
   onSend,
   onCreateInlineClient,
   mode = "new",
-  renderAttachments,
+  attachmentsSlot,
+  attaching = false,
   renderUnbilledImport,
   heading,
   recurringTemplate = false,
@@ -1284,7 +1287,6 @@ export function PaperDocumentEditor({
   const [submittingNow, setSubmittingNow] = useState(false);
   const busy = saving || submittingNow;
   const lock = useLockWhileSaving(busy);
-  const [attaching, setAttaching] = useState(false);
   // Images on their way into a proposal's sections: each section uploads its own.
   const [imageUploads, setImageUploads] = useState(0);
   const uploading = attaching || imageUploads > 0;
@@ -1535,7 +1537,7 @@ export function PaperDocumentEditor({
   // Online payments and language per document have no effect anywhere yet, so the editor doesn't
   // offer them (reminders and late fees are in the settings panel). Saved values are kept as-is on
   // save. `attachments` is the list of names saved on imported documents; real attachments come
-  // through `renderAttachments`.
+  // through `attachmentsSlot`.
   const paymentRemindersEnabled = initialData?.paymentRemindersEnabled ?? true;
   const lateFeesEnabled = initialData?.lateFeesEnabled ?? false;
   const [openSettingAccordion, setOpenSettingAccordion] = useState<string | null>("style");
@@ -3341,7 +3343,7 @@ export function PaperDocumentEditor({
             </div>
           </div>
 
-          {renderAttachments?.(setAttaching)}
+          {attachmentsSlot}
 
           {/* Attachment names saved on imported documents (the files themselves weren't imported) */}
           {attachments.length > 0 ? (
