@@ -3,7 +3,11 @@
 import { fromMinor, toMinor } from "../../../shared/business";
 import { moneyDecimals } from "../../../shared/money";
 import { tabUrl } from "../../lib/tab-business";
-import { defaultRemindersSettings, normalizeReminders } from "../../../shared/late-payments";
+import {
+  defaultRemindersSettings,
+  isLateFeeLine,
+  normalizeReminders,
+} from "../../../shared/late-payments";
 import type { LateReminder } from "../../../shared/late-payments";
 import { computeDocumentTotals } from "./totals";
 import type { TotalsLine } from "./totals";
@@ -143,14 +147,16 @@ function lineTaxes(l: BadDebtSourceLine): { key: string; taxes: LineTaxes } {
   };
 }
 
+type TaxGroup = { taxes: LineTaxes; lateFee: boolean; lines: BadDebtSourceLine[] };
+
 /** The invoice's lines grouped by how they're taxed (late fees included: their tax is charged too). */
-function taxGroups(
-  lines: BadDebtSourceLine[],
-): Array<{ taxes: LineTaxes; lines: BadDebtSourceLine[] }> {
-  const groups = new Map<string, { taxes: LineTaxes; lines: BadDebtSourceLine[] }>();
+function taxGroups(lines: BadDebtSourceLine[], lateFeesApart: boolean): TaxGroup[] {
+  const groups = new Map<string, TaxGroup>();
   for (const l of lines) {
-    const { key, taxes } = lineTaxes(l);
-    const g = groups.get(key) ?? { taxes, lines: [] };
+    const lateFee = lateFeesApart && isLateFeeLine(l);
+    const { key: taxKey, taxes } = lineTaxes(l);
+    const key = `${lateFee} ${taxKey}`;
+    const g = groups.get(key) ?? { taxes, lateFee, lines: [] };
     g.lines.push(l);
     groups.set(key, g);
   }
@@ -165,6 +171,8 @@ function taxGroups(
  * - Lines that all share one tax: one Bad Debt line with that tax, for the unpaid amount.
  * - Lines taxed differently (a taxed late fee on untaxed work, say) and nothing paid: one Bad Debt
  *   line per tax, each reversing that tax's lines, so every tax nets to zero.
+ * - A late fee on a discounted invoice, and nothing paid: the fee is reversed by its own line, also
+ *   marked as a late fee, because the discount applies to neither.
  *
  * Null when no such lines can: different taxes with part paid (which tax the payment covered is the
  * owner's call), a fixed-amount discount, or rounding that skips the amount paid.
@@ -186,9 +194,10 @@ export function badDebtLines(
   const targetMinor = units(opts.paid);
   const writeOffMinor = totalOf([]) - targetMinor;
   if (writeOffMinor <= 0) return null;
-  const groups = taxGroups(lines)
-    .map(({ taxes, lines }) => ({
+  const groups = taxGroups(lines, discountPercent > 0 && targetMinor <= 0)
+    .map(({ taxes, lateFee, lines }) => ({
       taxes,
+      lateFee,
       minor: units(computeDocumentTotals(lines, { currency }).subtotal),
     }))
     .filter((g) => g.minor !== 0);
@@ -204,7 +213,7 @@ export function badDebtLines(
     const first = units(draft[0].rate);
     for (let step = 0; step <= 20; step++) {
       for (const minor of step === 0 ? [first] : [first - step, first + step]) {
-        const tried = [line(minor, lineTaxes(draft[0]).taxes), ...draft.slice(1)];
+        const tried = [{ ...draft[0], rate: fromMinor(minor, decimals) }, ...draft.slice(1)];
         if (totalOf(tried) === targetMinor) return tried;
       }
     }
@@ -223,7 +232,9 @@ export function badDebtLines(
     return landed([line(Math.round(-writeOffMinor / factor), taxes)]);
   }
   // Reverse the actual rounded subtotals, largest first, even with a percentage discount.
-  const reversals = groups.sort((a, b) => b.minor - a.minor).map((g) => line(-g.minor, g.taxes));
+  const reversals = groups
+    .sort((a, b) => b.minor - a.minor)
+    .map((g) => ({ ...line(-g.minor, g.taxes), ...(g.lateFee ? { lateFee: true } : {}) }));
   return landed(reversals);
 }
 

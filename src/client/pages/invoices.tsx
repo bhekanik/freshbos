@@ -2571,7 +2571,7 @@ export function InvoiceDetailPage() {
       !window.confirm(
         badDebt.length === 1
           ? `Write off ${amount} as bad debt? A "Bad Debt" line of ${amount} is added, and the invoice is settled.`
-          : `Write off ${amount} as bad debt? A "Bad Debt" line is added for each tax on the invoice, so no tax is left charged, and the invoice is settled.`,
+          : `Write off ${amount} as bad debt? ${badDebt.length} "Bad Debt" lines are added, so no tax is left charged, and the invoice is settled.`,
       )
     )
       return;
