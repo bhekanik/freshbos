@@ -276,6 +276,17 @@ describe("an account from a FreshBooks import (#1272)", () => {
     expect(expenseCount()).toBe(3);
   });
 
+  it("doesn't reuse a charge when the file also contains the date with day and month swapped", async () => {
+    importExpenses([1, "20.00", "2026-11-05"]);
+    const file = "05/11/2026,Vendor 1,-20.00\n11/05/2026,Vendor 1,-20.00\n";
+    expect(await intoIt(file)).toMatchObject({
+      skippedDuplicatesCount: 1,
+      skippedPossibleDuplicatesCount: 0,
+      createdExpensesCount: 1,
+    });
+    expect(await intoIt(file)).toMatchObject({ importedTransactionsCount: 0 });
+  });
+
   it("keeps a different currency even when the vendor, date and number match", async () => {
     importExpenses([1, "20.00", "2026-11-05"]);
     const result = await importCsv(

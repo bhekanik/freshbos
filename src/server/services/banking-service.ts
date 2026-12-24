@@ -1577,26 +1577,35 @@ function parseStatement(
 
   // Lines of the account that a row of the file is already the same as.
   const taken = new Set<string>();
+  function takeMatch(row: ParsedStatementTransaction, date: string) {
+    const sig = statementSignature(
+      date,
+      row.amount,
+      row.merchant || row.description,
+      row.currencyCode,
+    );
+    const matches = existingBySig.get(sig);
+    let match = matches?.pop();
+    while (match?.txId && taken.has(match.txId)) match = matches?.pop();
+    if (match?.txId) taken.add(match.txId);
+    return match;
+  }
   // Reserve IDs first: a longer download may put an identical new row before a known one.
   function matchRemaining(rows: ParsedStatementTransaction[]) {
     for (const row of rows) {
       if (row.isDuplicate || row.matchedExpenseSourceId) continue;
-      const sig = statementSignature(
-        row.date,
-        row.amount,
-        row.merchant || row.description,
-        row.currencyCode,
-      );
-      const matches = existingBySig.get(sig);
-      let match = matches?.pop();
-      while (match?.txId && taken.has(match.txId)) match = matches?.pop();
+      const match = takeMatch(row, row.date);
       if (!match) continue;
       row.matchedExpenseSourceId = match.expId ?? null;
       if (match.txId) {
-        taken.add(match.txId);
         row.isDuplicate = true;
         row.possibleDuplicateOf = null;
       }
+    }
+    // An exact match elsewhere in the file takes priority over a swapped date.
+    for (const row of rows) {
+      if (row.possibleDuplicateOf && !takeMatch(row, row.possibleDuplicateOf)?.txId)
+        row.possibleDuplicateOf = null;
     }
     markImportedExpenses(rows, importedLines, taken);
   }
@@ -1753,7 +1762,6 @@ function parseStatement(
       byMadeUpId(fitId, isCharge, rowCurrency) ?? byMadeUpId(legacyFitId, isCharge, rowCurrency);
     // Read the other way by an import of another file, or by an older version.
     const swapped = dupMatch?.txId ? null : otherReading(row.rawDate, date);
-    const swappedSig = statementSignature(swapped, amount, merchant || description, rowCurrency);
 
     if (dupMatch?.txId) taken.add(dupMatch.txId);
     madeUpFitIds?.add(transactions.length);
@@ -1768,7 +1776,7 @@ function parseStatement(
       trnType: isCharge ? "DEBIT" : "CREDIT",
       ...cat,
       isDuplicate: Boolean(dupMatch?.txId),
-      possibleDuplicateOf: swapped && existingBySig.get(swappedSig)?.[0]?.txId ? swapped : null,
+      possibleDuplicateOf: swapped,
       isOppositeImported: oppositeImported(date, amount, merchant || description, rowCurrency),
       matchedExpenseSourceId: dupMatch?.expId ?? null,
     });
