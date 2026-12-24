@@ -7,6 +7,7 @@ import {
   otherIncomeTaxesOf,
   parseOtherIncomeCsv,
   pastOtherIncomeSources,
+  taxSlotsForNewAmount,
 } from "./other-income";
 
 // #362 (reported by tommyent): the Other Income form against FreshBooks' "How do I track other income?".
@@ -133,6 +134,19 @@ describe("parseOtherIncomeCsv", () => {
       "Line 5: the tax can't be more than the amount, which includes it",
     ]);
     expect(parseOtherIncomeCsv([], opts).problems).toEqual(["No rows found in the CSV"]);
+  });
+});
+
+describe("taxSlotsForNewAmount", () => {
+  it("lets a tax worked out from its rate follow the amount, and keeps one typed by hand", () => {
+    const slot = (amount: string) => ({ name: "Sales Tax", percent: "10", amount });
+    expect(taxSlotsForNewAmount([slot("10.00")], ["10.00"])).toEqual([slot("")]);
+    expect(taxSlotsForNewAmount([slot("7.25")], ["10.00"])).toEqual([slot("7.25")]);
+    // No rate to work it out from.
+    expect(taxSlotsForNewAmount([slot("10.00"), slot("")], [null, null])).toEqual([
+      slot("10.00"),
+      slot(""),
+    ]);
   });
 });
 

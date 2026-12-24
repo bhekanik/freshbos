@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { enableStripe, MOCK_STRIPE, NO_MOCK_STRIPE, payOnline } from "./stripe-helpers";
-import { api, create, createClient, createInvoice, expect, test } from "./helpers";
+import { api, create, createClient, createInvoice, expect, test, today, uniq } from "./helpers";
 
 async function invoiceRow(page: Page, id: string) {
   return (await api(page, "GET", `/api/resources/invoices/${id}`)).data;
@@ -266,4 +266,36 @@ test("the refund form says when its amounts may be old, and why a refund was ref
   await expect(page.locator(".toast-wrap")).toContainText(inProgress);
   await expect(dialog.getByText("Full Refund ($125.00)")).toBeVisible();
   await expect(notice).toBeHidden();
+});
+
+test("an other income entry's tax follows a new amount, unless it was typed by hand", async ({
+  page,
+}) => {
+  const tax = uniq("Sales Tax");
+  await create(page, "taxes", { name: tax, amount: "10" });
+  for (const [recorded, saved] of [
+    ["10.00", "20.00"],
+    ["7.25", "7.25"],
+  ]) {
+    const source = uniq("Example Shop");
+    const entry = await create(page, "otherIncomes", {
+      sourceName: source,
+      amount: "110.00",
+      currencyCode: "USD",
+      date: today(),
+      taxes: [{ name: tax, percent: "10", amount: recorded }],
+    });
+    await page.goto("/payments");
+    await page.getByRole("tab", { name: "Other Income" }).click();
+    const row = page.getByRole("row", { name: new RegExp(source) });
+    await row.hover();
+    await row.getByRole("button", { name: "Edit" }).click();
+    const form = page.locator(".card", { hasText: "Edit Other Income" }).last();
+    await form.getByRole("textbox", { name: "Amount (USD)", exact: true }).fill("220");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toBeHidden();
+    const { data } = await api(page, "GET", `/api/resources/otherIncomes/${entry.sourceId}`);
+    expect(data.amount).toBe("220.00");
+    expect(data.taxesJson[0].amount).toBe(saved);
+  }
 });
