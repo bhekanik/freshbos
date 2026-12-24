@@ -5,6 +5,7 @@ import { createTestApp, TEST_OWNER } from "./test-utils";
 import { runReport } from "./repositories/reports";
 
 import { importDomainRecord } from "../importers";
+import { copiedInvoiceSettings, copyLines } from "../client/pages/documents/line-taxes";
 import {
   creditDraftToApiLines,
   creditNoteToDrafts,
@@ -325,6 +326,23 @@ it("credits an invoice whose line IDs sort differently from the import", async (
   ]);
   const credit = await create("creditNotes", { invoiceSourceId: "3" });
   expect(credit.amount).toBe("21.21");
+});
+
+it("duplicates invoices and credits with their original tax rounding", async () => {
+  importDocument("invoices", 2121, [line(1010, gst), line(1010, gst)]);
+  const invoice = await api("GET", "resources/invoices/3");
+  const fromForm = await create("invoices", {
+    ...copiedInvoiceSettings(invoice, invoice.rawJson),
+    lines: copyLines(invoice.rawJson.lines),
+  });
+  const copy = await api("POST", "resources/invoices/3/actions/duplicate", {});
+  const credit = await create("creditNotes", { invoiceSourceId: "3" });
+  const copyCredit = await api(
+    "POST",
+    `resources/creditNotes/${credit.sourceId}/actions/duplicate`,
+    {},
+  );
+  expect([fromForm.amount, copy.amount, copyCredit.amount]).toEqual(["21.21", "21.21", "21.21"]);
 });
 
 it("reads the taxes of an imported credit note as rates, not dollars", () => {

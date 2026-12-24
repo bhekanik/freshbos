@@ -8298,6 +8298,7 @@ function createTypedResourceImpl(
         compoundTaxes(db),
         true,
         currency,
+        body.taxRoundedOnce === true,
       );
       const reqStatus = String(
         body.status ?? body.v3Status ?? body.displayStatus ?? "draft",
@@ -15509,8 +15510,12 @@ function executeSyncResourceAction(
             : "Prepayments can't be duplicated: each one is money received once. Record a new prepayment instead.",
         };
 
+      const taxRoundedOnce =
+        (resource === "invoices" || resource === "creditNotes") &&
+        isTaxRoundedOnce(orig.lines as StoredTaxLine[], orig.amount, str(orig.currencyCode));
       if (resource === "invoices") {
         const dup = createTypedResource(db, "invoices", {
+          taxRoundedOnce,
           clientSourceId: orig.clientSourceId,
           currencyCode: orig.currencyCode,
           description: orig.description,
@@ -15553,6 +15558,7 @@ function executeSyncResourceAction(
       if (resource === "creditNotes") {
         const origLines = linesCopied(orig.lines, { keepProject: true });
         const dup = createTypedResource(db, "creditNotes", {
+          taxRoundedOnce,
           clientSourceId: orig.clientSourceId,
           creditType: orig.creditType,
           currencyCode: orig.currencyCode,

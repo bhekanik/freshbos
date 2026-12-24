@@ -6,6 +6,8 @@ import {
   normalizeReminders,
 } from "../../../shared/late-payments";
 import { currencyMinor, formatCurrencyMinor } from "../../../shared/money";
+import { isTaxRoundedOnce } from "../../../shared/tax-rounding";
+import type { InvoiceRow } from "../../lib/api";
 
 // Per-line tax fields. Lines carry up to two taxes. The rate is a percent and is stored explicitly in
 // taxPercentN / taxRateN. taxAmountN follows the FreshBooks line convention (also a percent) and is only
@@ -181,13 +183,11 @@ export function copiedDocumentFields(
  * rather than picking up the client's or Settings' defaults). A setting the original never chose is left
  * out, so the copy takes the default as the original did.
  */
-export function copiedInvoiceSettings(
-  row: { lateRemindersJson?: unknown; lateFeeJson?: unknown },
-  raw: Raw,
-): Raw {
+export function copiedInvoiceSettings(row: Partial<InvoiceRow>, raw: Raw): Raw {
   const reminders = raw.late_reminders !== undefined ? raw.late_reminders : row.lateRemindersJson;
   const lateFee = raw.late_fee !== undefined ? raw.late_fee : row.lateFeeJson;
   return {
+    ...(isTaxRoundedOnce(row.lines, row.amount, row.currencyCode) ? { taxRoundedOnce: true } : {}),
     ...(typeof raw.onlinePaymentsEnabled === "boolean"
       ? { onlinePaymentsEnabled: raw.onlinePaymentsEnabled }
       : {}),
