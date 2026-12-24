@@ -2134,7 +2134,7 @@ export const action = defineOp({
       // The next retainer period, invoiced now (src/server/recurring/retainers.ts).
       const { early } = input.body as { early?: unknown };
       const result = await generateRetainerInvoice(
-        { db: ctx.db, sqlite: ctx.sqlite },
+        { db: ctx.db, sqlite: ctx.sqlite, recordEvent: ctx.services.recordEvent },
         input.sourceId,
         { early },
       );

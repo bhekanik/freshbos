@@ -113,9 +113,13 @@ describe("a retainer period whose invoice fails once", () => {
 
 describe("an invoice cut off while it was being emailed", () => {
   for (const kind of ["recurring", "retainer"] as const) {
-    it.each([1, 2])(
-      `counts %i ${kind} invoices and reports the interrupted email once`,
-      async (count) => {
+    it.each([
+      { count: 1, recovery: "alarm" },
+      { count: 2, recovery: "alarm" },
+      { count: 1, recovery: "manual" },
+    ])(
+      `${kind} $recovery recovery counts the batch ($count) and reports the interrupted email once`,
+      async ({ count, recovery }) => {
         vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-28T12:00:00Z") });
         const { t, deps, client, sent, mail, bell, ownerMail, restarted } = await setup();
         const now = await restarted();
@@ -148,8 +152,18 @@ describe("an invoice cut off while it was being emailed", () => {
         const first = step(now);
         await vi.waitFor(() => expect(sent).toHaveLength(1));
 
-        // The Worker stopped there, and runs the step again.
+        // The Worker stopped there. The owner may try again before the next alarm.
         const later = await restarted();
+        const table = kind === "recurring" ? schema.recurringProfiles : schema.retainers;
+        if (recovery === "manual") {
+          const id = t.db.select().from(table).get()!.sourceId;
+          const action =
+            kind === "recurring"
+              ? `recurringProfiles/${id}/actions/generate_now`
+              : `retainers/${id}/actions/generate_invoice`;
+          const res = await t.request("POST", `/api/resources/${action}`, {});
+          expect(res.json.error).toMatch(/already (issued|invoiced)/);
+        }
         await step(later);
         await step(later);
         const invoices = t.db.select().from(schema.invoices).all();
@@ -157,7 +171,6 @@ describe("an invoice cut off while it was being emailed", () => {
         expect(invoices).toHaveLength(count);
         expect(sent).toHaveLength(1);
         // It counts toward the number of invoices the template or retainer makes.
-        const table = kind === "recurring" ? schema.recurringProfiles : schema.retainers;
         expect(
           any(t.db.select().from(table).get()!.rawJson)[
             kind === "recurring" ? "occurrences_to_date" : "occurrences"

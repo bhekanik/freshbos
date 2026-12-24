@@ -195,7 +195,7 @@ function feeLine(r: Retainer, periodStart: string, periodEnd: string) {
 
 /** Creates the invoice for one period of a retainer. Idempotent per (retainer, period start). */
 async function issuePeriod(
-  deps: Deps,
+  deps: Deps & { recordEvent?: RecordEvent },
   r: Retainer,
   periodStart: string,
   opts: { send: boolean; invoiceDate?: string; recordEvent?: RecordEvent; issuedBefore?: number },
@@ -218,7 +218,7 @@ async function issuePeriod(
       deps,
       made?.invoiceSourceId ?? undefined,
       { retainerSourceId: r.sourceId },
-      opts.recordEvent,
+      opts.recordEvent ?? deps.recordEvent,
     );
     return { ...base, skipped: "already-issued", recoveredCount };
   }
@@ -492,7 +492,7 @@ function loadRetainer(db: DatabaseClient, sourceId: string): Retainer | undefine
  * retainer on. Refuses a period that hasn't started yet unless `early: true`.
  */
 export async function generateRetainerInvoice(
-  deps: Deps,
+  deps: Deps & { recordEvent?: RecordEvent },
   sourceId: string,
   body: { early?: unknown },
   today = businessToday(loadReportBusinessInfo(deps.db)),
@@ -516,7 +516,7 @@ export async function generateRetainerInvoice(
   const issued = await issuePeriod(deps, r, periodStart, { send: false, invoiceDate: today });
   const nextStart = issued.periodEnd;
   // Already issued (say by the alarm a moment ago): move on so the next call bills the next period.
-  advance(deps.db, r, nextStart, issued.invoiceSourceId ? 1 : 0, null);
+  advance(deps.db, r, nextStart, issuedCount([issued]), null);
   if (!issued.invoiceSourceId)
     return {
       ok: false,

@@ -757,6 +757,8 @@ export function reportCutOff(
     ...source,
     invoiceSourceId,
     interrupted: true,
+    // A repeat click only discovered the interruption. The member still needs the notice.
+    userSourceId: null,
     message:
       "BosBooks was interrupted while sending it, so it isn't known whether the client got the email.",
   });
@@ -1196,6 +1198,9 @@ export async function generateNow(
     locale,
     recordEvent,
   });
+  // A repeat click can discover the interrupted delivery before the alarm does.
+  if (!result.skipped || result.recoveredCount)
+    advanceGenerated(deps, profile, today, result.recoveredCount || 1);
   if (result.skipped)
     throw Object.assign(new Error("An invoice was already issued from this template today"), {
       status: 409,
@@ -1203,6 +1208,11 @@ export async function generateNow(
       // the editor's "issue it now" (#574), and the editor then opens that invoice instead.
       details: alreadyIssuedToday(deps.sqlite, profileSourceId, today),
     });
+  return result;
+}
+
+function advanceGenerated(deps: Deps, profile: Profile, today: string, count: number) {
+  const profileSourceId = profile.sourceId;
   // Counts as one of the template's invoices. When the next issue date is today, this is that run,
   // so the schedule moves on to the next date. When it is already past (a template dated in the past,
   // or paused through its dates), this invoice stands in for those missed dates too: the schedule
@@ -1212,7 +1222,7 @@ export async function generateNow(
   // it, while this invoice was emailed or charged.
   const now = profileRow(deps.db, profileSourceId) ?? profile;
   const raw = isRecord(now.rawJson) ? now.rawJson : {};
-  const issued = (now.occurrences ?? 0) + 1;
+  const issued = (now.occurrences ?? 0) + count;
   const total = now.totalOccurrences ?? 0;
   const finished = total > 0 && issued >= total;
   const anchorDay = Number(raw.anchor_day) || parseISO(now.nextDate ?? "")?.d;
@@ -1227,12 +1237,12 @@ export async function generateNow(
     .set({
       occurrences: issued,
       nextDate: finished ? null : next,
+      rawJson: { ...raw, occurrences_to_date: issued, next_date: finished ? null : next },
       status: finished ? "completed" : now.status,
     })
     .where(eq(recurringProfiles.sourceId, profileSourceId))
     .run();
   if (finished) recordRecurringHistory(deps.db, [profileSourceId], today);
-  return result;
 }
 
 export function getInvoiceFor(db: DatabaseClient, invoiceSourceId: string) {
