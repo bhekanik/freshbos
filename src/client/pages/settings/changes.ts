@@ -36,6 +36,9 @@ export function settingsToSave(
     if (changes[secret]) withShown(fields);
   if (confirmSending) withShown(EMAIL_SENDING);
   // None is saved yet: the one on the page is the browser's.
-  if (form.timezoneSet === false) withShown(["timezone"]);
+  if (form.timezoneSet === false && changes.timezone === undefined) {
+    changes.timezone = form.timezone;
+    changes.timezoneIfUnset = true;
+  }
   return changes;
 }

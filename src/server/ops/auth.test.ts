@@ -32,6 +32,20 @@ async function inviteMember(role = "employee", email = "sam@example.com") {
 }
 
 describe("auth endpoints", () => {
+  it("uses the browser time zone only until the person or business has one", async () => {
+    const app = await setupOwner();
+    await app.request("PUT", "/api/auth/profile", { timezone: "" });
+    const fallback = { timezone: "Asia/Tokyo", timezoneIfUnset: true };
+    const profile = await app.request("PUT", "/api/auth/profile", fallback);
+    expect(profile.json.user.timezone).toBe("Asia/Tokyo");
+    for (const path of ["/api/auth/profile", "/api/settings/business"]) {
+      await app.request("PUT", path, { timezone: "Europe/London" });
+      const saved = await app.request("PUT", path, fallback);
+      expect(saved.json.data.timezone).toBe("Europe/London");
+      expect(saved.json.data).not.toHaveProperty("timezoneIfUnset");
+    }
+  });
+
   it("serves the session for anonymous and signed-in users without secrets", async () => {
     t = createTestApp();
     const anon = await t.request("GET", "/api/auth/session");

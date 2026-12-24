@@ -72,7 +72,9 @@ describe("settingsToSave", () => {
     expect(settingsToSave(business, { ...business, name: "Acme" })).toEqual({
       name: "Acme",
       timezone: "Europe/London",
+      timezoneIfUnset: true,
     });
+    expect(settingsToSave(business, { ...business, timezone: "UTC" })).toEqual({ timezone: "UTC" });
     const saved = { ...business, timezoneSet: true };
     expect(settingsToSave(saved, { ...saved, name: "Acme" })).toEqual({ name: "Acme" });
   });

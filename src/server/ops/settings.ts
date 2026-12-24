@@ -675,6 +675,12 @@ export const updateSection = defineOp({
     }
     // The section before the change, for the audit log's before and after (secrets redacted).
     const beforeAll = readSettings(ctx.db) as Record<string, unknown>;
+    if (section === "business" && !Array.isArray(body) && "timezoneIfUnset" in body) {
+      const { timezoneIfUnset, ...fields } = body;
+      if (timezoneIfUnset && isRecord(beforeAll.business) && beforeAll.business.timezone)
+        delete fields.timezone;
+      body = fields;
+    }
     const before = redactSettings(Object.hasOwn(beforeAll, section) ? beforeAll[section] : {});
     // A default flat late fee with more decimals than the base currency keeps is refused (#804).
     if (section === "reminders" && !Array.isArray(body)) {

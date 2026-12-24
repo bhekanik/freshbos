@@ -3565,10 +3565,22 @@ export function ProfileSection({ hasPassword = true }: { hasPassword?: boolean }
     }
     setSavingProfile(true);
     try {
-      const saved = await sendJson<{ pendingEmail?: string | null }>("/api/auth/profile", "PUT", {
-        ...changedFields(opened, edited),
-        ...(emailChanging ? { currentPassword: emailPassword } : {}),
-      });
+      const saved = await sendJson<{ pendingEmail?: string | null; user?: SessionUserInfo }>(
+        "/api/auth/profile",
+        "PUT",
+        {
+          ...changedFields(opened, edited),
+          ...(!opened.timezone && edited.timezone === browserTimeZone()
+            ? { timezoneIfUnset: true }
+            : {}),
+          ...(emailChanging ? { currentPassword: emailPassword } : {}),
+        },
+      );
+      const timezone = saved?.user?.timezone;
+      if (timezone && timezone !== edited.timezone) {
+        setProfile((p) => (p.timezone === profile.timezone ? { ...p, timezone } : p));
+        edited.timezone = timezone;
+      }
       setOpened(saved?.pendingEmail ? { ...edited, email: opened.email } : edited);
       await qc.invalidateQueries({ queryKey: ["settings", "session-user"] });
       await qc.invalidateQueries({ queryKey: ["auth-session"] });

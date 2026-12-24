@@ -1030,6 +1030,7 @@ export const ProfileUpdateInput = z.object({
   lastName: optText(100),
   phone: optText(40),
   timezone: optText(64),
+  timezoneIfUnset: z.boolean().optional(),
   language: optText(35),
   username: optText(60),
   jobTitle: optText(100),
@@ -1103,6 +1104,7 @@ export const updateProfile = defineOp({
     }
     let updated: TeamMemberRecord;
     try {
+      if (body.timezoneIfUnset && toSessionUser(ctx.services, me).timezone) delete updates.timezone;
       updated = updateTeamMemberRecord(db, auth.userSourceId, updates);
     } catch (err) {
       // Validation (email taken) shows its message; anything else is logged and hidden.
