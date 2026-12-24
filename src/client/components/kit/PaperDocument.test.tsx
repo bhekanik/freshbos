@@ -236,27 +236,30 @@ describe("trackSave (unsaved changes, follow-up on #540)", () => {
   it("keeps changes unsaved until success, then lets the save navigate away", async () => {
     const saved = { current: "a" as string | null };
     let onLeave: string | null = null;
-    await trackSave(saved, "b", async () => {
+    const current = { current: "b" };
+    await trackSave(saved, current, async () => {
       expect(saved.current).toBe("a");
+      // A tax created just before the save arrives during it.
+      current.current = "c";
       return () => {
         onLeave = saved.current;
       };
     });
-    expect(onLeave).toBe("b");
-    expect(saved.current).toBe("b");
+    expect(onLeave).toBe("c");
+    expect(saved.current).toBe("c");
   });
 
   it("keeps the changes unsaved when the save fails and the handler returns false", async () => {
     const saved = { current: "a" as string | null };
     // The page's handler caught a 500, showed "Couldn't save the invoice" and stayed.
-    await trackSave(saved, "b", async () => false);
+    await trackSave(saved, { current: "b" }, async () => false);
     expect(saved.current).toBe("a");
   });
 
   it("keeps the changes unsaved when the save throws", async () => {
     const saved = { current: null as string | null };
     await expect(
-      trackSave(saved, "b", async () => {
+      trackSave(saved, { current: "b" }, async () => {
         throw new Error("500");
       }),
     ).rejects.toThrow("500");

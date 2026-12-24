@@ -215,6 +215,33 @@ test("an invoice waits for a client that is still being added", async ({ page })
   await expect(page.getByRole("main")).toContainText(added);
 });
 
+test("a tax that arrives during Save doesn't leave the invoice editor locked", async ({ page }) => {
+  const client = await createClient(page);
+  await page.goto("/invoices/new");
+  await pickClient(page, client.organization);
+  await page.getByPlaceholder("Item name").first().fill("Consulting");
+  await page.getByLabel("Tax", { exact: true }).first().selectOption({ label: "+ Create Tax" });
+  const dialog = page.getByRole("dialog", { name: "Create Tax" });
+  await dialog.getByLabel(/name/i).first().fill(uniq("Tax"));
+  await dialog
+    .getByLabel(/rate|percent/i)
+    .first()
+    .fill("5");
+  const creating = holdSave(page, "POST", "/api/resources/taxes");
+  await dialog.getByRole("button", { name: "Create Tax" }).click();
+  const tax = await creating;
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  const saving = holdSave(page, "POST", "/api/resources/invoices");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const save = await saving;
+  await tax.continue();
+  await expect(page.locator(".ui-paper-tax-select select").first()).not.toHaveValue("");
+  const questions = stayOnPage(page);
+  await save.continue();
+  await expect(page).toHaveURL(/\/invoices\/\d+$/);
+  expect(questions).toEqual([]);
+});
+
 test("a client form takes no typing while it saves, and is as it was when the save fails", async ({
   page,
 }) => {

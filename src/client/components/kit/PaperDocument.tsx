@@ -1139,15 +1139,19 @@ export interface TaxOption {
 /** False when nothing was saved, or a navigation to run once the leave guard knows it saved. */
 export type SaveOutcome = void | boolean | (() => void | Promise<void>);
 
-/** Keep asking before leaving during a slow save and after a failure (#540, #1288). */
+/**
+ * Keep asking before leaving during a slow save and after a failure (#540, #1288). Once saved, the
+ * document on screen counts as saved, also when something arrived while the editor was locked: the
+ * save's own navigation must not ask, because staying would leave the editor locked for good.
+ */
 export async function trackSave(
   savedKey: { current: string | null },
-  currentKey: string,
+  currentKey: { current: string },
   fn: () => SaveOutcome | Promise<SaveOutcome>,
 ): Promise<void> {
   const outcome = await fn();
   if (outcome === false) return;
-  savedKey.current = currentKey;
+  savedKey.current = currentKey.current;
   if (typeof outcome === "function") await outcome();
 }
 
@@ -1293,7 +1297,7 @@ export function PaperDocumentEditor({
     submitting.current = true;
     setSubmittingNow(true);
     try {
-      await trackSave(savedKey, currentKey.current, fn);
+      await trackSave(savedKey, currentKey, fn);
     } finally {
       submitting.current = false;
       setSubmittingNow(false);
