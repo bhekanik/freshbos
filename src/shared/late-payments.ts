@@ -14,7 +14,7 @@
  */
 import { computeDocumentMath } from "./document-math";
 import type { DocumentMathLine } from "./document-math";
-import { moneyAmountProblem, moneyScale, parseMinor, percentOfMinor } from "./money";
+import { moneyAmountProblem, percentOfMinor, roundedCurrencyMinor } from "./money";
 
 export const MAX_REMINDERS = 3;
 export const MAX_REMINDER_DAYS = 365;
@@ -366,7 +366,7 @@ export function lateFeeMinor(
   /** The invoice's currency: amounts are at its scale (thousandths for KWD, moneyScale). */
   currency?: string | null,
 ): number {
-  if (fee.type === "flat") return Math.max(0, parseMinor(fee.value, moneyScale(currency)));
+  if (fee.type === "flat") return Math.max(0, roundedCurrencyMinor(fee.value, currency));
   const base = fee.calculation_type === "total" ? amounts.totalMinor : amounts.outstandingMinor;
-  return Math.max(0, percentOfMinor(Math.max(0, base), fee.value));
+  return Math.max(0, percentOfMinor(Math.max(0, base), fee.value, currency));
 }

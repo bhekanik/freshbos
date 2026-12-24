@@ -82,6 +82,7 @@ import {
   currencyMinor,
   formatCurrencyMinor,
   moneyText,
+  percentOfMinor,
   roundMinorToCurrency,
   settleAmountText,
   storedMoney,
@@ -1624,17 +1625,14 @@ export function ExpensesPage({ openExpenseId }: { openExpenseId?: string } = {})
                     return formatCurrencyMinor(0, taxCurrency);
                   // Tax-inclusive: tax = amount * rate / (100 + rate). Pre-tax: tax = amount * rate / 100.
                   // In the currency's minor units: fils for KWD (#601).
-                  const divisor = newTaxInclusive ? 100 + t.percent : 100;
-                  return moneyText(
-                    formatCurrencyMinor(
-                      roundMinorToCurrency(
-                        Math.round((currencyMinor(amt, taxCurrency) * t.percent) / divisor),
+                  const base = currencyMinor(amt, taxCurrency);
+                  const tax = newTaxInclusive
+                    ? roundMinorToCurrency(
+                        Math.round((base * t.percent) / (100 + t.percent)),
                         taxCurrency,
-                      ),
-                      taxCurrency,
-                    ),
-                    taxCurrency,
-                  );
+                      )
+                    : percentOfMinor(base, t.percent, taxCurrency);
+                  return moneyText(formatCurrencyMinor(tax, taxCurrency), taxCurrency);
                 })()}
                 value={newTaxAmount}
                 onValueChange={(_, text) => setNewTaxAmount(text)}

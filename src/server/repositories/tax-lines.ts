@@ -140,6 +140,7 @@ export function invoiceLineBasesMinor(
       discountable: isDiscountableLine(l),
     })),
     minorIn(invoiceAmount, currency) - taxMinor,
+    currency,
   );
 }
 

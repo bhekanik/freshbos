@@ -162,7 +162,7 @@ export function billLineTaxesMinor(
     }
     const rate = taxOption(name, taxes)?.percent;
     const base = step === 1 && compounded ? amount + out[order[0]] : amount;
-    out[i] = rate ? roundMinorToCurrency(percentOfMinor(base, rate), currency) : 0;
+    out[i] = percentOfMinor(base, rate, currency);
   }
   return out;
 }

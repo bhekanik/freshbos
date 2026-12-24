@@ -255,7 +255,7 @@ function invoiceListRows(ctx: OpContext): InvoiceListRow[] {
         (select r.profile_source_id from ${recurringRuns} r where r.invoice_source_id = ${invoices.sourceId} limit 1),
         cast(${json("$.recurring_profile_source_id")} as text))`,
       depositPercent: sql<unknown>`coalesce(${json("$.depositPercent")}, ${json("$.deposit_percentage")}, ${json("$.deposit_percent")})`,
-      depositAmount: sql<unknown>`coalesce(${json("$.depositAmount")}, ${json("$.deposit_amount")})`,
+      depositAmount: sql<unknown>`coalesce(${json("$.depositAmount")}, ${json("$.deposit_amount.amount")}, ${json("$.deposit_amount")})`,
       rawOrganization: sql<unknown>`coalesce(nullif(trim(${json("$.current_organization")}), ''), nullif(trim(${json("$.organization")}), ''))`,
     })
     .from(invoices)

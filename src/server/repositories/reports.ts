@@ -133,7 +133,7 @@ import {
   toThousandths,
 } from "../../shared/money";
 import { stripeConvertedFeeNote } from "../../shared/gateway-amounts";
-import { spreadDiscountMinor } from "../../shared/document-math";
+import { documentLineBasesMinor, spreadDiscountMinor } from "../../shared/document-math";
 import { comparisonPeriod, mergeComparisonRows, parseCompareMode } from "./report-compare";
 import {
   breakdownBuckets,
@@ -1083,7 +1083,7 @@ function loadEnrichedInvoicesAndLinesUncached(
       visibilityState: invoices.visibilityState,
       paymentStatus: invoices.paymentStatus,
       depositPercent: sql<unknown>`case when json_valid(${invoices.rawJson}) then coalesce(json_extract(${invoices.rawJson}, '$.depositPercent'), json_extract(${invoices.rawJson}, '$.deposit_percentage'), json_extract(${invoices.rawJson}, '$.deposit_percent')) end`,
-      depositAmount: sql<unknown>`case when json_valid(${invoices.rawJson}) then coalesce(json_extract(${invoices.rawJson}, '$.depositAmount'), json_extract(${invoices.rawJson}, '$.deposit_amount')) end`,
+      depositAmount: sql<unknown>`case when json_valid(${invoices.rawJson}) then coalesce(json_extract(${invoices.rawJson}, '$.depositAmount'), json_extract(${invoices.rawJson}, '$.deposit_amount.amount'), json_extract(${invoices.rawJson}, '$.deposit_amount')) end`,
       autoPaid: sql<number>`case when lower(coalesce(${invoices.paymentStatus}, '')) = 'auto-paid' or lower(coalesce(${invoices.autobillStatus}, '')) = 'success' or (json_valid(${invoices.rawJson}) and json_extract(${invoices.rawJson}, '$.autobill.status') = 'paid') then 1 else 0 end`,
     })
     .from(invoices)
@@ -7422,15 +7422,17 @@ function buildReport(
         for (const [noteId, lines] of linesByNote) {
           if (!lines.some((l) => l.pid)) continue;
           const net = getSalesCreditCash().totals.get(noteId)?.netAmount;
-          const sum = lines.reduce((s, l) => s + l.minor, 0);
-          const discount = net === undefined ? 0 : Math.max(0, sum - toMinor(net));
-          const shares = spreadDiscountMinor(
-            lines.map((l) => l.minor),
-            discount,
-          );
+          const bases =
+            net === undefined
+              ? lines.map((l) => l.minor)
+              : documentLineBasesMinor(
+                  lines.map((l) => ({ amountMinor: l.minor })),
+                  toMinor(net),
+                  currency,
+                );
           lines.forEach((l, i) => {
             if (!l.pid) return;
-            const minor = l.minor - shares[i];
+            const minor = bases[i];
             creditByProject.set(l.pid, (creditByProject.get(l.pid) ?? 0) + minor);
             addPart(l.pid, CREDIT, -minor);
           });

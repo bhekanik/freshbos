@@ -93,6 +93,11 @@ export function minorStep(currencyCode?: string | null): number {
   return 10 ** (moneyScale(currencyCode) - moneyDecimals(currencyCode));
 }
 
+/** Round a decimal amount directly to spendable units and return it at the storage scale. */
+export function roundedCurrencyMinor(value: MoneyInput, currency?: string | null): number {
+  return parseMinor(value, moneyDecimals(currency)) * minorStep(currency);
+}
+
 /** Minor units rounded, half away from zero, to an amount the currency can hold (12345.50 JPY → 12346). */
 export function roundMinorToCurrency(minor: number, currencyCode?: string | null): number {
   const step = minorStep(currencyCode);
@@ -102,7 +107,7 @@ export function roundMinorToCurrency(minor: number, currencyCode?: string | null
 }
 
 /** Divide a bigint by 10^shift, rounding half away from zero. */
-function roundShift(value: bigint, shift: number): bigint {
+export function roundShift(value: bigint, shift: number): bigint {
   if (shift <= 0) return value * 10n ** BigInt(-shift);
   const divisor = 10n ** BigInt(shift);
   const negative = value < 0n;
@@ -196,12 +201,17 @@ const RATE_DECIMALS = 6;
  * Tax on `amountMinor` at `ratePercent` (e.g. "13" or 14.975), in minor units,
  * rounded half away from zero once at the end.
  */
-export function percentOfMinor(amountMinor: number, ratePercent: MoneyInput): number {
+export function percentOfMinor(
+  amountMinor: number,
+  ratePercent: MoneyInput,
+  currency?: string | null,
+): number {
   const rate = parseScaled(ratePercent, RATE_DECIMALS) ?? 0n;
   if (rate === 0n) return 0;
-  return Number(
-    divRound(BigInt(Math.round(amountMinor)) * rate, 100n * 10n ** BigInt(RATE_DECIMALS)),
-  );
+  // Divide straight to whole yen (or cents, or fils), then return storage units.
+  const step = currency ? minorStep(currency) : 1;
+  const denominator = 100n * 10n ** BigInt(RATE_DECIMALS) * BigInt(step);
+  return Number(divRound(BigInt(Math.round(amountMinor)) * rate, denominator)) * step;
 }
 
 /**

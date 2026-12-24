@@ -130,6 +130,7 @@ import {
   parseMinor,
   parseScaled,
   percentOfMinor,
+  roundedCurrencyMinor,
   roundMinorToCurrency,
   roundMoney,
   storedItemRate,
@@ -643,13 +644,16 @@ function depositFromBody(
  */
 function depositKept(
   prevRaw: Record<string, unknown>,
-  total: number,
+  newBase: number | null,
   currency?: string | null,
 ): Deposit | undefined {
   const { percent, amount } = savedDeposit(prevRaw);
-  if (percent > 0) return { percent, amount: percentAmount(total, percent, currency) };
+  if (percent > 0) {
+    if (newBase === null) return undefined;
+    return { percent, amount: percentAmount(newBase, percent, currency) };
+  }
   const scale = moneyScale(currency);
-  const held = fromMinor(roundMinorToCurrency(parseMinor(amount, scale), currency), scale);
+  const held = fromMinor(roundedCurrencyMinor(amount, currency), scale);
   return held === amount ? undefined : { percent: 0, amount: held };
 }
 
@@ -6742,9 +6746,7 @@ function billMoneyFromBody(
     for (const [i, t] of taxes.entries()) {
       if (i === 1 && compounded) t.baseMinor = amountMinor + taxes[0].minor;
       const rate = t.percent ?? configuredRate(t.name);
-      t.minor =
-        t.explicitMinor ??
-        (rate ? roundMinorToCurrency(percentOfMinor(t.baseMinor, rate), currency) : 0);
+      t.minor = t.explicitMinor ?? percentOfMinor(t.baseMinor, rate, currency);
     }
     return { taxes, compounded };
   };
@@ -7428,13 +7430,13 @@ function expenseAmounts(
       amount = fromMinor(
         taxInclusive
           ? Math.round((baseMinor * rate) / (100 + rate))
-          : percentOfMinor(baseMinor, rate),
+          : percentOfMinor(baseMinor, rate, currency),
       );
     } else {
       amount = 0;
     }
     // In the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
-    if (!explicit(slot)) amount = lineAmountIn(1, amount, currency);
+    if (taxInclusive && !explicit(slot)) amount = lineAmountIn(1, amount, currency);
     taxes[i] = { name: slot.name, percent: slot.percent, amount };
   }
   const taxMinor = taxes.reduce((s, t) => s + toMinor(t.amount), 0);
@@ -10728,7 +10730,7 @@ function updateTypedResourceImpl(
       const deposit = scheduleAfter
         ? { percent: 0, amount: 0 }
         : (depositFromBody(body, depositBase, prevRaw, currency) ??
-          depositKept(prevRaw, depositBase, currency));
+          depositKept(prevRaw, math?.depositBase ?? null, currency));
       // FreshBooks: a deposit can't be requested once a payment is recorded (one already asked for stays).
       const prevDeposit = savedDeposit(prevRaw);
       if (
@@ -11115,7 +11117,7 @@ function updateTypedResourceImpl(
 
       const deposit =
         depositFromBody(body, totalAmount, prevRaw, currency) ??
-        depositKept(prevRaw, totalAmount, currency);
+        depositKept(prevRaw, math?.totalAmount ?? null, currency);
       const nextRaw: Record<string, unknown> = {
         ...documentStyleForUpdate(prevRaw, style),
         ...depositRaw(deposit),

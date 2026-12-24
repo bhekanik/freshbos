@@ -9,9 +9,8 @@ import {
   formatMinor,
   moneyDecimals,
   moneyScale,
-  parseMinor,
   percentOfMinor,
-  roundMinorToCurrency,
+  roundedCurrencyMinor,
 } from "./money";
 
 export type DepositStatus = "none" | "due" | "partial" | "paid";
@@ -30,8 +29,8 @@ function depositNumber(value: unknown): number {
 }
 
 /**
- * The deposit a document requests, in minor units: a percent of `totalMinor`, else the flat amount, never more
- * than the total. Reads the editor's fields (`depositPercent`, `depositAmount`), then a FreshBooks import's,
+ * Keep the saved deposit (a late fee must not raise it), else calculate the percent of `totalMinor`.
+ * Cap it at the total. Reads the editor's fields (`depositPercent`, `depositAmount`), then a FreshBooks import's,
  * then the invoice columns.
  */
 export function requestedDepositMinor(
@@ -58,12 +57,10 @@ export function requestedDepositMinor(
     ),
   );
   const flat = depositNumber(raw.depositAmount ?? raw.deposit_amount ?? columns.depositAmount);
-  const amountMinor = roundMinorToCurrency(
-    percent > 0
-      ? percentOfMinor(totalMinor, percent)
-      : parseMinor(flat, moneyScale(columns.currencyCode)),
-    columns.currencyCode,
-  );
+  const amountMinor =
+    flat > 0
+      ? roundedCurrencyMinor(flat, columns.currencyCode)
+      : percentOfMinor(totalMinor, percent, columns.currencyCode);
   return { percent, amountMinor: Math.max(0, Math.min(amountMinor, Math.max(0, totalMinor))) };
 }
 
