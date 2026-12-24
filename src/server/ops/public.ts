@@ -1604,6 +1604,9 @@ export const checkoutLinkCheckout = defineOp({
           checkout_link_source_id: link.sourceId,
           base_amount: storedMoney(pricing.base, pricing.currency),
           tip_amount: storedMoney(pricing.tip, pricing.currency),
+          // The tax charged: the invoice keeps it if the tax changes before the payment arrives.
+          tax_rate: String(pricing.taxRate),
+          ...(pricing.taxName ? { tax_name: pricing.taxName } : {}),
         },
       });
       return { ok: true as const, url: session.url, checkoutUrl: session.url };
