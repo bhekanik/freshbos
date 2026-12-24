@@ -146,7 +146,7 @@ import {
 import { normalizeProposalSections } from "../../shared/rich-text";
 import type { ProposalSection } from "../../shared/rich-text";
 import { isLateFeeLine, normalizeReminders } from "../../shared/late-payments";
-import { requestedDepositMinor } from "../../shared/deposit";
+import { percentDepositMinor, requestedDepositMinor } from "../../shared/deposit";
 import {
   copiedSchedule,
   invoicePaymentSchedule,
@@ -628,7 +628,7 @@ function depositFromBody(
   // A flat deposit is at most the total (FreshBooks can't ask for more than the invoice either).
   const amount =
     percent > 0
-      ? percentAmount(total, percent, currency)
+      ? percentAmount(total, percent, currency, savedDeposit(prevRaw))
       : Math.min(
           round2(Math.max(0, num(body.depositAmount)), currency),
           Math.max(0, round2(total, currency)),
@@ -650,7 +650,7 @@ function depositKept(
   const { percent, amount } = savedDeposit(prevRaw);
   if (percent > 0) {
     if (newBase === null) return undefined;
-    return { percent, amount: percentAmount(newBase, percent, currency) };
+    return { percent, amount: percentAmount(newBase, percent, currency, { percent, amount }) };
   }
   const scale = moneyScale(currency);
   const held = fromMinor(roundedCurrencyMinor(amount, currency), scale);
@@ -658,14 +658,14 @@ function depositKept(
 }
 
 /** `percent` of `total`, rounded as Checkout asks for it. */
-function percentAmount(total: number, percent: number, currency?: string | null): number {
+function percentAmount(
+  total: number,
+  percent: number,
+  currency?: string | null,
+  saved?: Deposit,
+): number {
   const scale = moneyScale(currency);
-  const { amountMinor } = requestedDepositMinor(
-    { depositPercent: percent },
-    toMinor(total, scale),
-    { currencyCode: currency },
-  );
-  return fromMinor(amountMinor, scale);
+  return fromMinor(percentDepositMinor(toMinor(total, scale), percent, currency, saved), scale);
 }
 
 /** A document's deposit, as fields for a copy of it (duplicate, estimate to invoice). */

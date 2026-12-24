@@ -247,6 +247,17 @@ it("keeps a saved yen deposit on a notes edit and reads a FreshBooks deposit in 
       notes: "Thanks",
     });
     expect(Number(saved.depositAmount)).toBe(169);
+    // The editor sends the lines and the percent on every save.
+    const editor = {
+      lines: [{ name: "Work", qty: 1, unitCost: 11233 }],
+      depositPercent: 1.5,
+      depositAmount: 168,
+    };
+    const deposit = async (body: object) =>
+      Number((await request("PUT", "resources/invoices/" + invoice.sourceId, body)).depositAmount);
+    expect(await deposit(editor)).toBe(169);
+    expect(await deposit({ ...editor, depositPercent: 25 })).toBe(2808);
+    expect(await deposit(editor)).toBe(168);
 
     app.sqlite
       .prepare(`UPDATE invoices SET deposit_percentage=NULL,
