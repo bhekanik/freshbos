@@ -113,7 +113,7 @@ function importedLineDiscounts(raw: JsonRecord, lines: unknown[], decimals: numb
     totalMinor > 0
       ? totalMinor
       : Number.isFinite(percent) && percent > 0
-        ? Math.round((subtotalMinor * percent) / 100)
+        ? percentOfMinor(subtotalMinor, percent, null)
         : 0,
   );
   return spreadDiscountMinor(lineMinor, discountMinor);
