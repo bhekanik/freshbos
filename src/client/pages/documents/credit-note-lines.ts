@@ -6,6 +6,7 @@ import { formatUnitCost, moneyScale } from "../../../shared/money";
 import type { PaperLineItem } from "../../components/kit";
 import { computeDocumentTotals, storedDocumentTotals } from "./totals";
 import type { DocumentTotals } from "./totals";
+import { linesAfterDiscount } from "../../../shared/credit-from-invoice";
 import { lineTaxPercent } from "./line-taxes";
 
 type Raw = Record<string, unknown>;
@@ -111,6 +112,8 @@ export function clearInvalidCreditLineProjects(
 export function creditDraftsFromInvoice(
   invoice: {
     projectSourceId?: string | null;
+    amount?: unknown;
+    currencyCode?: string | null;
     lines?: unknown;
     rawJson?: Raw | null;
   },
@@ -126,9 +129,19 @@ export function creditDraftsFromInvoice(
     : Array.isArray(raw.lines)
       ? (raw.lines as Raw[])
       : [];
+  // The server's lines have their amounts and taxes: credit them after the invoice's discount.
+  const charged =
+    Array.isArray(invoice.lines) && invoice.amount != null
+      ? linesAfterDiscount(stored, invoice.amount, invoice.currencyCode)
+      : null;
   const drafts = stored
-    .filter((l) => l && typeof l === "object" && !l.lateFee && !l.late_fee)
-    .map((l, i) => {
+    .map((l, i) => ({ l, net: charged?.[i] }))
+    .filter(
+      ({ l, net }) =>
+        // A line with a quantity of 0 billed nothing.
+        l && typeof l === "object" && !l.lateFee && !l.late_fee && net?.qty !== 0,
+    )
+    .map(({ l, net }, i) => {
       const lineRaw = l.rawJson && typeof l.rawJson === "object" ? (l.rawJson as Raw) : {};
       const unit =
         l.unitCost ??
@@ -137,8 +150,9 @@ export function creditDraftsFromInvoice(
         l.unitCostAmount ??
         lineRaw.unitCost ??
         lineRaw.unit_cost;
-      const rate = num(unit && typeof unit === "object" ? (unit as Raw).amount : unit);
-      const qty = num(l.qty ?? l.quantity ?? lineRaw.qty ?? lineRaw.quantity) || 1;
+      const rate =
+        net?.unitCost ?? num(unit && typeof unit === "object" ? (unit as Raw).amount : unit);
+      const qty = net?.qty ?? (num(l.qty ?? l.quantity ?? lineRaw.qty ?? lineRaw.quantity) || 1);
       const taxName1 = l.taxName1 ? String(l.taxName1) : "";
       const taxName2 = l.taxName2 ? String(l.taxName2) : "";
       const candidateProject = creditLineProjectId(l) || invoiceProject;
