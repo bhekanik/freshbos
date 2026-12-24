@@ -271,6 +271,10 @@ async function stripeCall(
     method,
     headers,
     body: method === "POST" ? (params?.toString() ?? "") : undefined,
+  }).catch((err: unknown) => {
+    throw Object.assign(err instanceof Error ? err : new Error(String(err)), {
+      stripeUnavailable: true,
+    });
   });
   return {
     ok: resp.ok,
@@ -284,7 +288,7 @@ function stripeError(status: number, json: StripeErrorBody): Error & { status: n
     new Error(
       json.error?.message ? `Stripe: ${json.error.message}` : `Stripe returned HTTP ${status}`,
     ),
-    { status },
+    { status, stripeUnavailable: status === 408 || status === 429 || status >= 500 },
   );
 }
 
@@ -1199,7 +1203,14 @@ export async function cancelStripePaymentIntent(
   if (ok) return String(json.status ?? "canceled");
   // Already canceled, or past the point where it can be: report what it is now.
   const current = await getStripePaymentIntent(config, paymentIntentId);
-  if (current) return current.status;
+  // Still cancelable: the cancellation failed, so the caller must handle the error.
+  if (
+    current &&
+    !["requires_payment_method", "requires_confirmation", "requires_action"].includes(
+      current.status,
+    )
+  )
+    return current.status;
   throw stripeError(status, json);
 }
 

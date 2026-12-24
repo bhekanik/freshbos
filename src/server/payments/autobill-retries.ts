@@ -36,6 +36,7 @@ import type { StripeConfig } from "../stripe";
 import { oneAtATime } from "./charge-lock";
 import { settlePriorCheckout } from "./checkout-reconcile";
 import {
+  AUTOBILL_RETRY_DELAY_MS,
   autoBillInvoice,
   autoBillStateOf,
   isDraftInvoice,
@@ -58,6 +59,10 @@ const CANCELABLE = new Set(["requires_payment_method", "requires_confirmation", 
 
 /** Retries run per alarm; the rest wait for the next run, scheduled right away. */
 const BATCH = 10;
+/** A retry that couldn't reach Stripe to check the earlier charge waits this long, */
+const UNREACHABLE_WAIT_MS = 60 * 60 * 1000;
+/** for this long after it was due. Then the owner is told, and can use Retry payment. */
+const UNREACHABLE_FOR_MS = 48 * 60 * 60 * 1000;
 /** An attempt still "running" after this long was cut off (the alarm died): it isn't run again. */
 const STUCK_RUNNING_MS = 10 * 60 * 1000;
 
@@ -154,6 +159,7 @@ export async function runAutoBillRetriesStep(
       try {
         await runClaimedAttempt(deps, row.invoiceSourceId, row.attempt);
       } catch (err) {
+        if (waitForStripe(deps, row, now, err)) continue;
         finish(
           deps.db,
           row.invoiceSourceId,
@@ -173,6 +179,83 @@ export async function runAutoBillRetriesStep(
     console.error("[BosBooks] Automatic payment retries failed", err);
     return null;
   }
+}
+
+/**
+ * A scheduled retry stopped before its charge was sent (Stripe couldn't be reached to check the earlier
+ * one): scheduled again, or given up and the owner told. False when the charge may have been sent.
+ */
+function waitForStripe(
+  deps: RetryDeps,
+  row: typeof autobillRetries.$inferSelect,
+  now: Date,
+  err: unknown,
+): boolean {
+  // A local error (even recording a completed attempt) must never schedule another charge.
+  if (!isRecord(err) || typeof err.stripeUnavailable !== "boolean") return false;
+  const inv = deps.db
+    .select()
+    .from(invoices)
+    .where(eq(invoices.sourceId, row.invoiceSourceId))
+    .get();
+  // Pending is set before the charge is sent (autoBillInvoice).
+  if (!inv || isSavedChargePending(inv)) return false;
+  if (!err.stripeUnavailable) {
+    giveUp(deps, inv, row.attempt, String(err.message));
+    return true;
+  }
+  const next = now.getTime() + UNREACHABLE_WAIT_MS;
+  const firstDue = Date.parse(row.createdAt) + AUTOBILL_RETRY_DELAY_MS;
+  if (next <= firstDue + UNREACHABLE_FOR_MS) {
+    deps.db
+      .update(autobillRetries)
+      .set({
+        status: "scheduled",
+        dueAt: new Date(next).toISOString(),
+        detail: "Stripe couldn't be reached.",
+        updatedAt: now.toISOString(),
+      })
+      .where(
+        and(
+          eq(autobillRetries.invoiceSourceId, row.invoiceSourceId),
+          eq(autobillRetries.attempt, row.attempt),
+        ),
+      )
+      .run();
+    return true;
+  }
+  giveUp(
+    deps,
+    inv,
+    row.attempt,
+    "BosBooks couldn't reach Stripe for two days to retry the declined payment, so nothing was charged. Use Retry payment on the invoice to charge it.",
+  );
+  return true;
+}
+
+/** Stops a scheduled retry without charging. The owner is told; the client isn't emailed. */
+function giveUp(
+  deps: RetryDeps,
+  inv: typeof invoices.$inferSelect,
+  attempt: number,
+  message: string,
+): RetryOutcome {
+  const state = autoBillStateOf(inv);
+  finish(deps.db, inv.sourceId, attempt, "skipped", message);
+  setAutoBillState(deps.db, inv.sourceId, { status: "failed", message });
+  deps.recordEvent?.("invoice.autobill_failed", "autobill", {
+    invoiceSourceId: inv.sourceId,
+    invoiceNumber: inv.invoiceNumber,
+    organization: inv.organization,
+    card: state?.card ?? null,
+    method: state?.method ?? "card",
+    attempt,
+    attempted: false,
+    message,
+    reason: message,
+    invoiceDraft: isDraftInvoice(inv),
+  });
+  return { status: "skipped", reason: message };
 }
 
 /**
@@ -335,24 +418,7 @@ async function runHeldAttempt(
   if (row?.trigger === "schedule") {
     const currency = (inv.currencyCode || loadReportBusinessInfo(db).baseCurrency).toUpperCase();
     const declined = await declinedCharge(deps, row, inv.clientSourceId, state);
-    const stop = (message: string): RetryOutcome => {
-      finish(db, invoiceSourceId, attempt, "skipped", message);
-      setAutoBillState(db, invoiceSourceId, { status: "failed", message });
-      // The owner is told; the client isn't emailed, since nothing was charged.
-      deps.recordEvent?.("invoice.autobill_failed", "autobill", {
-        invoiceSourceId,
-        invoiceNumber: inv.invoiceNumber,
-        organization: inv.organization,
-        card: state?.card ?? null,
-        method: state?.method ?? "card",
-        attempt,
-        attempted: false,
-        message,
-        reason: message,
-        invoiceDraft: isDraftInvoice(inv),
-      });
-      return { status: "skipped", reason: message };
-    };
+    const stop = (message: string) => giveUp(deps, inv, attempt, message);
     if (!declined)
       return stop(
         "BosBooks couldn't confirm which client and amount the declined charge was for, so it wasn't charged again automatically. Check the invoice, then use Retry payment to charge it.",
