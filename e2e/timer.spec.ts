@@ -946,6 +946,38 @@ test("copies from another tab in quick succession are never written back", async
   ).toEqual([]);
 });
 
+test("checking Billable as the second copy appears saves the whole note", async ({ page }) => {
+  await page.goto("/timer");
+  await page.getByLabel("Note").fill("Draft");
+  const saved = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/api/timer"));
+  await page.getByLabel("Billable").evaluate((checkbox: HTMLInputElement) => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("bosbooks:timer:v2"))!;
+    const timer = JSON.parse(localStorage.getItem(key)!) as { rev: number };
+    const receive = (note: string) => {
+      const oldValue = localStorage.getItem(key);
+      const newValue = JSON.stringify({
+        ...timer,
+        elapsedSec: 60,
+        note,
+        rev: ++timer.rev,
+        tabId: "other",
+      });
+      localStorage.setItem(key, newValue);
+      window.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue }));
+    };
+    const note = document.querySelector<HTMLTextAreaElement>("#timer-note")!;
+    // Deliver each action as soon as the previous note is visible, before its passive effects.
+    new MutationObserver((_, observer) => {
+      if (note.value === "Two t") return receive("Two tabs");
+      observer.disconnect();
+      checkbox.click();
+    }).observe(note, { childList: true, characterData: true, subtree: true });
+    receive("Two t");
+  });
+  expect((await saved).postDataJSON()).toMatchObject({ note: "Two tabs", billable: true });
+  await expect(page.getByLabel("Note")).toHaveValue("Two tabs");
+});
+
 test("queued timer writes keep the winning note in either order", async ({ page }) => {
   await page.goto("/timer");
   await page.getByLabel("Note").fill("Draft");

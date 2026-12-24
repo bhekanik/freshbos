@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Clock,
@@ -300,7 +300,8 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
    * All of them, not only the last: another copy can arrive before the effects of this one run.
    */
   const inStorageRef = useRef(new WeakSet(initial.raw !== null ? [initial.state] : []));
-  useEffect(() => {
+  // A local edit can arrive as soon as the new note is visible, before passive effects run.
+  useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
   const [nowMs, setNowMs] = useState(() => Date.now());
