@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { DecimalField, Field, Modal, TextField } from "../form-bits";
+import { DecimalField, Field, Modal, TextField, useLockWhileSaving } from "../form-bits";
 import { Select } from "../inputs";
 import type { PaperClientInfo, TaxOption } from "./PaperDocument";
 import { countryOptions, isValidEmail, normalizeCountry } from "../../pages/settings/options";
@@ -155,6 +155,7 @@ export function EditBusinessModal({
   const [opened] = useState(v);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const lock = useLockWhileSaving(saving);
   const set = (key: keyof typeof v) => (value: string) => setV((p) => ({ ...p, [key]: value }));
   const save = async () => {
     // The same rule as Settings → Business.
@@ -203,35 +204,37 @@ export function EditBusinessModal({
       <p className="muted" style={{ marginTop: 0 }}>
         Changes are saved to Settings → Business and shown on all your documents.
       </p>
-      <TextField label="Business Name" value={v.name} onChange={set("name")} />
-      <div className="form-grid">
-        <TextField label="Contact Email" type="email" value={v.email} onChange={set("email")} />
-        <TextField
-          label="Business Phone"
-          type="tel"
-          value={v.businessPhone}
-          onChange={set("businessPhone")}
-        />
-      </div>
-      <TextField label="Street Address Line 1" value={v.address1} onChange={set("address1")} />
-      <TextField label="Street Address Line 2" value={v.address2} onChange={set("address2")} />
-      <div className="form-grid">
-        <TextField label="City" value={v.city} onChange={set("city")} />
-        <TextField
-          label="Province / State / Region"
-          value={v.province}
-          onChange={set("province")}
-        />
-        <TextField label="Postal / Zip Code" value={v.postalCode} onChange={set("postalCode")} />
-        <Field label="Country">
-          <Select
-            value={v.country}
-            options={countryOptions(v.country)}
-            onChange={set("country")}
-            placeholder="Select a country…"
-            searchable
+      <div {...lock} style={{ display: "contents" }}>
+        <TextField label="Business Name" value={v.name} onChange={set("name")} />
+        <div className="form-grid">
+          <TextField label="Contact Email" type="email" value={v.email} onChange={set("email")} />
+          <TextField
+            label="Business Phone"
+            type="tel"
+            value={v.businessPhone}
+            onChange={set("businessPhone")}
           />
-        </Field>
+        </div>
+        <TextField label="Street Address Line 1" value={v.address1} onChange={set("address1")} />
+        <TextField label="Street Address Line 2" value={v.address2} onChange={set("address2")} />
+        <div className="form-grid">
+          <TextField label="City" value={v.city} onChange={set("city")} />
+          <TextField
+            label="Province / State / Region"
+            value={v.province}
+            onChange={set("province")}
+          />
+          <TextField label="Postal / Zip Code" value={v.postalCode} onChange={set("postalCode")} />
+          <Field label="Country">
+            <Select
+              value={v.country}
+              options={countryOptions(v.country)}
+              onChange={set("country")}
+              placeholder="Select a country…"
+              searchable
+            />
+          </Field>
+        </div>
       </div>
       {error ? (
         <p role="alert" className="field-error">
