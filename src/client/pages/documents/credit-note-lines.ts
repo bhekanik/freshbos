@@ -7,6 +7,7 @@ import type { PaperLineItem } from "../../components/kit";
 import { computeDocumentTotals, storedDocumentTotals } from "./totals";
 import type { DocumentTotals } from "./totals";
 import { linesAfterDiscount } from "../../../shared/credit-from-invoice";
+import { isLateFeeLine } from "../../../shared/late-payments";
 import { lineTaxPercent } from "./line-taxes";
 
 type Raw = Record<string, unknown>;
@@ -139,7 +140,7 @@ export function creditDraftsFromInvoice(
     .filter(
       ({ l, net }) =>
         // A line with a quantity of 0 billed nothing.
-        l && typeof l === "object" && !l.lateFee && !l.late_fee && net?.qty !== 0,
+        l && typeof l === "object" && !isLateFeeLine(l) && net?.qty !== 0,
     )
     .map(({ l, net }, i) => {
       const lineRaw = l.rawJson && typeof l.rawJson === "object" ? (l.rawJson as Raw) : {};

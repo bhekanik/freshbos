@@ -141,5 +141,7 @@ describe("a credit made from an invoice", () => {
     expect(invoice.amount).toBe("115.00");
     const copy = await api("POST", "resources/creditNotes", { invoiceSourceId: sourceId });
     expect(copy.amount).toBe("90.00");
+    const [listed] = await api("GET", "resources/invoices");
+    expect(creditDraftTotals(creditDraftsFromInvoice(listed)).total).toBe(90);
   });
 });
