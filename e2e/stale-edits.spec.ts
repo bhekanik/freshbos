@@ -309,6 +309,24 @@ test("saving a client's notes keeps an address changed elsewhere", async ({ page
   expect(again.rawJson.note ?? again.note).toBe("Prefers phone");
 });
 
+test("a first tax number uses the displayed default only while the client has no tax name", async ({
+  page,
+}) => {
+  for (const name of ["GST", null]) {
+    const client = await create(page, "clients", { organization: uniq("Acme") });
+    await page.goto(`/clients/${client.sourceId}`);
+    await page.getByRole("tab", { name: "Relationship" }).click();
+    await expect(page.getByLabel("Tax / VAT Name")).toHaveValue("VAT / GST");
+    if (name) await change(page, "clients", client.sourceId, { vat_name: name });
+    await page.getByLabel("Tax / VAT ID Number").fill("12345");
+    await save(page, "Save Settings");
+    await expect(page.getByText("Saved relationship details")).toBeVisible();
+    const saved = await read(page, "clients", client.sourceId);
+    expect(saved.rawJson.vat_number).toBe("12345");
+    expect(saved.rawJson.vat_name).toBe(name ?? "VAT / GST");
+  }
+});
+
 test("editing a contact's phone keeps an email corrected elsewhere", async ({ page }) => {
   const client = await create(page, "clients", { organization: uniq("Acme") });
   const contact = await create(page, "clientContacts", {

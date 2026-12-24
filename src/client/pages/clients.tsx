@@ -2107,9 +2107,10 @@ export function ClientDetailPage() {
                   sourceId: clientId,
                   body: {
                     ...relationship,
-                    // The name shown by default, when none is saved, is saved with a new number.
-                    ...(relationship.vat_number && raw.vat_name == null
-                      ? { vat_name: effectiveVatName }
+                    ...(relationship.vat_number &&
+                    raw.vat_name == null &&
+                    relationship.vat_name == null
+                      ? { defaultVatName: effectiveVatName }
                       : {}),
                   },
                 });
