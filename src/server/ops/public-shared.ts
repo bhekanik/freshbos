@@ -386,7 +386,7 @@ export function lineDto(l: LineRow) {
     name: l.name ?? "",
     description: l.description ?? "",
     lineType: l.lineType ?? null,
-    quantity: l.quantity ?? "0",
+    quantity: l.quantity ?? "1",
     unitCostAmount: l.unitCostAmount ?? "0",
     amount: l.amount ?? "0",
     taxName1: l.taxName1 ?? null,
