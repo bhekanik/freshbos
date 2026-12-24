@@ -262,6 +262,10 @@ async function stripeCall(
     method,
     headers,
     body: method === "POST" ? (params?.toString() ?? "") : undefined,
+  }).catch((err: unknown) => {
+    throw Object.assign(err instanceof Error ? err : new Error(String(err)), {
+      stripeUnavailable: true,
+    });
   });
   return {
     ok: resp.ok,
@@ -275,7 +279,7 @@ function stripeError(status: number, json: StripeErrorBody): Error & { status: n
     new Error(
       json.error?.message ? `Stripe: ${json.error.message}` : `Stripe returned HTTP ${status}`,
     ),
-    { status },
+    { status, stripeUnavailable: status === 408 || status === 429 || status >= 500 },
   );
 }
 

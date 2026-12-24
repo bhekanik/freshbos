@@ -159,7 +159,7 @@ export async function runAutoBillRetriesStep(
       try {
         await runClaimedAttempt(deps, row.invoiceSourceId, row.attempt);
       } catch (err) {
-        if (waitForStripe(deps, row, now)) continue;
+        if (waitForStripe(deps, row, now, err)) continue;
         finish(
           deps.db,
           row.invoiceSourceId,
@@ -189,7 +189,10 @@ function waitForStripe(
   deps: RetryDeps,
   row: typeof autobillRetries.$inferSelect,
   now: Date,
+  err: unknown,
 ): boolean {
+  // A local error (even recording a completed attempt) must never schedule another charge.
+  if (!isRecord(err) || typeof err.stripeUnavailable !== "boolean") return false;
   const inv = deps.db
     .select()
     .from(invoices)
@@ -197,6 +200,10 @@ function waitForStripe(
     .get();
   // Pending is set before the charge is sent (autoBillInvoice).
   if (!inv || isSavedChargePending(inv)) return false;
+  if (!err.stripeUnavailable) {
+    giveUp(deps, inv, row.attempt, String(err.message));
+    return true;
+  }
   const next = now.getTime() + UNREACHABLE_WAIT_MS;
   const firstDue = Date.parse(row.createdAt) + AUTOBILL_RETRY_DELAY_MS;
   if (next <= firstDue + UNREACHABLE_FOR_MS) {

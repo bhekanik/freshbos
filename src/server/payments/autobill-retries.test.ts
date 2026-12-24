@@ -924,6 +924,27 @@ describe("a scheduled retry due while Stripe can't be reached", () => {
     expect(stripe.charges()).toHaveLength(2);
   });
 
+  it("reports a rejected request immediately instead of waiting for an outage", async () => {
+    const { s, inv, due } = await declinedOnce();
+    vi.stubGlobal("fetch", async () => Response.json({}, { status: 403 }));
+    expect(await s.retries(new Date(due))).toBeNull();
+    expect(s.state(inv).status).toBe("failed");
+    expect(s.events("invoice.autobill_failed").at(-1)).toMatchObject({ attempted: false });
+  });
+
+  it("does not reschedule a finished charge when saving the retry result fails", async () => {
+    const { s, inv, due } = await declinedOnce();
+    const stripe = fakeStripe({ charges: ["decline"] });
+    s.t.sqlite
+      .prepare(
+        "CREATE TRIGGER fail_done BEFORE UPDATE ON autobill_retries WHEN NEW.status = 'done' BEGIN SELECT RAISE(ABORT, 'write failed'); END",
+      )
+      .run();
+    expect(await s.retries(new Date(due))).toBeNull();
+    expect(stripe.charges()).toHaveLength(1);
+    expect(s.events("invoice.autobill_retry_error")).toHaveLength(1);
+  });
+
   it("stops after two days and tells the owner nothing was charged", async () => {
     const { s, stripe, inv, due } = await declinedOnce();
     let at: number | null = due;
