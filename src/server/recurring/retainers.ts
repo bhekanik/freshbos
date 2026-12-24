@@ -33,6 +33,7 @@ import {
   deliverIssuedInvoice,
   errorText,
   failedToday,
+  issuedCount,
   moreDue,
   reportCutOff,
   RECURRING_ACTOR,
@@ -150,8 +151,8 @@ export type RetainerIssueResult = {
   sent: boolean;
   sendError?: string;
   skipped?: "already-issued";
-  /** Made by a run that was cut off before it counted the invoice (reportCutOff). */
-  cutOff?: boolean;
+  /** Invoices made by a run cut off before it counted them (reportCutOff). */
+  recoveredCount?: number;
 };
 
 /** Writes the period row; false when it already exists (the period was issued before). */
@@ -197,7 +198,7 @@ async function issuePeriod(
   deps: Deps,
   r: Retainer,
   periodStart: string,
-  opts: { send: boolean; invoiceDate?: string; recordEvent?: RecordEvent },
+  opts: { send: boolean; invoiceDate?: string; recordEvent?: RecordEvent; issuedBefore?: number },
 ): Promise<RetainerIssueResult> {
   const periodEnd = retainerPeriodEnd(r, periodStart);
   const base: RetainerIssueResult = {
@@ -213,13 +214,13 @@ async function issuePeriod(
       .from(retainerPeriods)
       .where(eqPeriod(r.sourceId, periodStart))
       .get();
-    const cutOff = reportCutOff(
+    const recoveredCount = reportCutOff(
       deps,
       made?.invoiceSourceId ?? undefined,
       { retainerSourceId: r.sourceId },
       opts.recordEvent,
     );
-    return { ...base, skipped: "already-issued", cutOff };
+    return { ...base, skipped: "already-issued", recoveredCount };
   }
   const issueDate = opts.invoiceDate ?? periodStart;
   let invoice: Record<string, unknown> | undefined;
@@ -256,6 +257,7 @@ async function issuePeriod(
   audit.watch("invoices", invoiceSourceId);
   const delivered = await deliverIssuedInvoice(deps, invoiceSourceId, {
     send: opts.send,
+    issuedBefore: opts.issuedBefore,
     clientSourceId: r.clientSourceId,
     includePdf: rawOf(r).include_pdf !== false,
     retainerSourceId: r.sourceId,
@@ -394,6 +396,7 @@ export async function runRetainer(
       results.push(
         await issuePeriod(deps, r, dates[i], {
           send: sendAutomatically && i === dates.length - 1,
+          issuedBefore: i === dates.length - 1 ? issuedCount(results) : 0,
           recordEvent: opts.recordEvent,
         }),
       );
@@ -407,7 +410,7 @@ export async function runRetainer(
     deps.db,
     r,
     next,
-    results.filter((x) => x.invoiceSourceId || x.cutOff).length,
+    issuedCount(results),
     failed && {
       issueDate: failed.issueDate,
       failedOn: today,

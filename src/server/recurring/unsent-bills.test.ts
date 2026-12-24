@@ -113,57 +113,70 @@ describe("a retainer period whose invoice fails once", () => {
 
 describe("an invoice cut off while it was being emailed", () => {
   for (const kind of ["recurring", "retainer"] as const) {
-    it(`tells the owner to check a ${kind} invoice, once, and never emails it twice`, async () => {
-      const { t, deps, client, sent, mail, bell, ownerMail, restarted } = await setup();
-      const now = await restarted();
-      if (kind === "recurring")
-        createTypedResource(t.db, "recurringProfiles", {
-          clientSourceId: client.sourceId,
-          frequency: "m",
-          nextDate: today(),
-          sendEmail: true,
-          lines: [{ name: "Hosting", qty: 1, unitCost: 40 }],
-        });
-      else
-        createTypedResource(t.db, "retainers", {
-          clientSourceId: client.sourceId,
-          title: "Monthly support",
-          startDate: today(),
-          frequency: "Monthly",
-          amount: 40,
-          sendEmail: true,
-        });
-      const step = (code: typeof now) =>
-        kind === "recurring" ? code.runRecurringStep(deps) : code.runRetainersStep(deps);
-      // The email never answers.
-      let release = () => {};
-      mail.answer = () => new Promise<void>((resolve) => (release = resolve));
-      const first = step(now);
-      await vi.waitFor(() => expect(sent).toHaveLength(1));
+    it.each([1, 2])(
+      `counts %i ${kind} invoices and reports the interrupted email once`,
+      async (count) => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-28T12:00:00Z") });
+        const { t, deps, client, sent, mail, bell, ownerMail, restarted } = await setup();
+        const now = await restarted();
+        const start = count === 1 ? "2027-03-01" : today();
+        if (kind === "recurring")
+          createTypedResource(t.db, "recurringProfiles", {
+            clientSourceId: client.sourceId,
+            frequency: "d",
+            nextDate: start,
+            totalOccurrences: count,
+            sendEmail: true,
+            lines: [{ name: "Hosting", qty: 1, unitCost: 40 }],
+          });
+        else
+          createTypedResource(t.db, "retainers", {
+            clientSourceId: client.sourceId,
+            title: "Daily support",
+            startDate: start,
+            totalOccurrences: count,
+            frequency: "Daily",
+            amount: 40,
+            sendEmail: true,
+          });
+        vi.setSystemTime(new Date("2027-03-01T12:00:00Z"));
+        const step = (code: typeof now) =>
+          kind === "recurring" ? code.runRecurringStep(deps) : code.runRetainersStep(deps);
+        // The email never answers.
+        let release = () => {};
+        mail.answer = () => new Promise<void>((resolve) => (release = resolve));
+        const first = step(now);
+        await vi.waitFor(() => expect(sent).toHaveLength(1));
 
-      // The Worker stopped there, and runs the step again.
-      const later = await restarted();
-      await step(later);
-      await step(later);
-      const [invoice] = t.db.select().from(schema.invoices).all();
-      expect(sent).toHaveLength(1);
-      // It counts toward the number of invoices the template or retainer makes.
-      const table = kind === "recurring" ? schema.recurringProfiles : schema.retainers;
-      expect(
-        any(t.db.select().from(table).get()!.rawJson)[
-          kind === "recurring" ? "occurrences_to_date" : "occurrences"
-        ],
-      ).toBe(1);
-      const told = (await bell()).filter((n) => n.includes("interrupted"));
-      expect(told).toHaveLength(1);
-      expect(told[0]).toContain(String(invoice.invoiceNumber));
-      const mails = (await ownerMail()).filter((m) => m.includes("interrupted"));
-      expect(mails).toHaveLength(1);
-      expect(mails[0]).toContain("Ask Globex whether they got it");
-      expect(mails[0]).not.toContain("Check the client's email address");
-      release();
-      await first;
-    });
+        // The Worker stopped there, and runs the step again.
+        const later = await restarted();
+        await step(later);
+        await step(later);
+        const invoices = t.db.select().from(schema.invoices).all();
+        const invoice = invoices.find((i) => i.createDate === today())!;
+        expect(invoices).toHaveLength(count);
+        expect(sent).toHaveLength(1);
+        // It counts toward the number of invoices the template or retainer makes.
+        const table = kind === "recurring" ? schema.recurringProfiles : schema.retainers;
+        expect(
+          any(t.db.select().from(table).get()!.rawJson)[
+            kind === "recurring" ? "occurrences_to_date" : "occurrences"
+          ],
+        ).toBe(count);
+        vi.setSystemTime(new Date("2027-03-02T12:00:00Z"));
+        await step(later);
+        expect(t.db.select().from(schema.invoices).all()).toHaveLength(count);
+        const told = (await bell()).filter((n) => n.includes("interrupted"));
+        expect(told).toHaveLength(1);
+        expect(told[0]).toContain(String(invoice.invoiceNumber));
+        const mails = (await ownerMail()).filter((m) => m.includes("interrupted"));
+        expect(mails).toHaveLength(1);
+        expect(mails[0]).toContain("Ask Globex whether they got it");
+        expect(mails[0]).not.toContain("Check the client's email address");
+        release();
+        await first;
+      },
+    );
   }
 
   it("says nothing while the email is still going out", async () => {

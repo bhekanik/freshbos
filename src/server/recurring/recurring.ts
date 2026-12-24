@@ -398,8 +398,8 @@ export type IssueResult = {
   /** Why it wasn't emailed when the template sends automatically (left as a draft). */
   sendError?: string;
   skipped?: "already-issued";
-  /** Made by a run that was cut off before it counted the invoice (reportCutOff). */
-  cutOff?: boolean;
+  /** Invoices made by a run cut off before it counted them (reportCutOff). */
+  recoveredCount?: number;
   /** What happened when the template auto-bills the client's saved card. */
   autoBill?: AutoBillResult;
   /** Client credit applied to the new invoice (Settings → Recurring Templates), e.g. "25.00". */
@@ -583,7 +583,13 @@ async function issueOne(
   deps: Deps,
   profile: Profile,
   issueDate: string,
-  opts: { send: boolean; autoBill?: boolean; locale: string; recordEvent?: RecordEvent },
+  opts: {
+    send: boolean;
+    autoBill?: boolean;
+    locale: string;
+    recordEvent?: RecordEvent;
+    issuedBefore?: number;
+  },
 ): Promise<IssueResult> {
   const base: IssueResult = {
     profileSourceId: profile.sourceId,
@@ -592,13 +598,13 @@ async function issueOne(
     sent: false,
   };
   if (!claimRun(deps.sqlite, "recurring_runs", profile.sourceId, issueDate)) {
-    const cutOff = reportCutOff(
+    const recoveredCount = reportCutOff(
       deps,
       alreadyIssuedToday(deps.sqlite, profile.sourceId, issueDate)?.invoiceSourceId,
       { profileSourceId: profile.sourceId },
       opts.recordEvent,
     );
-    return { ...base, skipped: "already-issued", cutOff };
+    return { ...base, skipped: "already-issued", recoveredCount };
   }
 
   // Placeholders are filled in the client's language ("Période décembre 2026" for a French client),
@@ -663,6 +669,7 @@ async function issueOne(
   }
   const delivered = await deliverIssuedInvoice(deps, invoiceSourceId, {
     send: opts.send,
+    issuedBefore: opts.issuedBefore,
     autoBill: opts.autoBill,
     clientSourceId: profile.clientSourceId,
     includePdf: profile.includePdf !== false,
@@ -717,12 +724,12 @@ type Delivered = Pick<IssueResult, "sent" | "sendError" | "autoBill" | "creditAp
 const deliveringIn = perDatabase(() => new Set<string>());
 
 /** Marks an invoice as being delivered (since when) in its raw JSON, or takes the mark off. */
-function markDelivering(db: DatabaseClient, invoiceSourceId: string, since: string | null): void {
+function markDelivering(db: DatabaseClient, invoiceSourceId: string, count: number): void {
   db.update(invoices)
     .set({
-      rawJson: since
-        ? sql`json_set(COALESCE(${invoices.rawJson}, '{}'), '$.delivering_since', ${since})`
-        : sql`json_remove(${invoices.rawJson}, '$.delivering_since')`,
+      rawJson: count
+        ? sql`json_set(COALESCE(${invoices.rawJson}, '{}'), '$.delivering_since', ${new Date().toISOString()}, '$.delivering_count', ${count})`
+        : sql`json_remove(${invoices.rawJson}, '$.delivering_since', '$.delivering_count')`,
     })
     .where(eq(invoices.sourceId, invoiceSourceId))
     .run();
@@ -731,20 +738,21 @@ function markDelivering(db: DatabaseClient, invoiceSourceId: string, since: stri
 /**
  * A run found its invoice made already. When the run that made it was cut off while delivering it (the
  * Worker restarted), the invoice is a draft nobody knows about: the owner is told, once. It isn't
- * emailed again, since the client may have it. True when that run was cut off: it never counted the
- * invoice toward the number the template or retainer makes.
+ * emailed again, since the client may have it. Returns the number of uncounted invoices, including
+ * earlier drafts made in the same catch-up run.
  */
 export function reportCutOff(
   deps: Deps,
   invoiceSourceId: string | undefined,
   source: { profileSourceId: string } | { retainerSourceId: string },
   recordEvent?: RecordEvent,
-): boolean {
-  if (!invoiceSourceId || deliveringIn(deps.db).has(invoiceSourceId)) return false;
+): number {
+  if (!invoiceSourceId || deliveringIn(deps.db).has(invoiceSourceId)) return 0;
   const inv = deps.db.select().from(invoices).where(eq(invoices.sourceId, invoiceSourceId)).get();
-  if (!inv || !isRecord(inv.rawJson) || !inv.rawJson.delivering_since) return false;
-  markDelivering(deps.db, invoiceSourceId, null);
-  if (inv.visibilityState || !isDraftInvoice(inv)) return true;
+  if (!inv || !isRecord(inv.rawJson) || !inv.rawJson.delivering_since) return 0;
+  const count = Number(inv.rawJson.delivering_count) || 1;
+  markDelivering(deps.db, invoiceSourceId, 0);
+  if (inv.visibilityState || !isDraftInvoice(inv)) return count;
   recordEvent?.("recurring.send_failed", "recurring", {
     ...source,
     invoiceSourceId,
@@ -752,7 +760,13 @@ export function reportCutOff(
     message:
       "BosBooks was interrupted while sending it, so it isn't known whether the client got the email.",
   });
-  return true;
+  return count;
+}
+
+export function issuedCount(
+  results: Pick<IssueResult, "invoiceSourceId" | "recoveredCount">[],
+): number {
+  return results.reduce((count, r) => count + (r.invoiceSourceId ? 1 : (r.recoveredCount ?? 0)), 0);
 }
 
 /**
@@ -773,17 +787,18 @@ export async function deliverIssuedInvoice(
     retainerSourceId?: string;
     /** The template's own recipients and message (templateEmail). */
     email?: { toEmail?: string; ccEmail?: string; subject?: string; body?: string };
+    issuedBefore?: number;
     recordEvent?: RecordEvent;
   },
 ): Promise<Delivered> {
   const delivering = deliveringIn(deps.db);
   if (opts.send) {
     delivering.add(invoiceSourceId);
-    markDelivering(deps.db, invoiceSourceId, new Date().toISOString());
+    markDelivering(deps.db, invoiceSourceId, (opts.issuedBefore ?? 0) + 1);
   }
   try {
     const delivered = await deliver(deps, invoiceSourceId, opts);
-    if (opts.send) markDelivering(deps.db, invoiceSourceId, null);
+    if (opts.send) markDelivering(deps.db, invoiceSourceId, 0);
     return delivered;
   } finally {
     delivering.delete(invoiceSourceId);
@@ -905,6 +920,7 @@ export async function runProfile(
       results.push(
         await issueOne(deps, profile, dates[i], {
           send: Boolean(profile.sendEmail) && latest,
+          issuedBefore: latest ? issuedCount(results) : 0,
           autoBill: Boolean(profile.autoBill) && latest,
           locale,
           recordEvent: opts.recordEvent,
@@ -920,8 +936,7 @@ export async function runProfile(
   // edited or invoiced by hand. Dates moved meanwhile stay (one already issued isn't issued twice).
   const now = profileRow(deps.db, profile.sourceId) ?? profile;
   const moved = now.nextDate !== profile.nextDate;
-  const issued =
-    (now.occurrences ?? 0) + results.filter((r) => r.invoiceSourceId || r.cutOff).length;
+  const issued = (now.occurrences ?? 0) + issuedCount(results);
   const total = now.totalOccurrences ?? 0;
   const finished = !failed && total > 0 && issued >= total;
   const due = failed ? failed.issueDate : (stoppedAt ?? next);
