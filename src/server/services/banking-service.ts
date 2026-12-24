@@ -1372,8 +1372,7 @@ function markImportedExpenses(
     }
   >();
   for (const line of lines) {
-    const raw = isRecord(line.rawJson) ? line.rawJson : {};
-    if (!raw.expenseSourceId || raw.fit_id || taken.has(line.sourceId)) continue;
+    if (taken.has(line.sourceId)) continue;
     const date = day(line.date);
     if (!Number.isFinite(date)) continue;
     const k = key(line.currencyCode, line.amount);
@@ -1470,30 +1469,55 @@ function parseStatement(
   type ExistingLine = { txId?: string; expId?: string; moneyIn?: boolean };
   const existingByFitId = new Map<string, ExistingLine[]>();
   const existingBySig = new Map<string, ExistingLine>();
+  // FreshBooks ids aren't bank FITIDs. Even an exact vendor match uses up just one imported line.
+  const importedLines: typeof existingBankTxs = [];
+  const importedExpenses = new Set<string>();
+  const importedBySig = new Map<string, ExistingLine[]>();
+  const bySignature = (sig: string, currency: string) =>
+    importedBySig.get(`${currency}|${sig}`)?.pop() ?? existingBySig.get(sig);
   // An id made up here leaves out the sign, so a refund and its charge can share it in one account.
   const byMadeUpId = (id: string, isCharge: boolean) =>
     existingByFitId.get(id)?.find((line) => !line.moneyIn === isCharge);
 
   for (const tx of existingBankTxs) {
+    const raw = isRecord(tx.rawJson) ? tx.rawJson : {};
+    const imported =
+      typeof raw.expenseSourceId === "string" && !raw.fit_id ? raw.expenseSourceId : null;
+    if (imported) importedExpenses.add(imported);
     if (tx.bankConnectionSourceId !== bankConnectionSourceId) continue;
     const entry = {
       txId: tx.sourceId,
       expId: tx.matchedExpenseSourceId ?? undefined,
       moneyIn: Number(tx.amount) < 0,
     };
+    const sig = statementSignature(tx.date, tx.amount, tx.merchant || tx.description);
+    if (imported) {
+      importedLines.push(tx);
+      const key = `${tx.currencyCode?.toUpperCase()}|${sig}`;
+      const matches = importedBySig.get(key) ?? [];
+      matches.push(entry);
+      importedBySig.set(key, matches);
+      continue;
+    }
     const fitIdKey = bankTxFitId(tx);
     const list = existingByFitId.get(fitIdKey) ?? [];
     list.push(entry);
     existingByFitId.set(fitIdKey, list);
-    const sig = statementSignature(tx.date, tx.amount, tx.merchant || tx.description);
     existingBySig.set(sig, entry);
   }
-  const oppositeImported = (date: string, amount: number, name: string) =>
-    Boolean(existingBySig.get(statementSignature(date, -amount, name))?.txId);
+  const oppositeImported = (date: string, amount: number, name: string, currency: string) => {
+    const sig = statementSignature(date, -amount, name);
+    return Boolean(existingBySig.get(sig)?.txId || importedBySig.has(`${currency}|${sig}`));
+  };
   // One of several records of another transaction: it is accounted for already.
   const matchedWithOthers = new Set(multipleMatchIds(db, "expense"));
   for (const exp of existingExpenses) {
-    if (exp.visibilityState === 1 || matchedWithOthers.has(exp.sourceId)) continue;
+    if (
+      exp.visibilityState === 1 ||
+      matchedWithOthers.has(exp.sourceId) ||
+      importedExpenses.has(exp.sourceId)
+    )
+      continue;
     if (exp.transactionSourceId) {
       const tx = txById.get(exp.transactionSourceId);
       // An expense made from another account's transaction is never a match for this account.
@@ -1519,9 +1543,6 @@ function parseStatement(
     }
   }
 
-  const accountLines = existingBankTxs.filter(
-    (tx) => tx.bankConnectionSourceId === bankConnectionSourceId,
-  );
   // Lines of the account that a row of the file is already the same as.
   const taken = new Set<string>();
 
@@ -1596,7 +1617,7 @@ function parseStatement(
         (bankFitId
           ? existingByFitId.get(bankFitId)?.[0]
           : (byMadeUpId(fitId, isCharge) ?? byMadeUpId(legacyFitId, isCharge))) ??
-        existingBySig.get(sig);
+        bySignature(sig, currencyCode);
 
       if (dupMatch?.txId) taken.add(dupMatch.txId);
       if (!bankFitId) madeUpFitIds?.add(transactions.length);
@@ -1611,12 +1632,17 @@ function parseStatement(
         trnType,
         ...cat,
         isDuplicate: Boolean(dupMatch?.txId),
-        isOppositeImported: oppositeImported(dtPosted, normalizedAmount, merchant || description),
+        isOppositeImported: oppositeImported(
+          dtPosted,
+          normalizedAmount,
+          merchant || description,
+          currencyCode,
+        ),
         matchedExpenseSourceId: dupMatch?.expId ?? null,
       });
     }
 
-    markImportedExpenses(transactions, accountLines, taken);
+    markImportedExpenses(transactions, importedLines, taken);
     return {
       formatDetected: "ofx",
       bankConnectionSourceId,
@@ -1661,7 +1687,9 @@ function parseStatement(
 
     const sig = statementSignature(date, amount, merchant || description);
     const dupMatch =
-      byMadeUpId(fitId, isCharge) ?? byMadeUpId(legacyFitId, isCharge) ?? existingBySig.get(sig);
+      byMadeUpId(fitId, isCharge) ??
+      byMadeUpId(legacyFitId, isCharge) ??
+      bySignature(sig, rowCurrency);
     // Read the other way by an import of another file, or by an older version.
     const swapped = dupMatch?.txId ? null : otherReading(row.rawDate, date);
     const swappedSig = statementSignature(swapped, amount, merchant || description);
@@ -1680,12 +1708,12 @@ function parseStatement(
       ...cat,
       isDuplicate: Boolean(dupMatch?.txId),
       possibleDuplicateOf: swapped && existingBySig.get(swappedSig)?.txId ? swapped : null,
-      isOppositeImported: oppositeImported(date, amount, merchant || description),
+      isOppositeImported: oppositeImported(date, amount, merchant || description, rowCurrency),
       matchedExpenseSourceId: dupMatch?.expId ?? null,
     });
   }
 
-  markImportedExpenses(transactions, accountLines, taken);
+  markImportedExpenses(transactions, importedLines, taken);
   return {
     formatDetected: "csv",
     bankConnectionSourceId,

@@ -258,6 +258,42 @@ describe("an account from a FreshBooks import (#1272)", () => {
     expect(expenseCount()).toBe(2);
   });
 
+  it("uses a FreshBooks line only once even when two rows also match its vendor", async () => {
+    importExpenses([1, "20.00", "2026-11-05"]);
+    const file = "2026-11-05,Vendor 1,-20.00\n".repeat(2);
+    expect(await intoIt(file)).toMatchObject({
+      importedTransactionsCount: 1,
+      createdExpensesCount: 1,
+    });
+    expect(await intoIt(file)).toMatchObject({ importedTransactionsCount: 0 });
+    expect(expenseCount()).toBe(2);
+  });
+
+  it("keeps a different currency even when the vendor, date and number match", async () => {
+    importExpenses([1, "20.00", "2026-11-05"]);
+    const result = await importCsv(
+      "Date,Description,Amount,Currency\n2026-11-05,Vendor 1,-20.00,EUR\n",
+      {
+        bankConnectionSourceId: "freshbooks-import:first-bank:checking",
+      },
+    );
+    expect(result.importedTransactionsCount).toBe(1);
+    expect(stored()).toContainEqual(["2026-11-05", 20, "EUR"]);
+  });
+
+  it("keeps a deposit whose bank FITID happens to be a FreshBooks transaction id", async () => {
+    importExpenses([1, "20.00", "2026-11-05"]);
+    const ofx =
+      "<OFX><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261106<TRNAMT>500.00<FITID>501<NAME>DEPOSIT</STMTTRN></OFX>";
+    expect(await intoIt(ofx, { filename: "statement.ofx" })).toMatchObject({
+      importedTransactionsCount: 1,
+    });
+    expect(await intoIt(ofx, { filename: "statement.ofx" })).toMatchObject({
+      importedTransactionsCount: 0,
+    });
+    expect(stored()).toContainEqual(["2026-11-06", -500, "USD"]);
+  });
+
   it("imports them when the caller says so, and leaves accounts of its own alone", async () => {
     importExpenses([1, "20.00", "2026-11-05"]);
     expect(
