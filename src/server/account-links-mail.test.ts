@@ -732,8 +732,12 @@ describe("email transport saver tracking (#953)", { timeout: 60_000 }, () => {
     await Promise.all(deferred.splice(0));
     expect(sent.filter((m) => m.text.includes("reset=")).map((m) => m.key)).toEqual(["re_legacy"]);
 
-    // Owner saves Settings → Email with unchanged transport fields to confirm the legacy setup.
+    // A save that leaves the sending setup out confirms nothing: the owner may not have seen it.
     acme.setCookie(ownerCookie);
+    const unseen = await acme.request("PUT", "/api/settings/emails", { emailSignature: "Thanks" });
+    expect(unseen.json.data.transportNeedsOwnerReview).toBe(true);
+
+    // Owner saves Settings → Email with unchanged transport fields to confirm the legacy setup.
     const confirmed = await acme.request("PUT", "/api/settings/emails", {
       provider: "resend",
       smtpFrom: "books@acme.example.com",

@@ -2107,8 +2107,11 @@ export function ClientDetailPage() {
                   sourceId: clientId,
                   body: {
                     ...relationship,
-                    // The name shown by default is saved with a new number.
-                    ...(relationship.vat_number ? { vat_name: effectiveVatName } : {}),
+                    ...(relationship.vat_number &&
+                    raw.vat_name == null &&
+                    relationship.vat_name == null
+                      ? { defaultVatName: effectiveVatName }
+                      : {}),
                   },
                 });
                 qc.setQueryData(["resource", "clients", clientId], saved);
@@ -3105,14 +3108,15 @@ export function ClientDetailPage() {
           initial={editingContact}
           onClose={() => setEditingContact(undefined)}
           onSave={async (contact) => {
+            const bodyOf = (c: ContactFields) => ({
+              firstName: c.firstName,
+              lastName: c.lastName,
+              email: c.email,
+              [editingContact.phoneIsMobile ? "mobilePhone" : "phone"]: c.phone,
+            });
             await updateContact.mutateAsync({
               sourceId: editingContact.id,
-              body: {
-                firstName: contact.firstName,
-                lastName: contact.lastName,
-                email: contact.email,
-                [editingContact.phoneIsMobile ? "mobilePhone" : "phone"]: contact.phone,
-              },
+              body: changedFields(bodyOf(editingContact), bodyOf(contact)),
             });
             toast(
               `Updated contact ${fullName(contact.firstName, contact.lastName) || contact.email || contact.phone}`,

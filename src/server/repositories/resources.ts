@@ -10441,6 +10441,9 @@ function updateTypedResourceImpl(
           return [column, value];
         }),
       ) as Record<(typeof CLIENT_EXTRA_FIELDS)[number][0], string | null>;
+      // The Relationship tab's displayed default only fills a name still missing at save time.
+      if (extra.vatNumber && !extra.vatName && prevRaw.vat_name == null && body.defaultVatName)
+        extra.vatName = str(body.defaultVatName);
 
       // The client's own reminders and late fee (null clears them: Settings → Reminders applies).
       const clientReminders = remindersFromBody(body);
