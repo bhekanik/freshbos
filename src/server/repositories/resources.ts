@@ -131,6 +131,7 @@ import {
   parseMinor,
   parseScaled,
   percentOfMinor,
+  roundedCurrencyMinor,
   roundMinorToCurrency,
   roundMoney,
   storedItemRate,
@@ -146,7 +147,7 @@ import {
 import { normalizeProposalSections } from "../../shared/rich-text";
 import type { ProposalSection } from "../../shared/rich-text";
 import { isLateFeeLine, normalizeReminders } from "../../shared/late-payments";
-import { requestedDepositMinor } from "../../shared/deposit";
+import { percentDepositMinor, requestedDepositMinor } from "../../shared/deposit";
 import {
   copiedSchedule,
   invoicePaymentSchedule,
@@ -628,7 +629,7 @@ function depositFromBody(
   // A flat deposit is at most the total (FreshBooks can't ask for more than the invoice either).
   const amount =
     percent > 0
-      ? percentAmount(total, percent, currency)
+      ? percentAmount(total, percent, currency, savedDeposit(prevRaw))
       : Math.min(
           round2(Math.max(0, num(body.depositAmount)), currency),
           Math.max(0, round2(total, currency)),
@@ -644,25 +645,28 @@ function depositFromBody(
  */
 function depositKept(
   prevRaw: Record<string, unknown>,
-  total: number,
+  newBase: number | null,
   currency?: string | null,
 ): Deposit | undefined {
   const { percent, amount } = savedDeposit(prevRaw);
-  if (percent > 0) return { percent, amount: percentAmount(total, percent, currency) };
+  if (percent > 0) {
+    if (newBase === null) return undefined;
+    return { percent, amount: percentAmount(newBase, percent, currency, { percent, amount }) };
+  }
   const scale = moneyScale(currency);
-  const held = fromMinor(roundMinorToCurrency(parseMinor(amount, scale), currency), scale);
+  const held = fromMinor(roundedCurrencyMinor(amount, currency), scale);
   return held === amount ? undefined : { percent: 0, amount: held };
 }
 
 /** `percent` of `total`, rounded as Checkout asks for it. */
-function percentAmount(total: number, percent: number, currency?: string | null): number {
+function percentAmount(
+  total: number,
+  percent: number,
+  currency?: string | null,
+  saved?: Deposit,
+): number {
   const scale = moneyScale(currency);
-  const { amountMinor } = requestedDepositMinor(
-    { depositPercent: percent },
-    toMinor(total, scale),
-    { currencyCode: currency },
-  );
-  return fromMinor(amountMinor, scale);
+  return fromMinor(percentDepositMinor(toMinor(total, scale), percent, currency, saved), scale);
 }
 
 /** A document's deposit, as fields for a copy of it (duplicate, estimate to invoice). */
@@ -6758,9 +6762,7 @@ function billMoneyFromBody(
     for (const [i, t] of taxes.entries()) {
       if (i === 1 && compounded) t.baseMinor = amountMinor + taxes[0].minor;
       const rate = t.percent ?? configuredRate(t.name);
-      t.minor =
-        t.explicitMinor ??
-        (rate ? roundMinorToCurrency(percentOfMinor(t.baseMinor, rate), currency) : 0);
+      t.minor = t.explicitMinor ?? percentOfMinor(t.baseMinor, rate, currency);
     }
     return { taxes, compounded };
   };
@@ -7409,12 +7411,9 @@ export function expenseAmounts(
       currency,
     );
   } else {
-    // In the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
+    // Rounded once, in the currency's own decimals: whole yen for JPY (#660), as invoice lines round.
     const onTop = (i: number, baseMinor: number) =>
-      given[i] ??
-      toMinor(
-        lineAmountIn(1, fromMinor(percentOfMinor(baseMinor, num(slots[i].percent))), currency),
-      );
+      given[i] ?? percentOfMinor(baseMinor, num(slots[i].percent), currency);
     taxesMinor = slots.map((_, i) => onTop(i, enteredMinor));
     if (compounded) {
       const [primary, compound] = swap ? [1, 0] : [0, 1];
@@ -10729,7 +10728,7 @@ function updateTypedResourceImpl(
       const deposit = scheduleAfter
         ? { percent: 0, amount: 0 }
         : (depositFromBody(body, depositBase, prevRaw, currency) ??
-          depositKept(prevRaw, depositBase, currency));
+          depositKept(prevRaw, math?.depositBase ?? null, currency));
       // FreshBooks: a deposit can't be requested once a payment is recorded (one already asked for stays).
       const prevDeposit = savedDeposit(prevRaw);
       if (
@@ -11116,7 +11115,7 @@ function updateTypedResourceImpl(
 
       const deposit =
         depositFromBody(body, totalAmount, prevRaw, currency) ??
-        depositKept(prevRaw, totalAmount, currency);
+        depositKept(prevRaw, math?.totalAmount ?? null, currency);
       const nextRaw: Record<string, unknown> = {
         ...documentStyleForUpdate(prevRaw, style),
         ...depositRaw(deposit),

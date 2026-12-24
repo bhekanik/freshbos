@@ -204,7 +204,13 @@ export function valueTrip(
     const unit = input.customUnit ?? "km";
     const currency = (input.customCurrency ?? "").toUpperCase();
     if (!currency) throw new OpError(400, "Choose the custom rate's currency");
-    const calc = mileageAmount({ rate, threshold: null, rateAfter: null }, distance, 0, unit);
+    const calc = mileageAmount(
+      { rate, threshold: null, rateAfter: null },
+      distance,
+      0,
+      unit,
+      currency,
+    );
     return { ...calc, unit, currency, distance };
   }
   const table = mileageSettings(ctx).rates.find((r) => r.id === input.rateId);
@@ -216,7 +222,7 @@ export function valueTrip(
       `${table.label} has no rate for ${input.date}. Add one in Expenses → Mileage → Rates.`,
     );
   const prior = priorDistance(ctx, { ...trip, date: input.date }, table.id, table.yearStart);
-  const calc = mileageAmount(period, distance, prior, table.unit);
+  const calc = mileageAmount(period, distance, prior, table.unit, table.currency);
   return { ...calc, unit: table.unit, currency: table.currency, distance };
 }
 
@@ -289,7 +295,7 @@ function revalueLaterTrips(
       !savedRates.every((rate) => sameRate(rate, period.rate) || sameRate(rate, period.rateAfter))
     )
       continue;
-    const valued = mileageAmount(period, Number(trip.distance), prior, table.unit);
+    const valued = mileageAmount(period, Number(trip.distance), prior, table.unit, table.currency);
     if (valued.amount === trip.amount) continue;
     const expTaxes = ctx.sqlite
       .prepare(

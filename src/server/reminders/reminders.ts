@@ -60,7 +60,6 @@ import {
   formatCurrencyMinor,
   fromThousandths,
   moneyFractionDigits,
-  roundMinorToCurrency,
   toThousandths,
 } from "../../shared/money";
 import { clientDocumentLocale } from "../document-locale";
@@ -647,7 +646,7 @@ function applyLateFee(
   };
   const currency = inv.currencyCode || loadReportBusinessInfo(db).baseCurrency;
   // Whole units in JPY or UGX, fils in KWD, like the rest of the invoice (src/shared/money.ts moneyDecimals).
-  const minor = roundMinorToCurrency(lateFeeMinor(fee, amounts, currency), currency);
+  const minor = lateFeeMinor(fee, amounts, currency);
   if (minor <= 0) throw new Error("The late fee works out to nothing");
   const amount = formatCurrencyMinor(minor, currency);
   const tax1 = Number(fee.first_tax_percent) > 0;

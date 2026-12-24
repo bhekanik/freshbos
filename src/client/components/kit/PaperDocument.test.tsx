@@ -469,4 +469,19 @@ describe("editorDepositAmount", () => {
       }),
     ).toBe(51);
   });
+
+  it("shows a yen deposit as it was saved until its percent or total changes", () => {
+    const deposit = (percent: number, depositBase: number) =>
+      editorDepositAmount({
+        mode: "percent",
+        percent,
+        flat: 0,
+        depositBase,
+        currencyCode: "JPY",
+        saved: { percent: 1.5, amount: 169 },
+      });
+    expect(deposit(1.5, 11233)).toBe(169);
+    expect(deposit(1.5, 11200)).toBe(168);
+    expect(deposit(1.4, 11233)).toBe(157);
+  });
 });

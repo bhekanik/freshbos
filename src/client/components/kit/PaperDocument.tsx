@@ -66,7 +66,7 @@ import {
   statementRowLabel,
 } from "../../../shared/client-statement";
 import type { ClientStatement } from "../../../shared/client-statement";
-import { requestedDepositMinor } from "../../../shared/deposit";
+import { percentDepositMinor, requestedDepositMinor } from "../../../shared/deposit";
 import {
   currencyMinor,
   formatCurrencyMinor,
@@ -429,12 +429,16 @@ export function editorDepositAmount(input: {
   flat: number;
   depositBase: number;
   currencyCode?: string | null;
+  /** The deposit as the document was opened. */
+  saved?: { percent?: number; amount?: number };
 }): number {
-  const { amountMinor } = requestedDepositMinor(
-    input.mode === "percent" ? { depositPercent: input.percent } : { depositAmount: input.flat },
-    currencyMinor(input.depositBase, input.currencyCode),
-    { currencyCode: input.currencyCode },
-  );
+  const { currencyCode } = input;
+  const baseMinor = currencyMinor(input.depositBase, currencyCode);
+  const amountMinor =
+    input.mode === "percent"
+      ? percentDepositMinor(baseMinor, input.percent, currencyCode, input.saved)
+      : requestedDepositMinor({ depositAmount: input.flat }, baseMinor, { currencyCode })
+          .amountMinor;
   return Number(formatCurrencyMinor(amountMinor, input.currencyCode));
 }
 
@@ -1637,6 +1641,7 @@ export function PaperDocumentEditor({
     flat: depositFlat,
     depositBase: totals.depositBase,
     currencyCode,
+    saved: { percent: initialData?.depositPercent, amount: initialData?.depositAmount },
   });
   const hasDeposit = depositMode === "percent" ? depositPercent > 0 : depositFlat > 0;
   // The schedule covers the total without late fees, like a percentage deposit.
