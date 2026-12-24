@@ -188,11 +188,13 @@ function changedParts(from: string, to: string): [string, string] {
   let end = 0;
   while (end < shorter - start && from[from.length - 1 - end] === to[to.length - 1 - end]) end++;
   // From the first whole word before the change to the last one after it.
-  if (start > CONTEXT) {
+  if (start <= CONTEXT) start = 0;
+  else {
     const word = from.slice(start - CONTEXT, start).search(/\s/) + 1;
     start += word - CONTEXT;
   }
-  if (end > CONTEXT) {
+  if (end <= CONTEXT) end = 0;
+  else {
     const after = from.length - end;
     const word = from.slice(after, after + CONTEXT).search(/\s\S*$/);
     end -= word < 0 ? CONTEXT : word;

@@ -22,6 +22,19 @@ describe("a change to a long text", () => {
     expect(line).toMatch(/^Notes: "….*word59" → "….*word59 Net 30\."$/);
   });
 
+  it("keeps nearby context at either end, including the rest of a changed number", () => {
+    const from = `Net 30 days. ${LONG} Due in 30 days`;
+    const first = auditChangeValues({ field: "terms", from, to: from.replace("30", "60") });
+    expect(first.to).toMatch(/^"Net 60 days\./);
+    const last = auditChangeValues({
+      field: "terms",
+      from,
+      to: from.replace(/30 days$/, "60 days"),
+    });
+    expect(last.from).toMatch(/Due in 30 days"$/);
+    expect(last.to).toMatch(/Due in 60 days"$/);
+  });
+
   it("shows the start of each text when they have nothing in common", () => {
     const { from, to } = auditChangeValues({ field: FIELD, from: LONG, to: "x".repeat(5000) });
     expect(from).toMatch(/^"word0 word1 .*…"$/);
