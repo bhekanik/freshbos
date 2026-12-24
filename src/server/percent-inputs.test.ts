@@ -160,6 +160,22 @@ describe("a percent that can't be read", () => {
 });
 
 describe("a percent that can be read", () => {
+  it.each(["resources/bills", "resources/expenses"])(
+    "reads the amount inside a percentage object on %s",
+    async (path) => {
+      const body = (rate: string) => {
+        const tax = { taxName1: "GST", taxPercent1: { amount: rate } };
+        return path === "resources/bills"
+          ? { ...record(path), lines: [{ ...line, ...tax }] }
+          : { ...record("expenses"), taxInclusive: false, ...tax };
+      };
+      const created = await made(path, body("5"));
+      expect(created.amount).toBe("105.00");
+      const edited = await put(`${path}/${created.sourceId}`, body("7"));
+      expect(edited.json.data.amount).toBe("107.00");
+    },
+  );
+
   it.each([
     [12.5, "87.50"],
     ["12.5", "87.50"],

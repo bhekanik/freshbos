@@ -6723,8 +6723,10 @@ function billMoneyFromBody(
           : str(l.taxName2 ?? l.tax_name2);
       const percent =
         i === 1
-          ? str(l.taxPercent ?? l.taxPercent1 ?? l.taxRate1 ?? l.tax_percent1 ?? l.tax_percent)
-          : str(l.taxPercent2 ?? l.taxRate2 ?? l.tax_percent2);
+          ? percentText(
+              l.taxPercent ?? l.taxPercent1 ?? l.taxRate1 ?? l.tax_percent1 ?? l.tax_percent,
+            )
+          : percentText(l.taxPercent2 ?? l.taxRate2 ?? l.tax_percent2);
       const amountIn =
         i === 1
           ? (l.taxAmount ?? l.taxAmount1 ?? l.tax_amount1 ?? l.tax_amount ?? l.tax)
@@ -6925,7 +6927,7 @@ function billMoneyFromBody(
   const categoryFields = resolveCategory(selection);
   const category = categoryFields.category;
   const requestedName = str(body.taxName ?? body.tax_name ?? body.taxName1 ?? body.tax_name1);
-  const requestedPercent = str(
+  const requestedPercent = percentText(
     body.taxPercent ?? body.tax_percent ?? body.taxPercent1 ?? body.tax_percent1,
   );
   // An edit that doesn't name the tax keeps the one the bill has.
@@ -7117,6 +7119,10 @@ function keepBillPaymentAsSupplierCredit(
 function moneyInput(value: unknown): string | number | null {
   const v = isRecord(value) ? value.amount : value;
   return typeof v === "string" || typeof v === "number" ? v : null;
+}
+
+function percentText(value: unknown): string | null {
+  return str(moneyInput(value));
 }
 
 /**
@@ -7342,12 +7348,12 @@ export function previewExpenseTotal(
     [
       {
         name: str(body.taxName1),
-        percent: str(body.taxPercent1 ?? body.taxRate1),
+        percent: percentText(body.taxPercent1 ?? body.taxRate1),
         amount: body.taxAmount1,
       },
       {
         name: str(body.taxName2),
-        percent: str(body.taxPercent2 ?? body.taxRate2),
+        percent: percentText(body.taxPercent2 ?? body.taxRate2),
         amount: body.taxAmount2,
       },
     ],
@@ -8977,8 +8983,8 @@ function createTypedResourceImpl(
       // paid) and tax is backed out of it. Send taxInclusive: false (or set the business
       // setting expenseAmountsIncludeTax to false) to enter pre-tax amounts; the stored
       // amount is then the pre-tax amount plus tax.
-      const taxPercent1 = str(body.taxPercent1 ?? body.taxRate1);
-      const taxPercent2 = str(body.taxPercent2 ?? body.taxRate2);
+      const taxPercent1 = percentText(body.taxPercent1 ?? body.taxRate1);
+      const taxPercent2 = percentText(body.taxPercent2 ?? body.taxRate2);
       const taxInclusive =
         body.taxInclusive !== undefined
           ? body.taxInclusive !== false
@@ -11584,7 +11590,7 @@ function updateTypedResourceImpl(
           return {
             name: body[nameKey] !== undefined ? str(body[nameKey]) : (old?.taxName ?? null),
             percent: pctSent
-              ? str(body[pctKeys[0]] ?? body[pctKeys[1]])
+              ? percentText(body[pctKeys[0]] ?? body[pctKeys[1]])
               : (old?.taxPercent ?? null),
             // A changed percent or amount recomputes the tax unless an amount is sent with it.
             amount:
