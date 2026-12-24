@@ -727,6 +727,41 @@ test("refocusing during a slow reset doesn't bring the old timer back", async ({
   await expect(start).toBeVisible({ timeout: 2000 });
 });
 
+test("leaving the pop-out after resetting doesn't let an earlier save bring the timer back", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/timer");
+  const other = await context.newPage();
+  await other.goto("/timer");
+  await expect(other.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/timer", async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.continue();
+  });
+  const saving = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/api/timer"));
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/api/timer"),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await saving;
+  try {
+    await other.getByTitle("Reset Timer").click();
+    await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+    await other.goto("about:blank");
+  } finally {
+    release();
+  }
+  await saved;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect
+    .poll(async () => (await api(page, "GET", "/api/timer")).data, { timeout: 3000 })
+    .toBeNull();
+});
+
 // Two tabs share one timer through localStorage (#1245): a tab that receives the timer from
 // another must never write that copy back. If it did, a slow tab could put an older note over the
 // one being typed, and letters would vanish.

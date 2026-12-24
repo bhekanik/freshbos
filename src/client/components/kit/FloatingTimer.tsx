@@ -25,7 +25,7 @@ import { useClientNames } from "../../lib/client-picker";
 import { useBusinessProfile } from "../../lib/business";
 import { formatDayLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
-import { readStorage, writeStorage } from "../../lib/storage";
+import { readStorage, removeStorage, writeStorage } from "../../lib/storage";
 import { businessStorageKey, tabBusiness } from "../../lib/tab-business";
 import { isFlatRateProject } from "../../../shared/time-rates";
 import { timerMinuteSeconds } from "../../../shared/time-entry-times";
@@ -44,6 +44,7 @@ const SERVER_POLL_MS = 15_000;
 const NOTE_SYNC_DEBOUNCE_MS = 350;
 /** One timer per business: its client, project and entry ids are that business's (#747). */
 const storageKey = () => businessStorageKey(STORAGE_KEY);
+const handoffKey = () => businessStorageKey("bosbooks:timer-handoff");
 const OPEN_EVENT = "bosbooks:open-timer";
 
 /**
@@ -296,7 +297,9 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
 
   // Serialized, coalesced client -> server sync so PUT and DELETE never race out of order (#695).
   const localSeqRef = useRef(0);
-  const pendingSyncRef = useRef<{ state: StoredTimerState; seq: number } | null>(null);
+  const pendingSyncRef = useRef<{ state: StoredTimerState; seq: number; handoff?: string } | null>(
+    null,
+  );
   const syncLoopActiveRef = useRef(false);
   const syncDebounceRef = useRef<number | null>(null);
 
@@ -314,6 +317,12 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
           const job = pendingSyncRef.current;
           if (!job) return;
           pendingSyncRef.current = null;
+          if (job.handoff) {
+            // Only one remaining tab takes over, and only while the same edit is still current.
+            if (readStorage(handoffKey()) !== job.handoff) return;
+            removeStorage(handoffKey());
+            if (JSON.stringify(readTimerStamp(readStorage(storageKey()))) !== job.handoff) return;
+          }
           try {
             if (isActiveTimer(job.state)) {
               const res = await apiSend<TimerResponse>(
@@ -349,6 +358,17 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       syncLoopActiveRef.current = false;
     }
   }, [userId]);
+
+  const takeOverSync = useCallback(() => {
+    const handoff = readStorage(handoffKey());
+    if (!handoff || !userId || pendingSyncRef.current) return false;
+    if (JSON.stringify(readTimerStamp(readStorage(storageKey()))) !== handoff) return false;
+    const local = loadTimerState(userId);
+    if (local.ownerUserId !== userId || local.syncedToServer !== false) return false;
+    pendingSyncRef.current = { state: local, seq: ++localSeqRef.current, handoff };
+    void flushServerSync();
+    return true;
+  }, [flushServerSync, userId]);
 
   const enqueueServerSync = useCallback(
     (next: StoredTimerState, debounceMs = 0) => {
@@ -412,6 +432,13 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
       const localRaw = readStorage(storageKey());
       const local = loadTimerState(userId);
       const localActive = isActiveTimer(local);
+      // If every tab closed, don't replay a queued clear over a newer timer from another device.
+      if (
+        local.syncedToServer === false &&
+        (localActive || (res.data?.updatedAtMs ?? 0) <= (local.serverUpdatedAtMs ?? 0)) &&
+        takeOverSync()
+      )
+        return;
       // Unsynced local timer (offline edit, pre-#695 localStorage, or test seed): push it up.
       if (localActive && local.syncedToServer !== true) {
         // Another open tab wrote it and is syncing it: pushing its copy from here could land on
@@ -493,7 +520,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     } catch {
       // Offline or session expired: keep local cache as-is.
     }
-  }, [enqueueServerSync, popout, qc, userId]);
+  }, [enqueueServerSync, popout, qc, takeOverSync, userId]);
 
   const { timezone, timeEntryFormat } = useBusinessProfile();
   // Settings → Time Tracking → Start and end times: the timer has an editable start and no Pause.
@@ -564,16 +591,24 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     const onPageHide = () => {
       const pending = pendingSyncRef.current;
       if (!pending) return;
+      const debounced = syncDebounceRef.current !== null;
       if (syncDebounceRef.current !== null) window.clearTimeout(syncDebounceRef.current);
       syncDebounceRef.current = null;
       pendingSyncRef.current = null;
-      const active = isActiveTimer(pending.state);
+      const stamp = readTimerStamp(readStorage(storageKey()));
+      if (!stamp || stamp.tabId !== tabIdRef.current || stamp.rev !== revRef.current) return;
+      if (!debounced || syncLoopActiveRef.current) {
+        // A keepalive here would jump ahead of the tab holding the lock. Leave this edit
+        // for a remaining tab (or the next load) to send in order.
+        writeStorage(handoffKey(), JSON.stringify(stamp));
+        return;
+      }
       void fetch("/api/timer", {
-        method: active ? "PUT" : "DELETE",
+        method: "PUT",
         credentials: "same-origin",
         keepalive: true,
-        headers: active ? { "Content-Type": "application/json" } : undefined,
-        body: active ? JSON.stringify(toServerPayload(pending.state)) : undefined,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(toServerPayload(pending.state)),
       });
     };
     const intervalId = window.setInterval(() => {
@@ -594,6 +629,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
   // tabs never each keep their own running timer and log the same time twice (#275).
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
+      if (e.key === handoffKey() && e.newValue) takeOverSync();
       if (e.key !== storageKey()) return;
       const incoming = readTimerStamp(e.newValue);
       if (!acceptsIncoming(incoming, { rev: revRef.current, tabId: tabIdRef.current! })) {
@@ -624,7 +660,7 @@ export function FloatingTimer({ popout = false }: { popout?: boolean } = {}) {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [qc, userId]);
+  }, [qc, takeOverSync, userId]);
 
   /** ▶ on a logged entry while the timer holds time that isn't logged: waits for Log or Discard. */
   const [pending, setPending] = useState<{ autoStart?: boolean; preset: TimerPreset } | null>(null);
