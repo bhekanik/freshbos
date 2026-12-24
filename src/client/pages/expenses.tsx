@@ -1812,6 +1812,7 @@ export function ExpensesPage({ openExpenseId }: { openExpenseId?: string } = {})
       {/* Main Expenses Table */}
       <DataTable<ExpenseRow>
         title="All Expenses"
+        defaultSortKey="date"
         onQuickAdd={() => setShowInlineNew(true)}
         quickAddTitle="New Expense"
         dashedAddRow={
