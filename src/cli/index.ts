@@ -4,10 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRequestBody } from "./body";
 import type { FetchLike } from "./client";
-import { BosBooksClient } from "./client";
+import { BosBooksClient, MISSING_URL_MESSAGE } from "./client";
 import { COMMAND_REGISTRY } from "./commands";
 import { defaultConfigPath, loadConfig, resolveConnection } from "./config";
-import { renderResult, resolveOutputFormat } from "./output";
+import { assertOutputWritable, renderResult, resolveOutputFormat } from "./output";
 import {
   escapeControlCharsForTtyJson,
   formatSafeJsonParseError,
@@ -158,6 +158,22 @@ function parseJsonOption(raw: string, flagName: string): unknown {
   }
 }
 
+function outputPath(raw: unknown): string | undefined {
+  return raw === "/dev/stdout" ? "-" : (raw as string | undefined);
+}
+
+function assertGlobalOptions(program: Command): void {
+  const values = program.opts<Record<string, unknown>>();
+  for (const option of program.options) {
+    const given = [values[option.attributeName()]].flat();
+    if (given.some((v) => typeof v === "string" && !v.trim())) {
+      throw new CliError(`${option.long} is blank. Pass a value or leave it out`, ExitCode.USAGE);
+    }
+  }
+  const output = outputPath(values.output);
+  if (output !== undefined) assertOutputWritable(output);
+}
+
 function extractGlobalOptions(raw: Record<string, unknown>): GlobalOptions {
   const fields = (raw.fields as string | undefined)
     ?.split(",")
@@ -178,7 +194,7 @@ function extractGlobalOptions(raw: Record<string, unknown>): GlobalOptions {
     includeRaw: Boolean(raw.includeRaw),
     dryRun: Boolean(raw.dryRun),
     quiet: Boolean(raw.quiet),
-    output: raw.output as string | undefined,
+    output: outputPath(raw.output),
     data: raw.data as string | undefined,
     dataFile: raw.dataFile as string | undefined,
     set: Array.isArray(raw.set) ? (raw.set as string[]) : [],
@@ -547,6 +563,7 @@ function registerLeafCommand(
         format,
         global,
         runtime.io,
+        client.changeMade,
       );
     }
   });
@@ -652,7 +669,10 @@ export function buildProgram(
     )
     .addOption(new Option("-q, --quiet", "Minimal output (IDs or status only) for shell pipelines"))
     .addOption(
-      new Option("-o, --output <path>", "Write the output or download to path (or '-' for stdout)"),
+      new Option(
+        "-o, --output <path>",
+        "Write the output or download to path (or '-' for stdout). The folder must exist",
+      ),
     )
     .addOption(
       new Option(
@@ -689,7 +709,8 @@ export function buildProgram(
     )
     .addOption(new Option("--verbose", "Log HTTP method, URL and status to stderr"))
     .addOption(new Option("--no-color", "Disable ANSI color in output"))
-    .addHelpText("after", EXIT_CODES_HELP);
+    .addHelpText("after", EXIT_CODES_HELP)
+    .hook("preAction", assertGlobalOptions);
 
   for (const group of registry) {
     registerGroup(program, group, [], runtime);
@@ -760,7 +781,7 @@ export function buildProgram(
       }
 
       let urlValid = false;
-      let urlError: string | null = null;
+      let urlError: string | null = conn.url ? null : MISSING_URL_MESSAGE;
       if (conn.url) {
         try {
           validateServerUrl(conn.url, { allowInsecureHttp: conn.allowInsecureHttp });
@@ -791,6 +812,9 @@ export function buildProgram(
           health = await client.requestJson<Record<string, unknown>>("GET", "/api/health", {
             skipAuth: true,
           });
+          if (health.ok !== true) {
+            healthError = "The server's health check did not pass. Is this a BosBooks server?";
+          }
         } catch (err) {
           healthError = (err as Error).message;
         }
@@ -808,12 +832,18 @@ export function buildProgram(
       }
 
       const authMethod = conn.token ? "bearer" : conn.cookie ? "cookie" : "none";
-      const ok = Boolean(urlValid && health && !healthError && !sessionError);
+      const failure: [string, ExitCodeValue] | null = urlError
+        ? [urlError, ExitCode.USAGE]
+        : healthError
+          ? [healthError, ExitCode.NETWORK]
+          : sessionError
+            ? [sessionError, sessionExitCode]
+            : null;
 
       await renderResult(
         {
           data: {
-            ok,
+            ok: !failure,
             cliVersion: CLI_VERSION,
             nodeVersion: process.version,
             profile: conn.profileName,
@@ -836,14 +866,14 @@ export function buildProgram(
         global,
         io,
       );
-      if (sessionError) throw new CliError(sessionError, sessionExitCode);
+      if (failure) throw new CliError(...failure);
     });
 
   program
     .command("completion")
     .argument("<shell>", "Target shell: bash, zsh, or fish")
     .description("Print a shell tab-completion script for bash, zsh, or fish")
-    .action((shell: string) => {
+    .action(async (shell: string, _opts: Record<string, unknown>, cmd: Command) => {
       const lower = shell.trim().toLowerCase();
       if (lower !== "bash" && lower !== "zsh" && lower !== "fish") {
         throw new CliError(
@@ -851,7 +881,9 @@ export function buildProgram(
           ExitCode.USAGE,
         );
       }
-      io.stdout(buildCompletionScript(lower, registry));
+      const global = extractGlobalOptions(cmd.optsWithGlobals<Record<string, unknown>>());
+      const script = buildCompletionScript(lower, registry).trimEnd();
+      await renderResult({ data: script }, "table", global, io);
     });
 
   return program;
@@ -878,9 +910,8 @@ function writeError(
     );
     io.stderr(`${payload}\n`);
   } else {
-    const safeMsg = sanitizeTerminalText(message);
     const prefix = opts?.status ? `Error (HTTP ${opts.status}): ` : "Error: ";
-    io.stderr(`${prefix}${safeMsg}\n`);
+    io.stderr(`${prefix}${message}\n`);
   }
 }
 
@@ -888,7 +919,11 @@ export async function runCli(
   argv: readonly string[],
   deps: RunCliDeps = {},
 ): Promise<ExitCodeValue> {
-  const io = deps.io ?? defaultIo();
+  const baseIo = deps.io ?? defaultIo();
+  const io: IoStreams = {
+    ...baseIo,
+    stderr: (chunk) => baseIo.stderr(sanitizeTerminalText(chunk)),
+  };
   const wantJsonErrors = isJsonErrorMode(argv, io.isStdoutTty);
   const program = buildProgram({ ...deps, io }, { showHelpAfterError: !wantJsonErrors });
 
