@@ -672,11 +672,14 @@ export function buildProgram(
     .addOption(
       new Option(
         "--timeout <ms>",
-        "HTTP request timeout in milliseconds (env: BOSBOOKS_TIMEOUT; default 30000)",
+        "Time limit in milliseconds for each API call, with its retries and response body (env: BOSBOOKS_TIMEOUT; default 30000, 300000 for downloads, uploads and backups)",
       ).argParser((v) => parseTimeoutMs(v, "--timeout")),
     )
     .addOption(
-      new Option("--no-retry", "Disable automatic retries on transient 429/502/503/504 GET errors"),
+      new Option(
+        "--no-retry",
+        "Do not retry GET requests after HTTP 429/502/503/504 or a dropped connection",
+      ),
     )
     .addOption(
       new Option(
@@ -771,6 +774,7 @@ export function buildProgram(
       let healthError: string | null = null;
       let session: Record<string, unknown> | null = null;
       let sessionError: string | null = null;
+      let sessionExitCode: ExitCodeValue = ExitCode.AUTH;
 
       if (urlValid) {
         const client = new BosBooksClient({
@@ -793,16 +797,18 @@ export function buildProgram(
         if (conn.token || conn.cookie) {
           try {
             session = await client.requestJson<Record<string, unknown>>("GET", "/api/auth/session");
+            if (session.authenticated !== true) {
+              sessionError = `The server did not accept the ${conn.token ? "token" : "session cookie"} as a sign-in`;
+            }
           } catch (err) {
             sessionError = (err as Error).message;
+            if (err instanceof CliError) sessionExitCode = err.exitCode;
           }
         }
       }
 
       const authMethod = conn.token ? "bearer" : conn.cookie ? "cookie" : "none";
-      const ok = Boolean(
-        urlValid && health && !healthError && (!sessionError || authMethod === "none"),
-      );
+      const ok = Boolean(urlValid && health && !healthError && !sessionError);
 
       await renderResult(
         {
@@ -830,6 +836,7 @@ export function buildProgram(
         global,
         io,
       );
+      if (sessionError) throw new CliError(sessionError, sessionExitCode);
     });
 
   program
@@ -904,7 +911,8 @@ export async function runCli(
       }
       const cleanMsg = err.message
         .replace(/^error:\s*/i, "")
-        // Strip inline `=value` from unknown option errors so mistyped `--tokn=SECRET` never echoes the value (R3-09).
+        .replace(/^(unknown option ')(--[\w-]*|-.)[\s\S]*'/, "$1$2'")
+        // Strip inline `=value` from other option errors so mistyped `--tokn=SECRET` never echoes the value (R3-09).
         .replaceAll(/(--?[A-Za-z0-9_-]+)=[^\s'"]+/g, "$1");
       writeError(io, argv, cleanMsg, ExitCode.USAGE);
       return ExitCode.USAGE;

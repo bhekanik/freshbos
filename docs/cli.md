@@ -37,6 +37,37 @@ bosbooks doctor
 
 Saved credentials are stored in `~/.config/bosbooks/config.json` with atomic `0600` file permissions and are bound strictly to the profile's URL origin (passing `--url` to another host never sends your saved profile token there). Cleartext `http://` is permitted only for loopback addresses (`localhost`, `127.0.0.1`, `[::1]`) unless `--allow-insecure-http` (or `BOSBOOKS_ALLOW_INSECURE_HTTP=1`) is explicitly set.
 
+### Two-factor sign-in
+
+If the account uses two-factor sign-in, pass a code from the authenticator app, or a backup code, with `--otp`. On a terminal, the CLI asks for the code.
+
+```bash
+printf '%s\n' "$BOSBOOKS_PASSWORD" | bosbooks auth login \
+  --identifier owner@example.com --password-stdin --otp 123456 --mint-token "cli-agent"
+```
+
+Without a code, `auth login` exits with code `3` and does not change the saved profile. You can also create a token in the web app and pipe it to `bosbooks config set token -`.
+
+### Check and end a sign-in
+
+`bosbooks doctor` exits with a non-zero code when it sends a token or cookie and the server does not accept it as a sign-in.
+
+`bosbooks auth logout` ends the session cookie that it sends, then clears that cookie from the profile. It does not revoke tokens:
+
+- To remove a saved token from this computer, run `bosbooks config unset token`.
+- To revoke a token on the server, sign in with `bosbooks auth login`, then run `bosbooks auth tokens list` and `bosbooks auth tokens revoke <tokenId>`.
+
+### Download a backup
+
+A backup download needs a signed-in session of the account owner, not a token. Sign in without `--mint-token` first. Each grant works for one download.
+
+```bash
+GRANT=$(printf '%s\n' "$BOSBOOKS_PASSWORD" | bosbooks backups authorize --password-stdin | jq -r .grant)
+bosbooks backups download --grant "$GRANT" -o backup.sql
+```
+
+`backups authorize` makes a download grant. Pass `--purpose restore` for a restore, and `--otp` if the account uses two-factor sign-in.
+
 ## Global flags
 
 | Flag                    | Env var                          | Description                                                                                         |
@@ -56,10 +87,23 @@ Saved credentials are stored in `~/.config/bosbooks/config.json` with atomic `06
 | `-d, --data <json>`     | —                                | Request body JSON string, `@file.json`, or `@-` (stdin)                                             |
 | `--data-file <path>`    | —                                | Read JSON request body from file                                                                    |
 | `-s, --set <k=v>`       | —                                | Set a body field (dotted paths, array indices like `lines.0.unitCost=5`, JSON literals; repeatable) |
-| `--timeout <ms>`        | `BOSBOOKS_TIMEOUT`               | Request timeout in ms (default `30000`, `300000` for backups/uploads)                               |
-| `--no-retry`            | —                                | Disable bounded retries on transient `429`/`502`/`503`/`504` `GET` errors                           |
+| `--timeout <ms>`        | `BOSBOOKS_TIMEOUT`               | Limit per API call in ms (default `30000`; `300000` for file transfers and backups)                 |
+| `--no-retry`            | —                                | Do not retry `GET` requests                                                                         |
 | `--allow-insecure-http` | `BOSBOOKS_ALLOW_INSECURE_HTTP=1` | Allow non-loopback `http://`                                                                        |
 | `--verbose`             | —                                | Log redacted HTTP method, URL, and status to stderr                                                 |
+
+### Timeouts and retries
+
+`--timeout` is one limit for each API call. It covers every attempt, the waits between attempts and the response body. A command that makes several calls applies the limit to each one.
+
+The CLI tries a `GET` request up to three times after:
+
+- HTTP `429`, `502`, `503` or `504`
+- a connection that times out, resets or closes before the response starts
+
+It does not retry a refused connection, a failed DNS lookup or a response that stops part-way.
+
+If the server sends `Retry-After`, the CLI waits at least that long. If the wait would pass the time limit, the CLI stops and reports the last error. `POST`, `PUT`, `PATCH` and `DELETE` requests are sent once and never retried.
 
 Legacy `FRESHBOS_*` environment variables are also accepted as fallbacks.
 
